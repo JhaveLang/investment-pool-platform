@@ -4,7 +4,7 @@ A full-stack investment-pool platform. Investors sign in to accounts the admin c
 
 | Investor | Admin |
 | --- | --- |
-| Login to an account created by the admin, with an investor ID (e.g. `01GR01`); a welcome popup with the zero balance leads straight to the first deposit | Pool overview (volume, open items) with the approval queue: one card per investor, newest request first; several requests show as one card with their count, opening all of them in a grid |
+| Sign in with the email and password for an admin-created account. Each investor also has an ID (e.g. `01GR01`). The welcome popup leads to the first deposit. | Pool overview (volume, open items) with the approval queue: one card per investor, newest request first; several requests show as one card with their count, opening all of them in a grid |
 | Dashboard with live balance, returns and withdrawable amount | Reconcile deposits with their receipt date, or cancel them |
 | Deposits by bank transfer, crypto or exchange (`1.234,56` in German, `1,234.56` in English) | Approve or reject withdrawals (with 7-day payout deadline) |
 | Withdrawals to an IBAN, a wallet or an exchange, with live fee preview | Book the monthly result for every investor, with preview |
@@ -17,20 +17,28 @@ A full-stack investment-pool platform. Investors sign in to accounts the admin c
 | | Own profile with password change |
 | Live updates: balance, open requests and ledger refresh by themselves when the admin decides | Real-time notifications: bell and toast for new withdrawal requests and deposits |
 
-## Investor payment options (migration 0019)
+## Investor payment options
 
-Deposits and payouts retain the existing request, fee, approval and ledger flows. New crypto requests also record a coin and network. Older bookings retain their original payment method. For SEPA, a reconciled deposit or incoming client transfer qualifies an account for the existing-investor range.
+SEPA deposits range from €800 to €1,000 for a new investor and €100 to €1,000 after the first reconciled deposit or incoming client transfer. The table lists the supported destinations and assets.
+
+| Method | Deposit | Payout |
+| --- | --- | --- |
+| SEPA | Bank transfer within the applicable range | Account holder’s name and IBAN |
+| Crypto wallet or exchange | BTC, LTC, ETH, USDT (BEP20 or ERC20), USDC (BEP20), Monero XMR. For another coin, contact support. | BTC, LTC, USDT (BEP20 or ERC20), USDC (BEP20 or Polygon). Select the asset and network and confirm the receiving address. |
 
 - The €80,000 cap covers net principal and pending deposits. Moving between standard and fixed pools does not create additional capacity. Withdrawals spend accumulated earnings first.
 - Payouts start at €100. The €10,000 limit uses the Berlin calendar week (Monday start). The €990 SEPA limit covers all IBANs in the Berlin calendar month. Pending requests count toward both limits; rejected requests release capacity.
 - On **Withdraw**, investors can make a one-time request, save a whole-euro or rewards instruction, switch back to reinvestment, or confirm a final transfer by entering the recipient ID twice. Transfers post matching debit and credit entries atomically.
 - Monthly instructions take effect the following month. Booking the prior month’s result creates the pending payout for review. If funds or limits prevent it, the amount remains invested and the activity log records the reason. Changing a plan does not cancel a request already in review.
-- Both December offers open on December 8, 2026. Pool 7 has no closing date. Pool 11 closes after December 25, Berlin time. The existing standard-pool reserve and maturity settlement apply.
-- Under **Admin → Investors**, paste a partner ID and its direct client IDs. The batch is atomic. Individual relationships can also be viewed or changed on the investor edit page. A positive standard or fixed-pool reward generates a separate commission equal to 15%, rounded down to a cent. Each commission links to its source reward and generates no further commission.
-- The guide button beside **All notices** on the homepage and the guide button on the investor dashboard link to `/investor-guide`. The FAQ and welcome dialog link to the same page, which uses the visitor’s selected language.
+- Open **Investor payout guide** beside **All notices** on the homepage for instructions on reinvestment, monthly rewards, a fixed monthly amount and a one-time payout. The dashboard, FAQ and welcome dialog also link to `/investor-guide`, which follows the visitor’s selected language.
 
-Apply the normal Drizzle migration before serving the updated app against an existing database.
+Run `npm run db:migrate` when updating an existing database outside Compose. Migration `0019` adds the investor payment options and December fixed pools. Migration `0020` stores the account holder’s name on SEPA withdrawal requests and recurring plans.
 
+### Partner commissions
+
+In **Admin → Investors**, open **Assign clients to a referral partner**. Type part of an investor ID or name and choose the partner. Use **Find a client to add** to pick unassigned clients, or paste their IDs into the editable list. Review the list and select **Save partner**. An unknown ID rejects the entire batch. To change or clear one client’s existing assignment, open their investor edit page.
+
+The assignment takes effect when the next positive standard or fixed-pool reward is posted. Earlier rewards stay as booked. On a €100 reward, the investor keeps €100 and the direct partner receives a separate €15 ledger credit. The system rounds the commission down to the cent and links it to the reward. Returning principal and paying a commission do not trigger another commission.
 
 ## Tech stack
 
@@ -161,6 +169,8 @@ All balances are derived from an **append-only ledger**. Every movement is one i
 | Transfer fails the balance check at processing | Release the requested amount without posting a debit | `rejected` |
 | Admin credits a matured booking | Return the principal (`promo_principal_return`) and credit any earned return (`promo_return`) | `matured` |
 | Admin books a month's result | `±return` (monthly_return) per account | – |
+| Investor confirms a transfer to another client ID | Debit the sender (`transfer_out`) and credit the recipient (`transfer_in`) in one transaction | Booked immediately |
+| A linked investor earns a positive reward | Credit the direct partner (`partner_commission`) and reference the original reward | Booked with the reward when the commission reaches one cent |
 
 Fee entries are only written when the fee is above zero (crypto is free). Investors see open deposits and withdrawals under "Offene Vorgänge" and on the dashboard. The available withdrawal balance deducts locked capital, pending withdrawal amounts and fees, pending Fixed Incomes transfers, and any active €1,000 standard-pool reserve.
 
@@ -168,10 +178,10 @@ Fee entries are only written when the fee is above zero (crypto is free). Invest
 
 Guarantees:
 
-- **Atomic and race-free.** Every posting runs in one database transaction that locks the account row (`SELECT … FOR UPDATE`), checks the balance, inserts the ledger row and updates the balance. Withdrawal requests are checked against the balance minus earlier reservations under the same lock, so parallel requests can never reserve more than there is, and an approval can always be debited. `postLedgerEntry()` in `src/server/services/ledger.ts` is the only code path that changes a balance.
+- **Atomic posting.** `postLedgerEntries()` in `src/server/services/ledger.ts` locks the affected accounts, writes the ledger entries and updates the balances in one transaction. Withdrawal requests check earlier reservations under the same account lock so concurrent requests cannot reserve the same funds twice.
 - **Immutable history.** PostgreSQL triggers block `UPDATE`, `DELETE` and `TRUNCATE` on `ledger_entries` and `audit_logs`. Corrections are always new reversal entries.
 - **No double bookings.** Each form carries an idempotency key, so a double click or a retried request books only once.
-- **Database constraints as a safety net.** Each ledger entry references exactly one deposit, withdrawal, booked month or Fixed Incomes booking. Balances cannot be negative, transaction amounts must be positive, and each account receives at most one standard-pool return per month. A reconciled deposit is always credited and an approved withdrawal always debited.
+- **Database constraints as a safety net.** Each ledger entry references exactly one deposit, withdrawal, booked month, Fixed Incomes booking, client transfer or source reward. Balances cannot be negative, transaction amounts must be positive, and each account receives at most one standard-pool return per month. A reconciled deposit is always credited and an approved withdrawal always debited.
 - **Consistency check.** The query below should always return `true`:
 
   ```sql
@@ -193,7 +203,7 @@ The rules live in pure, unit-tested modules (`src/lib/fees.ts`, `src/lib/returns
 | Crypto | 100 % credited | Payout in full, no fee |
 | Exchange | 97 % credited | Payout in full, debit = payout ÷ 0,97 (1.000 € → 1.030,92 €) |
 
-Fees are always rounded **down** to the cent, which reproduces the reference figures above and never rounds against the investor. Bank payouts need an IBAN, crypto and exchange payouts a wallet address.
+Fees are always rounded **down** to the cent, which reproduces the reference figures above and never rounds against the investor. See [Investor payment options](#investor-payment-options) for the destination details required for each method.
 
 ### Minimum term
 
@@ -232,7 +242,14 @@ When the two totals differ, the closing balance shows the signed difference for 
 
 Admins manage offers under **Admin → Fixed Incomes** (`/admin/promos`). Investors browse visible offers and track their own requests under **Fixed Incomes** (`/promos`).
 
-1. **Admin creates an offer.** Set the minimum and maximum in whole euros, the term in calendar months, the total return for that term and the **Bookable through** date. Investors can book a visible offer through the end of that date in Berlin time. The additional terms field accepts free-form text, including worked examples. A visible expired offer shows **No longer bookable**. **Edit** applies to future requests. If validation fails, the form keeps the entered amounts and rate. **Hide** opens a confirmation dialog. Select **Cancel** or press **Esc** to keep the offer visible, or confirm to hide it. **Show** restores visibility.
+| Offer | Booking opens (Berlin) | Last booking day (inclusive) | Amount per booking | Term | Total return at maturity |
+| --- | --- | --- | --- | --- | --- |
+| FIX Rendite Pool 7 | December 8, 2026 | No closing date | €1,000–€20,000 | 7 months | 40% |
+| FIX Rendite Pool 11 | December 8, 2026 | December 25, 2026 | €1,000–€20,000 | 11 months | 72% |
+
+Before the opening date, both the investor and admin pages show **Not yet Bookable** (**Noch nicht buchbar** in German). A visible offer shows **Bookable** from its opening day and **No longer bookable** after its last booking day. Investors see the booking button only while a visible offer is open.
+
+1. **Admin creates an offer.** Set the minimum and maximum in whole euros, the term in calendar months and the total return for that term. Use **Booking opens** and **Bookable through** to set optional start and end dates. The additional terms field accepts free-form text, including worked examples. **Edit** applies to future requests. If validation fails, the form keeps the entered amounts and rate. **Hide** opens a confirmation dialog. Select **Cancel** or press **Esc** to keep the offer visible, or confirm to hide it. **Show** restores visibility.
 2. **Investor requests a transfer.** Choose a whole-euro amount within the inclusive limits. Transfers are free. The request immediately reserves the amount and records the offer name, term and rate. The investor sees **Processing**. Investors can top up through a separate standard deposit. Those funds become eligible for transfer 60 days after receipt.
 3. **Admin processes the transfer.** Once seven days have elapsed since submission, select **Process ready transfers**. The app rechecks the funds. An eligible request becomes **Booked** and the app debits the principal. A request with insufficient eligible funds becomes **Rejected** and its reservation is released. The term starts on the processing date. If the maturity month has no matching day, maturity falls on its last day.
 4. **Admin sends written confirmation.** The deadline is ten days from the original request. **Prepare confirmation email** opens a draft in the admin’s mail app with the reference, principal, transfer date, payout and maturity date. Send the email there, then select **Confirmation sent** to record it. The admin page flags overdue confirmations.
@@ -303,9 +320,9 @@ Open to everyone, in German and English, in the app's design: **Startseite** (`/
 ```
 src/
 ├── app/                    Routes only (thin pages)
-│   ├── (public)/           Public website: /, /news, /contact, /imprint, /privacy
+│   ├── (public)/           /, /news, /investor-guide, /faq, /services, /contact, /imprint, /privacy
 │   ├── (auth)/             /login
-│   ├── (investor)/         /dashboard, /transactions, /deposit, /withdraw, /profile
+│   ├── (investor)/         /dashboard, /transactions, /deposit, /withdraw, /promos, /profile
 │   ├── admin/              /admin, deposits, withdrawals, investors (+ new, view page, edit page), returns, reports, activity, profile
 │   └── api/                /api/health, /api/reports/[reportType] and /api/admin/investors/statements, …/[userId]/statement (CSV), /api/admin/notifications and /api/investor/notifications (live events)
 ├── actions/                Server Actions: validate → authorize → call a service
@@ -436,6 +453,12 @@ npm run typecheck
 ```
 
 To verify Fixed Incomes end to end in an isolated database, create a bookable test offer with the **Promo Return 5** example terms and sign in separately as admin and investor. On a €1,000 booking, verify a €1,000 transfer debit after processing and two credits at maturity, €1,000 principal and €310 return. Check all three entries against the booking reference in the investor’s transaction history. A second settlement should leave both the balance and the entry count unchanged.
+
+### Live demo verification
+
+On December 1, 2026, Playwright opened the landing page in Chrome after the demo access prompt. The health endpoint returned HTTP 200 and reported PostgreSQL and Redis up. Clicking **Investor payout guide** beside **All notices** opened the guide, and all four payout topics appeared in English and German. [Live demo](https://13-215-207-147.sslip.io/)
+
+The fixed-pool page (`/promos`) redirected to the application’s investor sign-in. The booking labels passed local tests. Verifying their live display still requires signing in with a test investor’s email and password, then checking each pool against its Berlin booking dates.
 
 ## Troubleshooting
 

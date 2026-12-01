@@ -19,6 +19,7 @@ import { directoryStatementMonths } from "@/lib/statement-period";
 import { buildPeriodStatement, type StatementFigures } from "@/lib/statements";
 import { requireAdmin } from "@/server/auth/guards";
 import { INVESTOR_LIST_FILTERS, listInvestors } from "@/server/queries/admin";
+import { listReferralCandidates } from "@/server/queries/investor-options";
 import { getFirstDepositMonth, loadStatementData } from "@/server/queries/statements";
 
 const MAX_SEARCH_LENGTH = 100;
@@ -49,9 +50,10 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
   const month = period.value;
   const monthQuery = month === currentMonth ? undefined : month;
   const upcoming = month > currentMonth;
-  const [result, firstMonth] = await Promise.all([
+  const [result, firstMonth, referralCandidates] = await Promise.all([
     listInvestors({ status, search, page: parsePageParam(params.page) }),
     getFirstDepositMonth(),
+    listReferralCandidates(),
   ]);
   const statements: Record<string, StatementFigures> = {};
   if (!upcoming) {
@@ -90,7 +92,7 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
           </>
         }
       />
-      <PartnerListForm />
+      <PartnerListForm candidates={referralCandidates} />
       <InvestorCodeEditor>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div className="flex max-w-full flex-wrap items-end gap-3">

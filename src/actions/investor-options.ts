@@ -17,7 +17,7 @@ export async function assignPartnerAction(userId: string, _state: ActionState, f
   const code = readFormText(form, "partnerCode").trim().toUpperCase();
   try {
     await setPartner(userId, code, admin.id, await getClientIp());
-    revalidatePath(`/admin/investors/${userId}/edit`);
+    revalidatePath("/admin/investors", "layout");
     return successState(messages.investorOptions.partnerSaved);
   } catch (error) {
     return toErrorState(error, messages);
@@ -28,8 +28,8 @@ export async function bulkPartnerAction(_state: ActionState, form: FormData): Pr
   const admin = await requireAdmin();
   const {messages} = await getI18n();
   const partnerCode = readFormText(form, "partnerCode").trim().toUpperCase();
-  const clients = [...new Set(readFormText(form, "clients").trim().toUpperCase().split(/[\s,;]+/))];
-  if (clients.length > 500 || clients.includes(partnerCode) || ![partnerCode, ...clients].every(code => INVESTOR_CODE_PATTERN.test(code))) {
+  const clients = [...new Set(readFormText(form, "clients").toUpperCase().split(/[\s,;]+/).filter(Boolean))];
+  if (!clients.length || clients.length > 500 || clients.includes(partnerCode) || ![partnerCode, ...clients].every(code => INVESTOR_CODE_PATTERN.test(code))) {
     return errorState(messages.domainErrors.INVALID_RECIPIENT);
   }
   try {
