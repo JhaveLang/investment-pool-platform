@@ -17,6 +17,21 @@ A full-stack investment-pool platform. Investors sign in to accounts the admin c
 | | Own profile with password change |
 | Live updates: balance, open requests and ledger refresh by themselves when the admin decides | Real-time notifications: bell and toast for new withdrawal requests and deposits |
 
+## Investor payment options (migration 0019)
+
+Deposits and payouts retain the existing request, fee, approval and ledger flows. New crypto requests also record a coin and network. Older bookings retain their original payment method. For SEPA, a reconciled deposit or incoming client transfer qualifies an account for the existing-investor range.
+
+- The €80,000 cap covers net principal and pending deposits. Moving between standard and fixed pools does not create additional capacity. Withdrawals spend accumulated earnings first.
+- Payouts start at €100. The €10,000 limit uses the Berlin calendar week (Monday start). The €990 SEPA limit covers all IBANs in the Berlin calendar month. Pending requests count toward both limits; rejected requests release capacity.
+- On **Withdraw**, investors can make a one-time request, save a whole-euro or rewards instruction, switch back to reinvestment, or confirm a final transfer by entering the recipient ID twice. Transfers post matching debit and credit entries atomically.
+- Monthly instructions take effect the following month. Booking the prior month’s result creates the pending payout for review. If funds or limits prevent it, the amount remains invested and the activity log records the reason. Changing a plan does not cancel a request already in review.
+- Both December offers open on December 8, 2026. Pool 7 has no closing date. Pool 11 closes after December 25, Berlin time. The existing standard-pool reserve and maturity settlement apply.
+- Under **Admin → Investors**, paste a partner ID and its direct client IDs. The batch is atomic. Individual relationships can also be viewed or changed on the investor edit page. A positive standard or fixed-pool reward generates a separate commission equal to 15%, rounded down to a cent. Each commission links to its source reward and generates no further commission.
+- The guide button beside **All notices** on the homepage and the guide button on the investor dashboard link to `/investor-guide`. The FAQ and welcome dialog link to the same page, which uses the visitor’s selected language.
+
+Apply the normal Drizzle migration before serving the updated app against an existing database.
+
+
 ## Tech stack
 
 - **Next.js 16** (App Router, Server Components, Server Actions) + **TypeScript**

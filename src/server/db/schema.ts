@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   char,
@@ -36,6 +37,9 @@ export const ledgerEntryTypeEnum = pgEnum("ledger_entry_type", [
   "promo_return",
   "promo_transfer",
   "promo_principal_return",
+  "transfer_in",
+  "transfer_out",
+  "partner_commission",
 ]);
 
 export const paymentMethodEnum = pgEnum("payment_method", PAYMENT_METHODS);
@@ -57,6 +61,10 @@ export type AuditAction =
   | "withdrawal.approved"
   | "withdrawal.rejected"
   | "returns.booked"
+  | "transfer.booked"
+  | "partner.assigned"
+  | "payout.plan_changed"
+  | "payout.plan_skipped"
   | "report.exported"
   | "auth.password_changed"
   | "auth.password_change_failed"
@@ -157,7 +165,8 @@ export const promoOffers = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: varchar("name", { length: 100 }).notNull(),
-    bookingUntil: date("booking_until", { mode: "string" }).notNull(),
+    bookingFrom: date("booking_from", { mode: "string" }),
+    bookingUntil: date("booking_until", { mode: "string" }),
     minDepositCents: cents("min_deposit_cents").notNull(),
     maxDepositCents: cents("max_deposit_cents").notNull(),
     termMonths: integer("term_months").notNull(),
@@ -220,6 +229,7 @@ export const deposits = pgTable(
     /** Amount the investor sends (gross). */
     amountCents: cents("amount_cents").notNull(),
     method: paymentMethodEnum("method").notNull(),
+    asset: varchar("asset", { length: 24 }),
     /** Taken from the amount received (bank 2 %, exchange 3 %); the account is credited amount − fee. */
     feeCents: cents("fee_cents").notNull(),
     /** A selected fixed-return offer; null means this is a standard pool deposit. */
@@ -269,11 +279,13 @@ export const withdrawals = pgTable(
     /** Amount paid out to the investor, in full. */
     amountCents: cents("amount_cents").notNull(),
     method: paymentMethodEnum("method").notNull(),
+    asset: varchar("asset", { length: 24 }),
     /** Added on top of the payout (bank 2 %, exchange 3 %, grossed up); the account is debited amount + fee. */
     feeCents: cents("fee_cents").notNull(),
     reference: varchar("reference", { length: 32 }).notNull().unique(),
     /** Payout destination: an IBAN for bank transfers, a wallet address for crypto and exchange payouts. */
     iban: varchar("iban", { length: 34 }),
+    accountHolder: varchar("account_holder", { length: 120 }),
     walletAddress: varchar("wallet_address", { length: 128 }),
     status: withdrawalStatusEnum("status").notNull().default("pending"),
     /** When payout and fee were booked to the ledger: on approval (before 2026-11-23: on request). */
@@ -328,6 +340,40 @@ export const returnPeriods = pgTable(
   ],
 );
 
+/** Direct referral assignment; IDs stay stable when an investor changes their public code. */
+export const referrals = pgTable("referrals", {
+  clientAccountId: uuid("client_account_id").primaryKey().references(() => accounts.id),
+  partnerAccountId: uuid("partner_account_id").notNull().references(() => accounts.id),
+}, (table) => [check("referral_distinct", sql`${table.clientAccountId} <> ${table.partnerAccountId}`)]);
+
+export const transfers = pgTable("client_transfers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  senderId: uuid("sender_id").notNull().references(() => accounts.id),
+  recipientId: uuid("recipient_id").notNull().references(() => accounts.id),
+  amountCents: cents("amount_cents").notNull(),
+  reference: varchar("reference", { length: 32 }).notNull().unique(),
+  idempotencyKey: uuid("idempotency_key").notNull(),
+  createdAt: createdAt(),
+}, (table) => [
+  uniqueIndex("transfer_retry").on(table.senderId, table.idempotencyKey),
+  check("transfer_valid", sql`${table.senderId} <> ${table.recipientId} and ${table.amountCents} > 0`),
+]);
+
+export const payoutPlans = pgTable("payout_plans", {
+  accountId: uuid("account_id").primaryKey().references(() => accounts.id),
+  mode: varchar("mode", {length: 12}).$type<"fixed" | "rewards">().notNull(),
+  amountCents: cents("amount_cents"),
+  method: paymentMethodEnum("method").notNull(),
+  asset: varchar("asset", { length: 24 }),
+  iban: varchar("iban", { length: 34 }),
+  accountHolder: varchar("account_holder", { length: 120 }),
+  walletAddress: varchar("wallet_address", { length: 128 }),
+  startsOn: date("starts_on", { mode: "string" }).notNull(),
+}, (table) => [
+  check("plan_amount", sql`(${table.mode} = 'fixed' and ${table.amountCents} is not null and ${table.amountCents} >= 10000 and ${table.amountCents} % 100 = 0) or (${table.mode} = 'rewards' and ${table.amountCents} is null)`),
+  check("plan_destination", sql`num_nonnulls(${table.iban}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.iban} is not null)`),
+]);
+
 /**
  * Append-only ledger: every money movement is one immutable row holding the signed
  * amount and the resulting balance. UPDATE/DELETE are blocked by a database trigger
@@ -348,6 +394,8 @@ export const ledgerEntries = pgTable(
     withdrawalId: uuid("withdrawal_id").references(() => withdrawals.id),
     returnPeriodId: uuid("return_period_id").references(() => returnPeriods.id),
     promoBookingId: uuid("promo_booking_id").references(() => promoBookings.id),
+    transferId: uuid("transfer_id").references(() => transfers.id),
+    rewardEntryId: bigint("reward_entry_id", { mode: "number" }).references((): AnyPgColumn => ledgerEntries.id),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
       .references(() => users.id),
@@ -358,8 +406,10 @@ export const ledgerEntries = pgTable(
     check("ledger_entries_balance_non_negative", sql`${table.balanceAfterCents} >= 0`),
     check(
       "ledger_entries_single_source",
-      sql`num_nonnulls(${table.depositId}, ${table.withdrawalId}, ${table.returnPeriodId}, ${table.promoBookingId}) = 1`,
+      sql`num_nonnulls(${table.depositId}, ${table.withdrawalId}, ${table.returnPeriodId}, ${table.promoBookingId}, ${table.transferId}, ${table.rewardEntryId}) = 1`,
     ),
+    uniqueIndex("ledger_commission_once").on(table.rewardEntryId),
+    uniqueIndex("ledger_transfer_once").on(table.transferId, table.entryType),
     index("ledger_entries_account_created_idx").on(table.accountId, table.createdAt, table.id),
     /** Each account receives at most one return per booked month. */
     uniqueIndex("ledger_entries_account_return_period_idx")

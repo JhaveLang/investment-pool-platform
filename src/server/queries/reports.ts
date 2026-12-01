@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
-import { accounts, deposits, ledgerEntries, promoBookings, returnPeriods, users, withdrawals } from "@/server/db/schema";
+import { accounts, deposits, ledgerEntries, promoBookings, returnPeriods, transfers, users, withdrawals } from "@/server/db/schema";
 import { createdWithinRange, type DateRange } from "./filters";
 import { ledgerReference } from "./ledger";
 
@@ -26,6 +26,7 @@ export async function loadLedgerExportRows(range: DateRange) {
     .leftJoin(deposits, eq(ledgerEntries.depositId, deposits.id))
     .leftJoin(withdrawals, eq(ledgerEntries.withdrawalId, withdrawals.id))
     .leftJoin(returnPeriods, eq(ledgerEntries.returnPeriodId, returnPeriods.id))
+    .leftJoin(transfers, eq(ledgerEntries.transferId, transfers.id))
     .leftJoin(promoBookings, eq(ledgerEntries.promoBookingId, promoBookings.id))
     .where(createdWithinRange(ledgerEntries.createdAt, range))
     .orderBy(asc(ledgerEntries.createdAt), asc(ledgerEntries.id));
@@ -40,6 +41,7 @@ export async function loadDepositExportRows(range: DateRange) {
       investorCode: users.investorCode,
       investorEmail: users.email,
       amountCents: deposits.amountCents,
+      asset: deposits.asset,
       method: deposits.method,
       feeCents: deposits.feeCents,
       status: deposits.status,
@@ -63,9 +65,11 @@ export async function loadWithdrawalExportRows(range: DateRange) {
       investorCode: users.investorCode,
       investorEmail: users.email,
       amountCents: withdrawals.amountCents,
+      asset: withdrawals.asset,
       method: withdrawals.method,
       feeCents: withdrawals.feeCents,
       iban: withdrawals.iban,
+      accountHolder: withdrawals.accountHolder,
       walletAddress: withdrawals.walletAddress,
       status: withdrawals.status,
       reviewedAt: withdrawals.reviewedAt,

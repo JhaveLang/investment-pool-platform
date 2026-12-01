@@ -64,9 +64,14 @@ export default async function HomePage() {
                 <Icon name="lock" className="size-4" />
                 {account.label}
               </Link>
-              <Link href="/news" className={buttonStyles({ variant: "secondary", size: "lg" })}>
-                {text.allNews}
-              </Link>
+              <div className="flex max-w-full flex-wrap gap-3">
+                <Link href="/news" className={buttonStyles({ variant: "secondary", size: "lg" })}>
+                  {text.allNews}
+                </Link>
+                <Link href="/investor-guide" className={buttonStyles({ variant: "secondary", size: "lg" })}>
+                  {messages.investorOptions.guide}
+                </Link>
+              </div>
             </div>
             <dl className="grid w-full grid-cols-3 divide-x divide-line-strong/60 border-t border-line-strong/60 pt-4">
               {keyFacts.map((fact) => (

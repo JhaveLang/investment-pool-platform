@@ -7,7 +7,7 @@ import { notifyLiveListeners } from "@/server/notifications";
 export type AuditEntry = {
   actorUserId: string | null;
   action: AuditAction;
-  entityType?: "user" | "deposit" | "withdrawal" | "return_period" | "report" | "news" | "pool" | "promotion" | "promo_booking" | "promo_maturity_batch";
+  entityType?: "account" | "transfer" | "user" | "deposit" | "withdrawal" | "return_period" | "report" | "news" | "pool" | "promotion" | "promo_booking" | "promo_maturity_batch";
   entityId?: string;
   metadata?: Record<string, unknown>;
   ipAddress?: string | null;

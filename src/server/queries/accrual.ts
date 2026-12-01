@@ -26,7 +26,8 @@ export const depositValueDate = sql<string>`coalesce(${deposits.receivedOn}, ${b
  * Needs the ledger joined with deposits, withdrawals and return periods.
  */
 const accrualStart = sql<string>`case
-  when ${ledgerEntries.entryType} in ('promo_return', 'promo_principal_return') then date_trunc('month', ${berlinDate(ledgerEntries.createdAt)}::timestamp) + interval '1 month'
+  when ${ledgerEntries.transferId} is not null then ${berlinDate(ledgerEntries.createdAt)}
+  when ${ledgerEntries.entryType} in ('partner_commission', 'promo_return', 'promo_principal_return') then date_trunc('month', ${berlinDate(ledgerEntries.createdAt)}::timestamp) + interval '1 month'
   when ${ledgerEntries.entryType} = 'promo_transfer' then ${berlinDate(promoBookings.processedAt)}
   when ${ledgerEntries.returnPeriodId} is not null then (${returnPeriods.periodStart} + interval '1 month')::date
   when ${deposits.promoTermMonths} is not null then (${depositValueDate} + (${deposits.promoTermMonths} || ' months')::interval)::date + ${sql.raw(String(ACCRUAL_DELAY_DAYS))}

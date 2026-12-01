@@ -11,7 +11,8 @@ import { isPromoBookable } from "@/lib/promo";
 
 type PromoFields = {
   name: string;
-  bookingUntil: string;
+  bookingFrom?: string | null;
+  bookingUntil: string | null;
   minDepositCents: number;
   maxDepositCents: number;
   termMonths: number;
@@ -38,7 +39,7 @@ export async function updatePromoOffer(input: { promoId: string } & Partial<Prom
     const [current] = await tx.select().from(promoOffers).where(eq(promoOffers.id, input.promoId)).for("update").limit(1);
     if (!current) return false;
     const changes: Record<string, { from: unknown; to: unknown }> = {};
-    for (const field of ["name", "bookingUntil", "minDepositCents", "maxDepositCents", "termMonths", "totalReturnBps", "details", "visible"] as const) {
+    for (const field of ["name", "bookingFrom", "bookingUntil", "minDepositCents", "maxDepositCents", "termMonths", "totalReturnBps", "details", "visible"] as const) {
       const value = input[field];
       if (value !== undefined && value !== current[field]) changes[field] = { from: current[field], to: value };
     }

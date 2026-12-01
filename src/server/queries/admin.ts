@@ -91,6 +91,7 @@ export type DepositReviewRow = {
   accountId: string;
   createdAt: Date;
   amountCents: number;
+  asset: string | null;
   method: PaymentMethod;
   feeCents: number;
   reference: string;
@@ -120,6 +121,7 @@ export async function listDepositsForReview(
         accountId: deposits.accountId,
         createdAt: deposits.createdAt,
         amountCents: deposits.amountCents,
+        asset: deposits.asset,
         method: deposits.method,
         feeCents: deposits.feeCents,
         reference: deposits.reference,
@@ -151,10 +153,12 @@ export type WithdrawalReviewRow = {
   accountId: string;
   createdAt: Date;
   amountCents: number;
+  asset: string | null;
   method: PaymentMethod;
   feeCents: number;
   reference: string;
   iban: string | null;
+  accountHolder: string | null;
   walletAddress: string | null;
   status: WithdrawalStatus;
   investorName: string;
@@ -179,10 +183,12 @@ export async function listWithdrawalsForReview(
         accountId: withdrawals.accountId,
         createdAt: withdrawals.createdAt,
         amountCents: withdrawals.amountCents,
+        asset: withdrawals.asset,
         method: withdrawals.method,
         feeCents: withdrawals.feeCents,
         reference: withdrawals.reference,
         iban: withdrawals.iban,
+        accountHolder: withdrawals.accountHolder,
         walletAddress: withdrawals.walletAddress,
         status: withdrawals.status,
         investorName: users.fullName,

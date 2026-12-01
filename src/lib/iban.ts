@@ -30,6 +30,7 @@ export function formatIban(value: string): string {
 }
 
 /** Where a payout goes: the IBAN in groups of four for bank transfers, otherwise the wallet address as entered. */
-export function formatPayoutDestination(destination: { iban: string | null; walletAddress: string | null }): string {
-  return destination.iban ? formatIban(destination.iban) : (destination.walletAddress ?? "");
+export function formatPayoutDestination(destination: { iban: string | null; walletAddress: string | null; accountHolder: string | null }): string {
+  if (!destination.iban) return destination.walletAddress ?? "";
+  return [destination.accountHolder, formatIban(destination.iban)].filter(Boolean).join(" · ");
 }

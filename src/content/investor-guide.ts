@@ -38,6 +38,21 @@ type Guide = {
 
 const riskSource = "https://www.esma.europa.eu/sites/default/files/2025-10/Joint_ESAs_revised_warning_on_crypto-assets.pdf";
 
+export const payoutGuide = {
+  en: [
+    { question: "How do I reinvest all rewards?", answer: "Open Withdraw, choose Reinvest only and save. Future rewards stay in the pool. A payout already submitted remains in your request history." },
+    { question: "How do I withdraw rewards each month?", answer: "In Withdraw, choose Monthly rewards. For SEPA, enter the account holder’s name and IBAN. For a wallet or exchange, choose the coin and network and enter the receiving address. Confirm the destination and save. From next month, closing each month creates a payout request for eligible rewards after fees. Requests below €100 or over your limits stay invested." },
+    { question: "How do I withdraw a fixed amount monthly?", answer: "Choose Monthly fixed amount in Withdraw. Enter a whole-euro amount, confirm the destination and save. Requests begin next month at the monthly close and go through ordinary payout review." },
+    { question: "How do I request a one-time payment?", answer: "Choose One-time payout, enter the amount, then select a previously used destination or enter a new one. Check the fee, confirm where to send the payout and submit. You can use a second IBAN. Both accounts share the €990 monthly SEPA limit. The weekly limit across all payouts is €10,000." },
+  ],
+  de: [
+    { question: "Wie lege ich alle Erträge wieder an?", answer: "Öffnen Sie Auszahlung, wählen Sie Nur wiederanlegen und speichern Sie. Künftige Erträge verbleiben im Pool. Bereits gestellte Anträge bleiben im Verlauf." },
+    { question: "Wie lasse ich monatliche Erträge auszahlen?", answer: "Wählen Sie unter Auszahlung die Option Monatliche Erträge. Geben Sie bei SEPA Kontoinhaber und IBAN an. Wählen Sie bei Wallets und Börsen Coin und Netzwerk und geben Sie die Empfangsadresse ein. Bestätigen Sie das Ziel und speichern Sie. Ab dem nächsten Monat entsteht beim Monatsabschluss ein Auszahlungsantrag über die verfügbaren Erträge nach Gebühren. Beträge unter 100 € oder oberhalb Ihrer Grenzen bleiben angelegt." },
+    { question: "Wie lasse ich monatlich einen Festbetrag auszahlen?", answer: "Wählen Sie Monatlicher Festbetrag, geben Sie den Betrag in vollen Euro ein, bestätigen Sie das Ziel und speichern Sie. Ab dem nächsten Monat wird beim Monatsabschluss ein regulärer Auszahlungsantrag zur Prüfung erstellt." },
+    { question: "Wie erhalte ich eine einmalige Auszahlung?", answer: "Wählen Sie Einmalige Auszahlung, geben Sie den Betrag ein und wählen Sie ein bisheriges oder neues Auszahlungsziel. Prüfen Sie die Gebühr, bestätigen Sie das Ziel und senden Sie den Antrag. Eine zweite IBAN ist möglich. Für beide Konten zusammen gelten 990 € pro Monat und für alle Auszahlungen insgesamt 10.000 € pro Woche." },
+  ],
+} satisfies Record<Locale, { question: string; answer: string }[]>;
+
 export const investorGuide: Record<Locale, Guide> = {
   en: {
     servicesIntro: "Get to know the pool, follow your monthly results and see how money moves into and out of your account.",
@@ -77,8 +92,9 @@ export const investorGuide: Record<Locale, Guide> = {
         summary: "Your account shows the current deposit limits, the amount available for withdrawal and the status of each payment request.",
         link: "Limits, fees and payouts",
         questions: [
+          ...payoutGuide["en"],
           { question: "How do I make a deposit, and what are the limits?", answer: ({ depositsOpen, depositMin, depositMax }) => depositsOpen
-            ? `You can request a standard-pool deposit between ${depositMin} and ${depositMax}. Sign in, open Deposit, enter the amount and choose a payment method. Use the reference from your request when sending the payment.`
+            ? `You can request a standard-pool deposit between ${depositMin} and ${depositMax}. Sign in, open Deposit, enter the amount and choose a payment method. For SEPA, the first deposit is €800–€1,000 and subsequent deposits are €100–€1,000. The principal cap is €80,000 per investor. Use the reference from your request when sending the payment.`
             : "New standard-pool deposits are currently paused. You can still see the status of earlier requests in your account." },
           { question: "What fees apply?", answer: ({ bankFee, walletFee, exchangeFee }) => `The platform fee is ${bankFee} for a bank transfer, ${walletFee} for a private crypto wallet and ${exchangeFee} for an exchange. A deposit fee comes out of the amount received. For a withdrawal, the form shows the total debit, including the fee, before you submit.` },
           { question: "When can I withdraw my deposit?", answer: ({ lockDays }) => `Standard-pool deposits unlock ${lockDays} days after receipt. Your dashboard shows the next release date and how much you can withdraw today. Booked returns are available subject to funds reserved for pending requests or bookings.` },
@@ -125,8 +141,9 @@ export const investorGuide: Record<Locale, Guide> = {
         summary: "In Ihrem Konto sehen Sie die aktuellen Einzahlungsgrenzen, Ihr auszahlbares Guthaben und den Bearbeitungsstand jeder Zahlung.",
         link: "Grenzen, Gebühren und Fristen",
         questions: [
+          ...payoutGuide["de"],
           { question: "Wie zahle ich ein und welche Grenzen gelten?", answer: ({ depositsOpen, depositMin, depositMax }) => depositsOpen
-            ? `Einzahlungen im Standard-Pool sind zwischen ${depositMin} und ${depositMax} pro Antrag möglich. Öffnen Sie nach der Anmeldung die Seite Einzahlung und wählen Sie Betrag und Zahlungsweg. Geben Sie bei der Zahlung die Referenz aus Ihrem Antrag an.`
+            ? `Einzahlungen im Standard-Pool sind zwischen ${depositMin} und ${depositMax} pro Antrag möglich. Öffnen Sie nach der Anmeldung die Seite Einzahlung und wählen Sie Betrag und Zahlungsweg. Bei SEPA gelten 800–1.000 € für neue und 100–1.000 € für bestehende Anleger. Die Obergrenze für das Anlagekapital beträgt 80.000 € pro Person. Geben Sie bei der Zahlung die Referenz aus Ihrem Antrag an.`
             : "Neue Einzahlungen im Standard-Pool sind derzeit pausiert. Den Status früherer Anträge sehen Sie weiterhin in Ihrem Konto." },
           { question: "Welche Gebühren fallen an?", answer: ({ bankFee, walletFee, exchangeFee }) => `Die Plattformgebühr beträgt ${bankFee} bei Banküberweisungen, ${walletFee} bei privaten Krypto-Wallets und ${exchangeFee} bei Kryptobörsen. Bei Einzahlungen wird die Gebühr vom Eingangsbetrag abgezogen. Bei Auszahlungen sehen Sie die gesamte Belastung einschließlich Gebühr vor dem Absenden.` },
           { question: "Wann kann ich meine Einzahlung auszahlen lassen?", answer: ({ lockDays }) => `Einzahlungen im Standard-Pool werden ${lockDays} Tage nach Zahlungseingang frei. Die Übersicht zeigt die nächste Freigabe und den aktuell auszahlbaren Betrag. Gebuchte Renditen stehen zur Verfügung, soweit das Guthaben nicht für Anträge oder Buchungen reserviert ist.` },

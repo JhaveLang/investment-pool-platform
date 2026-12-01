@@ -8,6 +8,8 @@ import { getI18n, pageMetadata } from "@/i18n/server";
 import { depositLimits, poolNotice } from "@/lib/pool-settings";
 import { requireInvestor } from "@/server/auth/guards";
 import { getAccountOverview, listRecentDeposits } from "@/server/queries/investor";
+import { getDb } from "@/server/db/client";
+import { isExistingInvestor } from "@/server/services/payment-limits";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 
 export const generateMetadata = pageMetadata((messages) => messages.deposits.title);
@@ -21,6 +23,7 @@ export default async function DepositPage() {
     listRecentDeposits(user.id),
     getPoolSettings(),
   ]);
+  const existingInvestor = await isExistingInvestor(getDb(), overview.accountId);
   const notice = poolNotice(settings, locale);
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
@@ -35,6 +38,7 @@ export default async function DepositPage() {
                   idempotencyKey={randomUUID()}
                   balanceCents={overview.balanceCents}
                   limits={depositLimits(settings)}
+                  existingInvestor={existingInvestor}
                   promos={[]}
                 />
             ) : (

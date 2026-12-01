@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableForFixedIncomesCents, isPromoBookable, maxPromoBookingCents } from "./promo";
+import { availableForFixedIncomesCents, getPromoBookingStatus, isPromoBookable, maxPromoBookingCents } from "./promo";
 
 const pool = { balanceCents: 562_756, lockedCents: 0, reservedCents: 0, pendingPromoCents: 0 };
 
@@ -11,8 +11,27 @@ describe("Fixed Incomes offer availability", () => {
     expect(isPromoBookable(offer, "2026-11-28")).toBe(false);
   });
 
+  it("supports an inclusive opening day and an optional closing day", () => {
+    const openEnded = { visible: true, bookingFrom: "2026-12-08", bookingUntil: null };
+    expect(isPromoBookable(openEnded, "2026-12-07")).toBe(false);
+    expect(isPromoBookable(openEnded, "2026-12-08")).toBe(true);
+    expect(isPromoBookable(openEnded, "2027-01-01")).toBe(true);
+    const limited = { ...openEnded, bookingUntil: "2026-12-25" };
+    expect(isPromoBookable(limited, "2026-12-25")).toBe(true);
+    expect(isPromoBookable(limited, "2026-12-26")).toBe(false);
+  });
+
   it("excludes hidden offers even before the deadline", () => {
     expect(isPromoBookable({ ...offer, visible: false }, "2026-11-26")).toBe(false);
+  });
+
+  it("distinguishes upcoming offers from expired offers on either side of the booking window", () => {
+    const fixedPool = { visible: true, bookingFrom: "2026-12-08", bookingUntil: "2026-12-25" };
+    expect(getPromoBookingStatus(fixedPool, "2026-12-07")).toBe("notYetBookable");
+    expect(getPromoBookingStatus(fixedPool, "2026-12-08")).toBe("bookable");
+    expect(getPromoBookingStatus(fixedPool, "2026-12-25")).toBe("bookable");
+    expect(getPromoBookingStatus(fixedPool, "2026-12-26")).toBe("closed");
+    expect(getPromoBookingStatus({ ...fixedPool, visible: false }, "2026-12-08")).toBe("hiddenStatus");
   });
 });
 

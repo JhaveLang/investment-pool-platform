@@ -27,7 +27,7 @@ function failedField(result: { success: boolean; error?: { issues: { path: Prope
 describe("depositSchema", () => {
   it("accepts every payment method", () => {
     for (const method of ["bank_transfer", "crypto", "exchange"]) {
-      expect(depositSchema.safeParse({ amount: "1.000,00", method, idempotencyKey: IDEMPOTENCY_KEY }).success).toBe(
+      expect(depositSchema.safeParse({ amount: "1.000,00", method, asset: method === "bank_transfer" ? undefined : "BTC", idempotencyKey: IDEMPOTENCY_KEY }).success).toBe(
         true,
       );
     }
@@ -40,7 +40,7 @@ describe("depositSchema", () => {
 });
 
 describe("outer amount bounds", () => {
-  const deposit = (amount: string) => ({ method: "crypto", amount, idempotencyKey: IDEMPOTENCY_KEY });
+  const deposit = (amount: string) => ({ method: "crypto", asset: "BTC", amount, idempotencyKey: IDEMPOTENCY_KEY });
 
   // The limits in force within them are pool settings, see pool-settings.test.ts.
   it("are 1,00 € and 1.000.000,00 €", () => {
@@ -57,25 +57,37 @@ describe("withdrawalSchema", () => {
       method: "bank_transfer",
       amount: "500",
       iban: "de89 3704 0044 0532 0130 00",
+      accountHolder: "  Lee Sample  ",
       idempotencyKey: IDEMPOTENCY_KEY,
     });
     expect(result.success && result.data).toEqual({
       method: "bank_transfer",
       amount: 50_000,
+      accountHolder: "Lee Sample",
       iban: "DE89370400440532013000",
       idempotencyKey: IDEMPOTENCY_KEY,
     });
   });
 
+  it.each([undefined, "", "   ", "x".repeat(121)])("requires a usable SEPA account-holder name", (accountHolder) => {
+    const result = withdrawalSchema.safeParse({
+      method: "bank_transfer", amount: "500", iban: "DE89370400440532013000", accountHolder,
+      idempotencyKey: IDEMPOTENCY_KEY,
+    });
+    expect(failedField(result)).toBe("accountHolder");
+  });
+
   it.each(["crypto", "exchange"])("accepts a %s payout to a wallet address", (method) => {
     const result = withdrawalSchema.safeParse({
       method,
+      asset: "BTC",
       amount: "500",
       walletAddress: ` ${WALLET} `,
       idempotencyKey: IDEMPOTENCY_KEY,
     });
     expect(result.success && result.data).toEqual({
       method,
+      asset: "BTC",
       amount: 50_000,
       walletAddress: WALLET,
       idempotencyKey: IDEMPOTENCY_KEY,
@@ -129,6 +141,25 @@ describe("reconcileSchema", () => {
 
   it.each(["", "03.11.2026", "2026-13-01"])("rejects the receipt date %j", (receivedOn) => {
     expect(failedField(reconcileSchema.safeParse({ recordId, note: "", receivedOn }))).toBe("receivedOn");
+  });
+});
+
+describe("direction-specific payment rails", () => {
+  const payment = { method: "crypto", amount: "100", walletAddress: WALLET, idempotencyKey: IDEMPOTENCY_KEY };
+  it.each([
+    ["BTC", true, true], ["LTC", true, true], ["ETH", true, false], ["XMR", true, false],
+    ["USDT BEP20", true, true], ["USDT ERC20", true, true], ["USDC BEP20", true, true],
+    ["USDC Polygon", false, true], ["USDT Polygon", false, false], ["", false, false],
+  ] as const)("validates %s separately for deposits and payouts", (asset, deposit, payout) => {
+    expect(depositSchema.safeParse({ ...payment, asset }).success).toBe(deposit);
+    expect(withdrawalSchema.safeParse({ ...payment, asset }).success).toBe(payout);
+  });
+  it("requires the ID to match and final-transfer confirmation to be checked", () => {
+    const schema = getSchemas("en").transferSchema;
+    const form = {amount: "100", recipient: "inv-001", confirmRecipient: "INV-001", confirmed: "on", idempotencyKey: IDEMPOTENCY_KEY};
+    expect(schema.safeParse(form).success).toBe(true);
+    expect(schema.safeParse({...form, confirmed: ""}).success).toBe(false);
+    expect(schema.safeParse({...form, confirmRecipient: "INV-002"}).success).toBe(false);
   });
 });
 

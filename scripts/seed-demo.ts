@@ -59,6 +59,7 @@ async function receivedDeposit(userId: string, amount: number, method: PaymentMe
     userId,
     amountCents: euro(amount),
     method,
+    asset: method === "bank_transfer" ? undefined : "BTC",
     idempotencyKey: randomUUID(),
     ipAddress: null,
   });
@@ -79,7 +80,7 @@ async function paidWithdrawal(
   const withdrawal = await requestWithdrawal({
     userId,
     amountCents: euro(amount),
-    destination: method === "bank_transfer" ? { method, iban: DEMO_IBAN } : { method, walletAddress: DEMO_WALLET },
+    destination: method === "bank_transfer" ? { method, iban: DEMO_IBAN, accountHolder: "Demo Investor" } : { method, walletAddress: DEMO_WALLET, asset: "BTC" },
     idempotencyKey: randomUUID(),
     ipAddress: null,
   });
@@ -91,14 +92,14 @@ async function paidWithdrawal(
 }
 
 async function openDeposit(userId: string, amount: number, method: PaymentMethod) {
-  await createDeposit({ userId, amountCents: euro(amount), method, idempotencyKey: randomUUID(), ipAddress: null });
+  await createDeposit({ userId, amountCents: euro(amount), method, asset: method === "bank_transfer" ? undefined : "BTC", idempotencyKey: randomUUID(), ipAddress: null });
 }
 
 async function openWithdrawal(userId: string, amount: number, method: "bank_transfer" | "crypto") {
   await requestWithdrawal({
     userId,
     amountCents: euro(amount),
-    destination: method === "bank_transfer" ? { method, iban: DEMO_IBAN } : { method, walletAddress: DEMO_WALLET },
+    destination: method === "bank_transfer" ? { method, iban: DEMO_IBAN, accountHolder: "Demo Investor" } : { method, walletAddress: DEMO_WALLET, asset: "BTC" },
     idempotencyKey: randomUUID(),
     ipAddress: null,
   });
@@ -150,14 +151,14 @@ async function seedDemo(): Promise<void> {
   const emma = await investor("Emma Fischer", password);
 
   // History: deposits over the last four months, two paid-out withdrawals.
-  await receivedDeposit(anna.id, 15_000, "crypto", dayIn(-4, 3));
-  await receivedDeposit(ben.id, 8_000, "bank_transfer", dayIn(-4, 10));
-  await receivedDeposit(david.id, 12_000, "crypto", dayIn(-4, 15));
-  await receivedDeposit(carla.id, 25_000, "crypto", dayIn(-3, 1));
+  await receivedDeposit(anna.id, 10_000, "crypto", dayIn(-4, 3));
+  await receivedDeposit(ben.id, 8_000, "crypto", dayIn(-4, 10));
+  await receivedDeposit(david.id, 10_000, "crypto", dayIn(-4, 15));
+  await receivedDeposit(carla.id, 10_000, "crypto", dayIn(-3, 1));
   await receivedDeposit(emma.id, 6_000, "crypto", dayIn(-3, 18));
-  await receivedDeposit(anna.id, 5_000, "bank_transfer", dayIn(-2, 12));
+  await receivedDeposit(anna.id, 1_000, "bank_transfer", dayIn(-2, 12));
   await receivedDeposit(carla.id, 3_000, "exchange", dayIn(-1, 5));
-  await paidWithdrawal(ben.id, 1_000, "bank_transfer", dayIn(-2, 20));
+  await paidWithdrawal(ben.id, 900, "bank_transfer", dayIn(-2, 20));
   await paidWithdrawal(anna.id, 2_000, "crypto", dayIn(-1, 9));
 
   // Monthly results, oldest first; one month is a loss.
@@ -168,7 +169,7 @@ async function seedDemo(): Promise<void> {
   await bookMonth(monthIn(-1), 0.9);
 
   // Open requests for the approval queue (after the bookings: open deposits would block booking a month).
-  await openDeposit(david.id, 2_500, "bank_transfer");
+  await openDeposit(david.id, 800, "bank_transfer");
   await openDeposit(david.id, 1_200, "crypto");
   await openWithdrawal(david.id, 800, "crypto");
   await openWithdrawal(ben.id, 500, "bank_transfer");

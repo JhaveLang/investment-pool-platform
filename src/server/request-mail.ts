@@ -1,5 +1,6 @@
 import "server-only";
 import { createTransport } from "nodemailer";
+import { paymentLabel } from "@/lib/payment-rails";
 import { z } from "zod";
 import { de } from "@/i18n/messages/de";
 import { en } from "@/i18n/messages/en";
@@ -10,7 +11,7 @@ import type { SessionUser } from "./auth/session";
 import type { Deposit } from "./db/schema";
 import { listInvestorsForNotification } from "./queries/notifications";
 
-type RequestSummary = Pick<Deposit, "reference" | "amountCents" | "feeCents" | "method" | "createdAt">;
+type RequestSummary = Pick<Deposit, "reference" | "amountCents" | "feeCents" | "method" | "createdAt"> & { asset?: string | null };
 
 const depositInvitation =
   "If you’d like to add to your investment, open Move money in your account and choose Deposit. " +
@@ -108,7 +109,7 @@ export async function sendRequestMail(
     `${de.profile.investorCode}: ${investor.investorCode ?? "—"}`,
     `Eingang: ${format.dateTime(createdAt)} (Berlin)`,
     `Betrag: ${format.currency(amountCents)}`,
-    `Zahlungsweg: ${de.paymentMethods[method]}`,
+    `Zahlungsweg: ${paymentLabel(de.paymentMethods[method], request.asset)}`,
     `Gebühr: ${format.currency(feeCents)}`,
     deposit ? `Gutschrift nach Abgleich: ${format.currency(amountCents - feeCents)}`
       : `Gesamtbelastung bei Freigabe: ${format.currency(amountCents + feeCents)}`,
@@ -131,7 +132,7 @@ export async function sendRequestMail(
     `Reference: ${reference}`,
     `Submitted: ${english.dateTime(createdAt)} (Berlin)`,
     `Amount: ${english.currency(amountCents)}`,
-    `Payment method: ${en.paymentMethods[method]}`,
+    `Payment method: ${paymentLabel(en.paymentMethods[method], request.asset)}`,
     `Fee: ${english.currency(feeCents)}`,
     deposit ? `Credit if approved: ${english.currency(amountCents - feeCents)}`
       : `Total debit if approved: ${english.currency(amountCents + feeCents)}`,

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { setInvestorPasswordAction, setInvestorStatusAction, updateInvestorAction } from "@/actions/account";
+import { ReferralForm } from "@/components/admin/referral-form";
+import { getPartnerCode, listReferredClients } from "@/server/queries/investor-options";
 import { DetailRow } from "@/components/account/detail-row";
 import { InvestorPasswordForm } from "@/components/admin/investor-password-form";
 import { InvestorProfileForm } from "@/components/admin/investor-profile-form";
@@ -23,6 +25,7 @@ export default async function AdminInvestorEditPage({ params }: PageProps<"/admi
   if (!investor) {
     notFound();
   }
+  const [partnerCode, clients] = await Promise.all([getPartnerCode(investor.accountId), listReferredClients(investor.accountId)]);
   const text = messages.admin.investorDetail;
   const deactivatedOn = investor.deactivatedAt ? format.date(investor.deactivatedAt) : null;
   // Deactivating leaves balance and open requests in place; say so when there are any.
@@ -72,6 +75,14 @@ export default async function AdminInvestorEditPage({ params }: PageProps<"/admi
                 email={investor.email}
                 investorCode={investor.investorCode}
               />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="space-y-4">
+              <ReferralForm userId={investor.id} code={partnerCode} />
+              {clients.length > 0 && <div><h3 className="label-caps">{messages.investorOptions.clients}</h3>
+                <ul>{clients.map(client => <li key={client.code}>{client.code}</li>)}</ul>
+              </div>}
             </CardContent>
           </Card>
           <Card>

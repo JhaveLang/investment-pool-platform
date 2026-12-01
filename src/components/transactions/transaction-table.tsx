@@ -1,3 +1,4 @@
+import { paymentLabel } from "@/lib/payment-rails";
 import { InvestorCode } from "@/components/admin/investor-code";
 import { EntryStatusBadge } from "@/components/status-badges";
 import { SignedAmount } from "@/components/ui/amount";
@@ -18,6 +19,9 @@ const entryIcons: Record<LedgerEntryType, { icon: IconName; tile: string }> = {
   monthly_return: { icon: "trendingUp", tile: "bg-warn/10 text-warn" },
   promo_transfer: { icon: "arrowUpRight", tile: "bg-overlay text-muted" },
   promo_principal_return: { icon: "arrowDownLeft", tile: "bg-gain/10 text-gain" },
+  transfer_in: { icon: "arrowDownLeft", tile: "bg-gain/10 text-gain" },
+  transfer_out: { icon: "arrowUpRight", tile: "bg-overlay text-muted" },
+  partner_commission: { icon: "trendingUp", tile: "bg-gain/10 text-gain" },
   promo_return: { icon: "trendingUp", tile: "bg-gain/10 text-gain" },
 };
 
@@ -61,7 +65,7 @@ export async function TransactionTable({ entries, showInvestor = false }: Transa
         {entry.investorName} <InvestorCode code={entry.investorCode} />
       </>
     ) : entry.method ? (
-      messages.paymentMethods[entry.method]
+      paymentLabel(messages.paymentMethods[entry.method], entry.asset)
     ) : (
       text.poolBooking
     );

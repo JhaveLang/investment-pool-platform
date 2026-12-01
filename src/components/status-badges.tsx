@@ -1,5 +1,6 @@
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { getI18n } from "@/i18n/server";
+import type { getPromoBookingStatus } from "@/lib/promo";
 import { cn } from "@/lib/cn";
 import type { DepositStatus, LedgerEntryType, WithdrawalStatus } from "@/server/db/schema";
 import type { LedgerRow } from "@/server/queries/ledger";
@@ -26,6 +27,9 @@ const entryTypeTones: Record<LedgerEntryType, BadgeTone> = {
   monthly_return: "success",
   promo_transfer: "info",
   promo_principal_return: "success",
+  transfer_in: "success",
+  transfer_out: "info",
+  partner_commission: "success",
   promo_return: "success",
 };
 
@@ -37,6 +41,15 @@ export async function DepositStatusBadge({ status }: { status: DepositStatus }) 
 export async function WithdrawalStatusBadge({ status }: { status: WithdrawalStatus }) {
   const { messages } = await getI18n();
   return <Badge tone={withdrawalTones[status]}>{messages.withdrawalStatus[status]}</Badge>;
+}
+
+export async function PromoBookingStatusBadge({ status }: { status: ReturnType<typeof getPromoBookingStatus> }) {
+  const { messages } = await getI18n();
+  return (
+    <Badge tone={status === "bookable" ? "success" : "neutral"}>
+      <span className={status === "notYetBookable" ? "normal-case" : undefined}>{messages.admin.promos[status]}</span>
+    </Badge>
+  );
 }
 
 /** Entry types as plain text; only reversals stand out, in red. */

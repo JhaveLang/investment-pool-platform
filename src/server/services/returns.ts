@@ -16,6 +16,7 @@ import {
   loadReservedPromoBookings,
 } from "@/server/queries/accrual";
 import { getReturnSchedule } from "@/server/queries/returns";
+import { bookScheduledPayouts } from "./payout-plans";
 import { recordAudit } from "./audit";
 import { postLedgerEntries } from "./ledger";
 
@@ -202,6 +203,7 @@ export async function bookMonthlyReturn(input: BookMonthlyReturnInput): Promise<
       })),
     );
 
+    await bookScheduledPayouts(tx, period);
     const auditLogId = await recordAudit(tx, {
       actorUserId: input.adminUserId,
       action: "returns.booked",

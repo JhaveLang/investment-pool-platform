@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge";
+import { PromoBookingStatusBadge } from "@/components/status-badges";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FlashAlert } from "@/components/ui/flash-alert";
@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getI18n, pageMetadata } from "@/i18n/server";
 import { todayIsoDate } from "@/lib/calendar";
 import { PromoBookingLink } from "@/components/promos/promo-booking-link";
-import { isPromoBookable } from "@/lib/promo";
+import { getPromoBookingStatus } from "@/lib/promo";
 import { requireInvestor } from "@/server/auth/guards";
 import { listInvestorPromoBookings, listPromoOffers } from "@/server/queries/promos";
 
@@ -27,21 +27,22 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
     {visibleOffers.length === 0 ? <Card><EmptyState title={text.noOffers} /></Card> : (
       <div className="grid gap-4 lg:grid-cols-2">
         {visibleOffers.map((offer) => {
-          const bookable = isPromoBookable(offer, today);
+          const status = getPromoBookingStatus(offer, today);
           return <Card key={offer.id} className="overflow-hidden">
             <CardHeader title={offer.name} description={text.displayOnlyNote} icon="percent" action={
-              <Badge tone={bookable ? "success" : "neutral"}>{bookable ? text.bookable : text.closed}</Badge>
+              <PromoBookingStatusBadge status={status} />
             } />
             <CardContent>
               {offer.details ? <p className="mb-5 whitespace-pre-line text-sm leading-relaxed text-muted">{offer.details}</p> : null}
               <dl className="grid grid-cols-2 gap-x-5 gap-y-4">
-                <div><dt className="label-caps text-subtle">{text.bookingLabel}</dt><dd className="mt-1 font-medium text-fg">{format.calendarDate(offer.bookingUntil)}</dd></div>
+                {offer.bookingFrom && <div><dt className="label-caps text-subtle">{text.bookingFrom}</dt><dd>{format.calendarDate(offer.bookingFrom)}</dd></div>}
+                <div><dt className="label-caps text-subtle">{text.bookingLabel}</dt><dd className="mt-1 font-medium text-fg">{offer.bookingUntil ? format.calendarDate(offer.bookingUntil) : text.noDeadline}</dd></div>
                 <div><dt className="label-caps text-subtle">{text.term}</dt><dd className="mt-1 font-medium text-fg">{text.months(offer.termMonths)}</dd></div>
                 <div><dt className="label-caps text-subtle">{text.minimum}</dt><dd className="mt-1 font-medium text-fg">{format.currency(offer.minDepositCents)}</dd></div>
                 <div><dt className="label-caps text-subtle">{text.maximum}</dt><dd className="mt-1 font-medium text-fg">{format.currency(offer.maxDepositCents)}</dd></div>
                 <div className="col-span-2 border-t border-line pt-4"><dt className="label-caps text-subtle">{text.totalReturnLabel}</dt><dd className="mt-1 font-display text-2xl font-semibold text-fg">{format.rate(offer.totalReturnBps * 100)}</dd></div>
               </dl>
-              {bookable && <PromoBookingLink promoId={offer.id} />}
+              {status === "bookable" && <PromoBookingLink promoId={offer.id} />}
             </CardContent>
           </Card>;
         })}

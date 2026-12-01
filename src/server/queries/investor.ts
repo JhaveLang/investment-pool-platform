@@ -45,15 +45,15 @@ export async function getAccountOverview(userId: string): Promise<AccountOvervie
     db
       .select({
         depositedCents:
-          sql<number>`coalesce(sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('deposit', 'deposit_fee', 'deposit_reversal', 'promo_principal_return')), 0)`.mapWith(
+          sql<number>`coalesce(sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('deposit', 'deposit_fee', 'deposit_reversal', 'promo_principal_return', 'transfer_in')), 0)`.mapWith(
             Number,
           ),
         withdrawnCents:
-          sql<number>`coalesce(-sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('withdrawal', 'withdrawal_fee', 'withdrawal_reversal', 'promo_transfer')), 0)`.mapWith(
+          sql<number>`coalesce(-sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('withdrawal', 'withdrawal_fee', 'withdrawal_reversal', 'promo_transfer', 'transfer_out')), 0)`.mapWith(
             Number,
           ),
         returnsCents:
-          sql<number>`coalesce(sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('monthly_return', 'promo_return')), 0)`.mapWith(
+          sql<number>`coalesce(sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('monthly_return', 'promo_return', 'partner_commission')), 0)`.mapWith(
             Number,
           ),
       })
@@ -115,6 +115,7 @@ export async function listRecentDeposits(userId: string, limit = RECENT_REQUESTS
       id: deposits.id,
       createdAt: deposits.createdAt,
       amountCents: deposits.amountCents,
+      asset: deposits.asset,
       method: deposits.method,
       feeCents: deposits.feeCents,
       reference: deposits.reference,
@@ -140,10 +141,12 @@ export async function listRecentWithdrawals(userId: string, limit = RECENT_REQUE
       id: withdrawals.id,
       createdAt: withdrawals.createdAt,
       amountCents: withdrawals.amountCents,
+      asset: withdrawals.asset,
       method: withdrawals.method,
       feeCents: withdrawals.feeCents,
       reference: withdrawals.reference,
       iban: withdrawals.iban,
+      accountHolder: withdrawals.accountHolder,
       walletAddress: withdrawals.walletAddress,
       status: withdrawals.status,
       reviewNote: withdrawals.reviewNote,
@@ -156,3 +159,20 @@ export async function listRecentWithdrawals(userId: string, limit = RECENT_REQUE
 }
 
 export type RecentWithdrawal = Awaited<ReturnType<typeof listRecentWithdrawals>>[number];
+
+/** Latest holder for each IBAN, and wallet addresses scoped to their asset and payout method. */
+export async function listPayoutDestinations(accountId: string) {
+  const { method, asset, iban, accountHolder, walletAddress, createdAt } = withdrawals;
+  const keys = [method, asset, iban, walletAddress];
+  const latest = getDb().selectDistinctOn(keys, { method, asset, iban, accountHolder, walletAddress, createdAt })
+    .from(withdrawals)
+    .where(and(eq(withdrawals.accountId, accountId), sql`${withdrawals.status} <> 'rejected'`))
+    .orderBy(...keys, desc(createdAt), desc(withdrawals.id))
+    .as("latest_destinations");
+  return getDb().select({
+    method: latest.method, asset: latest.asset, iban: latest.iban,
+    accountHolder: latest.accountHolder, walletAddress: latest.walletAddress,
+  }).from(latest).orderBy(desc(latest.createdAt));
+}
+
+export type SavedPayoutDestination = Awaited<ReturnType<typeof listPayoutDestinations>>[number];

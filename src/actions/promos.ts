@@ -17,6 +17,7 @@ import { getPromoOffer } from "@/server/queries/promos";
 function readValues(formData: FormData) {
   return {
     name: readFormText(formData, "name"),
+    bookingFrom: readFormText(formData, "bookingFrom"),
     bookingUntil: readFormText(formData, "bookingUntil"),
     minDeposit: readFormText(formData, "minDeposit"),
     maxDeposit: readFormText(formData, "maxDeposit"),

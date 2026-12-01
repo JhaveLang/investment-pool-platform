@@ -12,6 +12,7 @@ import { parseAmountToCents } from "@/lib/money";
 import type { AmountLimits } from "@/lib/pool-settings";
 import type { PromoOffer } from "@/server/db/schema";
 import { ACCRUAL_DELAY_DAYS, MINIMUM_TERM_DAYS } from "@/lib/returns";
+import { CoinField } from "./coin-field";
 import { AmountField } from "./amount-field";
 import { Breakdown, ProjectedBalance } from "./breakdown";
 import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
@@ -22,12 +23,13 @@ type DepositFormProps = {
   /** Generated per page render, so a double submit books only once. */
   idempotencyKey: string;
   balanceCents: number;
+  existingInvestor: boolean;
   limits: AmountLimits;
   promos: Pick<PromoOffer, "id" | "name" | "bookingUntil" | "minDepositCents" | "maxDepositCents" | "termMonths" | "totalReturnBps">[];
 };
 
-export function DepositForm({ idempotencyKey, balanceCents, limits, promos }: DepositFormProps) {
-  const text = useMessages().deposits;
+export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, limits, promos }: DepositFormProps) {
+  const { deposits: text, investorOptions: options } = useMessages();
   const locale = useLocale();
   const format = useFormatter();
   const [state, formAction] = useActionState(depositAction, idleActionState);
@@ -35,11 +37,12 @@ export function DepositForm({ idempotencyKey, balanceCents, limits, promos }: De
   const values = submittedValuesOf(state);
   const [method, setMethod] = useState(() => initialPaymentMethod(values.method));
   const [amountText, setAmountText] = useState(values.amount ?? "");
+  const [otherCoin, setOtherCoin] = useState(false);
   const [promoOfferId, setPromoOfferId] = useState(values.promoOfferId ?? "");
   const selectedPromo = promos.find((promo) => promo.id === promoOfferId);
   const currentLimits = selectedPromo
     ? { minCents: selectedPromo.minDepositCents, maxCents: selectedPromo.maxDepositCents }
-    : limits;
+    : method === "bank_transfer" ? {minCents: Math.max(limits.minCents, existingInvestor ? 10_000 : 80_000), maxCents: Math.min(100_000, limits.maxCents)} : limits;
 
   const amountCents = parseAmountToCents(amountText, locale);
   const feeCents = amountCents === null ? 0 : depositFeeCents(amountCents, method);
@@ -58,14 +61,16 @@ export function DepositForm({ idempotencyKey, balanceCents, limits, promos }: De
           </select>
         </label>
       ) : <input type="hidden" name="promoOfferId" value="" />}
-      {selectedPromo ? <p className="rounded-lg bg-well px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">{text.promoTerms(format.currency(selectedPromo.minDepositCents), format.currency(selectedPromo.maxDepositCents), selectedPromo.termMonths, format.rate(selectedPromo.totalReturnBps * 100), format.calendarDate(selectedPromo.bookingUntil))}</p> : null}
+      {selectedPromo ? <p className="rounded-lg bg-well px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">{text.promoTerms(format.currency(selectedPromo.minDepositCents), format.currency(selectedPromo.maxDepositCents), selectedPromo.termMonths, format.rate(selectedPromo.totalReturnBps * 100), selectedPromo.bookingUntil ? format.calendarDate(selectedPromo.bookingUntil) : "—")}</p> : null}
       <PaymentMethodPicker
         legend={text.method}
         value={method}
-        onChange={setMethod}
+        onChange={nextMethod => { setMethod(nextMethod); if (nextMethod === "bank_transfer") setOtherCoin(false); }}
         describe={(option) => text.creditShare(format.percent(100 - FEE_PERCENT[option]))}
         error={fieldErrors.method}
       />
+      <p className="text-sm text-muted">{options.cap}</p>
+      {method === "bank_transfer" ? <p className="text-sm text-muted">{existingInvestor ? options.existingSepa : options.newSepa}</p> : <CoinField deposit onOtherChange={setOtherCoin} value={values.asset} error={fieldErrors.asset} />}
       <AmountField
         label={text.amount}
         value={amountText}
@@ -91,7 +96,7 @@ export function DepositForm({ idempotencyKey, balanceCents, limits, promos }: De
         ]}
       />
       <ProjectedBalance label={text.newBalance} value={format.currency(balanceCents + creditedCents)} />
-      <SubmitButton size="lg" className="h-14 w-full text-base" pendingLabel={text.pending}>
+      <SubmitButton disabled={method !== "bank_transfer" && otherCoin} size="lg" className="h-14 w-full text-base" pendingLabel={text.pending}>
         <Icon name="lock" className="size-5" />
         {amountCents !== null ? text.submitAmount(format.currency(amountCents)) : text.submit}
       </SubmitButton>

@@ -1,3 +1,4 @@
+import { paymentLabel } from "@/lib/payment-rails";
 import "server-only";
 import { CSV_DELIMITERS } from "@/i18n/config";
 import type { I18n } from "@/i18n/server";
@@ -60,7 +61,7 @@ function createReportBuilders({ messages, format }: I18n): Record<ReportType, Re
         { header: csvText.investor, value: (row) => row.investorName },
         { header: csvText.investorId, value: (row) => row.investorCode },
         { header: csvText.email, value: (row) => row.investorEmail },
-        { header: csvText.method, value: (row) => messages.paymentMethods[row.method] },
+        { header: csvText.method, value: (row) => paymentLabel(messages.paymentMethods[row.method], row.asset) },
         { header: csvText.amount, value: (row) => format.decimal(row.amountCents) },
         { header: csvText.fee, value: (row) => format.decimal(row.feeCents) },
         { header: csvText.credited, value: (row) => format.decimal(row.amountCents - row.feeCents) },
@@ -78,7 +79,7 @@ function createReportBuilders({ messages, format }: I18n): Record<ReportType, Re
         { header: csvText.investor, value: (row) => row.investorName },
         { header: csvText.investorId, value: (row) => row.investorCode },
         { header: csvText.email, value: (row) => row.investorEmail },
-        { header: csvText.method, value: (row) => messages.paymentMethods[row.method] },
+        { header: csvText.method, value: (row) => paymentLabel(messages.paymentMethods[row.method], row.asset) },
         { header: csvText.amount, value: (row) => format.decimal(row.amountCents) },
         { header: csvText.fee, value: (row) => format.decimal(row.feeCents) },
         { header: csvText.debited, value: (row) => format.decimal(row.amountCents + row.feeCents) },

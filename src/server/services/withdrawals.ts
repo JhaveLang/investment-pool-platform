@@ -6,19 +6,22 @@ import { withdrawalFeeCents } from "@/lib/fees";
 import { getDb, type DbTransaction } from "@/server/db/client";
 import { withdrawals, type Withdrawal, type WithdrawalStatus } from "@/server/db/schema";
 import { loadActivePromoStandardReserveCents, loadLockedCapital, loadReservedPayoutCents, loadReservedPromoBookingCents } from "@/server/queries/accrual";
+import { getPoolSettings } from "@/server/queries/pool-settings";
+import { assertPayoutLimits } from "./payment-limits";
+import { PAYOUT_COINS } from "@/lib/payment-rails";
 import { recordAudit } from "./audit";
 import { generateReference, lockAccountForUser, postLedgerEntry } from "./ledger";
 import type { ReviewInput } from "./types";
 
 /** Bank payouts go to an IBAN; crypto and exchange payouts to a wallet address. */
-export type PayoutDestination =
-  { method: "bank_transfer"; iban: string } | { method: "crypto" | "exchange"; walletAddress: string };
+export type PayoutDestination<Holder extends string | null = string> =
+  { method: "bank_transfer"; iban: string; accountHolder: Holder } | { method: "crypto" | "exchange"; walletAddress: string; asset: string };
 
-type RequestWithdrawalInput = {
+type RequestWithdrawalInput<Holder extends string | null = string> = {
   userId: string;
   /** Amount the investor receives; the fee is debited on top. */
   amountCents: number;
-  destination: PayoutDestination;
+  destination: PayoutDestination<Holder>;
   idempotencyKey: string;
   ipAddress: string | null;
 };
@@ -35,62 +38,75 @@ function debitedCents(withdrawal: Withdrawal): number {
  * always can. The requested amount stops earning returns on the day of the request.
  */
 export async function requestWithdrawal(input: RequestWithdrawalInput): Promise<Withdrawal & { newlyCreated: boolean }> {
-  return getDb().transaction(async (tx) => {
-    const account = await lockAccountForUser(tx, input.userId);
+  return getDb().transaction(tx => requestWithdrawalInTransaction(tx, input));
+}
 
-    const [existingWithdrawal] = await tx
-      .select()
-      .from(withdrawals)
-      .where(and(eq(withdrawals.accountId, account.id), eq(withdrawals.idempotencyKey, input.idempotencyKey)));
-    if (existingWithdrawal) {
-      return { ...existingWithdrawal, newlyCreated: false };
-    }
+/** Existing monthly instructions can predate collection of the account holder. */
+export async function requestWithdrawalInTransaction(tx: DbTransaction, input: RequestWithdrawalInput<string | null>) {
+  const account = await lockAccountForUser(tx, input.userId);
 
-    const { destination } = input;
-    const feeCents = withdrawalFeeCents(input.amountCents, destination.method);
-    const totalDebitCents = input.amountCents + feeCents;
-    // The account row is locked, so no concurrent booking can change the balance, the lock or the reservations.
-    const reservedCents = await loadReservedPayoutCents(tx, account.id);
-    const reservedPromoCents = await loadReservedPromoBookingCents(tx, account.id);
-    const promoStandardReserve = await loadActivePromoStandardReserveCents(tx, account.id);
-    if (totalDebitCents > account.balanceCents - reservedCents - reservedPromoCents - promoStandardReserve) {
-      throw new DomainError("INSUFFICIENT_FUNDS");
-    }
-    const { lockedCents } = await loadLockedCapital(tx, account.id, todayIsoDate());
-    if (totalDebitCents > account.balanceCents - lockedCents - reservedCents - reservedPromoCents - promoStandardReserve) {
-      throw new DomainError("MINIMUM_TERM");
-    }
+  const [existingWithdrawal] = await tx
+    .select()
+    .from(withdrawals)
+    .where(and(eq(withdrawals.accountId, account.id), eq(withdrawals.idempotencyKey, input.idempotencyKey)));
+  if (existingWithdrawal) {
+    return { ...existingWithdrawal, newlyCreated: false };
+  }
 
-    const [withdrawal] = await tx
-      .insert(withdrawals)
-      .values({
-        accountId: account.id,
-        amountCents: input.amountCents,
-        method: destination.method,
-        feeCents,
-        iban: destination.method === "bank_transfer" ? destination.iban : null,
-        walletAddress: destination.method === "bank_transfer" ? null : destination.walletAddress,
-        idempotencyKey: input.idempotencyKey,
-        reference: generateReference("AZ"),
-      })
-      .returning();
+  const { destination } = input;
+  if (destination.method !== "bank_transfer" && !PAYOUT_COINS.some(coin => coin === destination.asset)) throw new DomainError("ASSET_REQUIRED");
+  const settings = await getPoolSettings(tx);
+  if (input.amountCents > settings.withdrawalMaxCents) throw new DomainError("POOL_LIMIT");
+  await assertPayoutLimits(tx, account.id, input.amountCents, destination.method === "bank_transfer");
+  const feeCents = withdrawalFeeCents(input.amountCents, destination.method);
+  const totalDebitCents = input.amountCents + feeCents;
+  await assertAvailable(tx, account, totalDebitCents);
 
-    await recordAudit(tx, {
-      actorUserId: input.userId,
-      action: "withdrawal.requested",
-      entityType: "withdrawal",
-      entityId: withdrawal.id,
-      metadata: {
-        amountCents: withdrawal.amountCents,
-        method: withdrawal.method,
-        feeCents: withdrawal.feeCents,
-        reference: withdrawal.reference,
-      },
-      ipAddress: input.ipAddress,
-    });
+  const [withdrawal] = await tx
+    .insert(withdrawals)
+    .values({
+      accountId: account.id,
+      amountCents: input.amountCents,
+      method: destination.method,
+      asset: destination.method === "bank_transfer" ? null : destination.asset,
+      feeCents,
+      iban: destination.method === "bank_transfer" ? destination.iban : null,
+      accountHolder: destination.method === "bank_transfer" ? destination.accountHolder : null,
+      walletAddress: destination.method === "bank_transfer" ? null : destination.walletAddress,
+      idempotencyKey: input.idempotencyKey,
+      reference: generateReference("AZ"),
+    })
+    .returning();
 
-    return { ...withdrawal, newlyCreated: true };
+  await recordAudit(tx, {
+    actorUserId: input.userId,
+    action: "withdrawal.requested",
+    entityType: "withdrawal",
+    entityId: withdrawal.id,
+    metadata: {
+      amountCents: withdrawal.amountCents,
+      method: withdrawal.method,
+      feeCents: withdrawal.feeCents,
+      reference: withdrawal.reference,
+    },
+    ipAddress: input.ipAddress,
   });
+
+  return { ...withdrawal, newlyCreated: true };
+}
+
+export async function assertAvailable(tx: DbTransaction, account: { id: string; balanceCents: number }, totalDebitCents: number) {
+  // The account row is locked, so no concurrent booking can change the balance, the lock or the reservations.
+  const reservedCents = await loadReservedPayoutCents(tx, account.id);
+  const reservedPromoCents = await loadReservedPromoBookingCents(tx, account.id);
+  const promoStandardReserve = await loadActivePromoStandardReserveCents(tx, account.id);
+  if (totalDebitCents > account.balanceCents - reservedCents - reservedPromoCents - promoStandardReserve) {
+    throw new DomainError("INSUFFICIENT_FUNDS");
+  }
+  const { lockedCents } = await loadLockedCapital(tx, account.id, todayIsoDate());
+  if (totalDebitCents > account.balanceCents - lockedCents - reservedCents - reservedPromoCents - promoStandardReserve) {
+    throw new DomainError("MINIMUM_TERM");
+  }
 }
 
 /**

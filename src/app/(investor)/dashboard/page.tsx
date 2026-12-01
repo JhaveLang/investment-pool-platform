@@ -128,6 +128,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </div>
       </section>
 
+      <div className="mb-4 lg:mb-6">
+        <Link href="/investor-guide" className={buttonStyles({ variant: "secondary", size: "sm" })}>
+          {messages.investorOptions.guide}
+        </Link>
+      </div>
+
       <section className="mb-4 grid gap-4 lg:mb-6 lg:grid-cols-2">
         <div className="grid min-w-0 lg:col-start-2 lg:row-start-1">
           <AvailabilityDonut overview={overview} />

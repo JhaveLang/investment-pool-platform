@@ -14,6 +14,8 @@ import { sendRequestMail } from "@/server/request-mail";
 import { getAccountOverview } from "@/server/queries/investor";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 import { createDeposit } from "@/server/services/deposits";
+import { setPayoutPlan } from "@/server/services/payout-plans";
+import { transferToInvestor } from "@/server/services/transfers";
 import { requestWithdrawal } from "@/server/services/withdrawals";
 
 /** The error for an amount outside the pool's limits, or null when it is within them. */
@@ -40,6 +42,7 @@ export async function depositAction(_previousState: ActionState, formData: FormD
   const values = {
     amount: readFormText(formData, "amount"),
     method: readFormText(formData, "method"),
+    asset: readFormText(formData, "asset"),
     promoOfferId: readFormText(formData, "promoOfferId"),
   };
   const parsed = getSchemas(locale).depositSchema.safeParse({
@@ -68,6 +71,7 @@ export async function depositAction(_previousState: ActionState, formData: FormD
       userId: user.id,
       amountCents: parsed.data.amount,
       method: parsed.data.method,
+      asset: parsed.data.asset,
       idempotencyKey: parsed.data.idempotencyKey,
       ipAddress: await getClientIp(),
     });
@@ -85,10 +89,37 @@ export async function depositAction(_previousState: ActionState, formData: FormD
 export async function withdrawalAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireInvestor();
   const { locale, messages, format } = await getI18n();
+  const rateLimit = await consumeRateLimit(`money:${user.id}`, rateLimitRules.moneyMovementPerUser);
+  if (!rateLimit.allowed) {
+    return rateLimitedState(rateLimit, messages);
+  }
+
+  const mode = readFormText(formData, "mode") || "once";
+  const ipAddress = await getClientIp();
+  const option = messages.investorOptions;
+  const schemas = getSchemas(locale);
+  if (mode === "transfer" || mode === "reinvest") {
+    try {
+      if (mode === "transfer") {
+        const values = Object.fromEntries(["amount", "recipient", "confirmRecipient", "confirmed", "idempotencyKey"].map(key => [key, readFormText(formData, key)]));
+        const transfer = schemas.transferSchema.safeParse(values);
+        if (!transfer.success) return validationErrorState(transfer.error, messages.errors.validation, values);
+        const ref = await transferToInvestor({ ...transfer.data, userId: user.id, ipAddress });
+        revalidatePath("/", "layout");
+        return successState(`${option.booked} · ${ref}`);
+      }
+      await setPayoutPlan(user.id, null, ipAddress);
+      revalidatePath("/withdraw");
+      return successState(option.saved);
+    } catch (error) { return toErrorState(error, messages); }
+  }
+  if (!["once", "fixed", "rewards"].includes(mode)) return errorState(messages.errors.validation);
   const values = {
-    amount: readFormText(formData, "amount"),
+    amount: mode === "rewards" ? "100" : readFormText(formData, "amount"),
     method: readFormText(formData, "method"),
+    asset: readFormText(formData, "asset"),
     iban: readFormText(formData, "iban"),
+    accountHolder: readFormText(formData, "accountHolder"),
     walletAddress: readFormText(formData, "walletAddress"),
   };
   const parsed = getSchemas(locale).withdrawalSchema.safeParse({
@@ -99,12 +130,23 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
     return validationErrorState(parsed.error, messages.errors.validation, values);
   }
 
-  const rateLimit = await consumeRateLimit(`money:${user.id}`, rateLimitRules.moneyMovementPerUser);
-  if (!rateLimit.allowed) {
-    return rateLimitedState(rateLimit, messages);
+  if (readFormText(formData, "destinationConfirmed") !== "on") {
+    return errorState(messages.errors.validation, {
+      fieldErrors: { destinationConfirmed: messages.withdrawals.confirmDestination },
+      values,
+    });
   }
 
   const { data } = parsed;
+  const destination = data.method === "bank_transfer" ? { method: data.method, iban: data.iban, accountHolder: data.accountHolder }
+    : { method: data.method, walletAddress: data.walletAddress, asset: data.asset };
+  if (mode === "fixed" || mode === "rewards") {
+    try {
+      await setPayoutPlan(user.id, { mode, amountCents: mode === "fixed" ? data.amount : null, destination }, ipAddress);
+      revalidatePath("/withdraw");
+      return successState(option.saved);
+    } catch (error) { return toErrorState(error, messages); }
+  }
   const [settings, overview] = await Promise.all([getPoolSettings(), getAccountOverview(user.id)]);
   const limits = withdrawalLimits(settings, overview.availableCents, data.method);
   const limitError = limitErrorState(data.amount, limits, { messages, format }, values);
@@ -116,12 +158,9 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
     const withdrawal = await requestWithdrawal({
       userId: user.id,
       amountCents: data.amount,
-      destination:
-        data.method === "bank_transfer"
-          ? { method: data.method, iban: data.iban }
-          : { method: data.method, walletAddress: data.walletAddress },
+      destination,
       idempotencyKey: data.idempotencyKey,
-      ipAddress: await getClientIp(),
+      ipAddress,
     });
     if (withdrawal.newlyCreated) {
       after(() => sendRequestMail("withdrawal", withdrawal, user));

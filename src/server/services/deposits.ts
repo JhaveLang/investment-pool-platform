@@ -8,6 +8,8 @@ import { getDb, type DbTransaction } from "@/server/db/client";
 import { accounts, deposits, type Deposit, type DepositStatus } from "@/server/db/schema";
 import { loadActivePromoStandardReserveCents, loadReservedPayoutCents, loadReservedPromoBookingCents } from "@/server/queries/accrual";
 import { getPoolSettings } from "@/server/queries/pool-settings";
+import { assertPrincipalRoom, isExistingInvestor } from "./payment-limits";
+import { DEPOSIT_COINS } from "@/lib/payment-rails";
 import { recordAudit } from "./audit";
 import { generateReference, lockAccountForUser, postLedgerEntry } from "./ledger";
 import type { ReviewInput } from "./types";
@@ -16,6 +18,7 @@ type CreateDepositInput = {
   userId: string;
   amountCents: number;
   method: PaymentMethod;
+  asset?: string;
   idempotencyKey: string;
   promoOfferId?: string | null;
   ipAddress: string | null;
@@ -48,18 +51,27 @@ export async function createDeposit(input: CreateDepositInput): Promise<Deposit 
     if (existingDeposit) {
       return { ...existingDeposit, newlyCreated: false };
     }
-    if (!(await getPoolSettings(tx)).depositsOpen) {
+    const settings = await getPoolSettings(tx);
+    if (!settings.depositsOpen) {
       throw new DomainError("DEPOSITS_CLOSED");
     }
     if (input.promoOfferId) throw new DomainError("PROMO_NOT_BOOKABLE");
 
+    if (input.amountCents < settings.depositMinCents || input.amountCents > settings.depositMaxCents) throw new DomainError("POOL_LIMIT");
+    if (input.method === "bank_transfer") {
+      const minimum = await isExistingInvestor(tx, account.id) ? 10_000 : 80_000;
+      if (input.amountCents < minimum || input.amountCents > 100_000) throw new DomainError("SEPA_RANGE");
+    } else if (!DEPOSIT_COINS.some(coin => coin === input.asset)) throw new DomainError("ASSET_REQUIRED");
+    const fee = depositFeeCents(input.amountCents, input.method);
+    await assertPrincipalRoom(tx, account.id, input.amountCents - fee);
     const [deposit] = await tx
       .insert(deposits)
       .values({
         accountId: account.id,
         amountCents: input.amountCents,
         method: input.method,
-        feeCents: depositFeeCents(input.amountCents, input.method),
+        feeCents: fee,
+        asset: input.method === "bank_transfer" ? null : input.asset,
         idempotencyKey: input.idempotencyKey,
         reference: generateReference("EZ"),
       })

@@ -12,7 +12,8 @@ import { getPoolSettings } from "@/server/queries/pool-settings";
 export const generateMetadata = pageMetadata((messages) => messages.site.faq);
 
 export default async function FaqPage() {
-  const [{ locale, format }, settings] = await Promise.all([getI18n(), getPoolSettings()]);
+  const [{ locale, format, messages }, settings] = await Promise.all([getI18n(), getPoolSettings()]);
+  const guideText = messages.investorOptions.guide;
   const guide = investorGuide[locale];
   const facts = {
     depositMin: format.currency(settings.depositMinCents),
@@ -68,6 +69,7 @@ export default async function FaqPage() {
           <section className="rounded-2xl border border-line bg-raised p-6">
             <h2 className="font-display text-2xl font-bold text-accent-300">{guide.helpTitle}</h2>
             <p className="mt-1 text-sm leading-relaxed text-muted">{guide.helpText}</p>
+            <Link href="/investor-guide" className="mt-4 block text-sm font-semibold text-accent-400 underline">{guideText}</Link>
             <Link href="/contact" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent-400 hover:underline">{guide.contactLink}<Icon name="arrowRight" className="size-4" /></Link>
           </section>
         </div>

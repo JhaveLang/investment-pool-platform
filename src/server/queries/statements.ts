@@ -4,12 +4,12 @@ import type { IsoDate, IsoMonth } from "@/lib/calendar";
 import type { StatementPeriod } from "@/lib/statement-period";
 import type { FixedIncomeMovement, StatementEntry, StatementMovement } from "@/lib/statements";
 import { getDb, type DbExecutor } from "@/server/db/client";
-import { deposits, ledgerEntries, promoBookings, returnPeriods, withdrawals } from "@/server/db/schema";
+import { deposits, ledgerEntries, promoBookings, transfers, returnPeriods, withdrawals } from "@/server/db/schema";
 import { berlinDate, depositValueDate } from "./accrual";
 
 export type StatementData = { entries: StatementEntry[]; movements: StatementMovement[] };
 
-const isFixedIncome = inArray(ledgerEntries.entryType, ["promo_transfer", "promo_principal_return", "promo_return"]);
+const isFixedIncome = inArray(ledgerEntries.entryType, ["promo_transfer", "promo_principal_return", "promo_return", "transfer_in", "transfer_out", "partner_commission"]);
 const fixedIncomeDay = sql<string>`case when ${ledgerEntries.entryType} = 'promo_transfer'
   then ${berlinDate(promoBookings.processedAt)} else ${berlinDate(ledgerEntries.createdAt)} end`;
 const returnValueDate = sql<string>`(${returnPeriods.periodStart} + interval '1 month')::date`;
@@ -38,6 +38,7 @@ export function accountsWithStatementActivity({ from, to }: StatementPeriod) {
       .where(and(ne(withdrawals.status, "rejected"), between(withdrawalDay, from, to))))
     .unionAll(db.select({ accountId: ledgerEntries.accountId }).from(ledgerEntries)
       .leftJoin(returnPeriods, eq(ledgerEntries.returnPeriodId, returnPeriods.id))
+      .leftJoin(transfers, eq(ledgerEntries.transferId, transfers.id))
       .leftJoin(promoBookings, eq(ledgerEntries.promoBookingId, promoBookings.id))
       .where(and(or(isNotNull(ledgerEntries.returnPeriodId), isFixedIncome), between(postingDay, from, to))));
 }
@@ -64,12 +65,13 @@ export async function loadStatementData(
         amountCents: sql<number>`sum(${ledgerEntries.amountCents})`.mapWith(Number),
         fixedKind: sql<FixedIncomeMovement | null>`case when ${isFixedIncome} then ${ledgerEntries.entryType} end`,
         fixedReference: sql<string | null>`case when ${isFixedIncome}
-          then coalesce(${promoBookings.reference}, ${deposits.reference}, ${ledgerEntries.id}::text) end`,
+          then coalesce(${transfers.reference}, 'PR-' || ${ledgerEntries.rewardEntryId}::text, ${promoBookings.reference}, ${deposits.reference}, ${ledgerEntries.id}::text) end`,
       })
       .from(ledgerEntries)
       .leftJoin(deposits, eq(ledgerEntries.depositId, deposits.id))
       .leftJoin(withdrawals, eq(ledgerEntries.withdrawalId, withdrawals.id))
       .leftJoin(returnPeriods, eq(ledgerEntries.returnPeriodId, returnPeriods.id))
+      .leftJoin(transfers, eq(ledgerEntries.transferId, transfers.id))
       .leftJoin(promoBookings, eq(ledgerEntries.promoBookingId, promoBookings.id))
       .where(and(inArray(ledgerEntries.accountId, accountIds), sql`${entryValueDate} <= ${upTo}::date`))
       // By position: the value date contains a bound parameter (the time zone), so repeating the expression here

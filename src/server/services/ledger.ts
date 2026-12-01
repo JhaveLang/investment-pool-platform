@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { DomainError } from "@/lib/errors";
 import type { DbTransaction } from "@/server/db/client";
-import { accounts, ledgerEntries, type Account, type LedgerEntryType } from "@/server/db/schema";
+import { accounts, ledgerEntries, referrals, type Account, type LedgerEntryType } from "@/server/db/schema";
 
 /** Locks the investor's account row until the surrounding transaction ends (SELECT … FOR UPDATE). */
 export async function lockAccountForUser(tx: DbTransaction, userId: string): Promise<Account> {
@@ -15,11 +15,8 @@ export async function lockAccountForUser(tx: DbTransaction, userId: string): Pro
 }
 
 /** Every entry belongs to exactly one deposit, withdrawal or booked return month. */
-type LedgerSource =
-  | { depositId: string; withdrawalId?: never; returnPeriodId?: never; promoBookingId?: never }
-  | { withdrawalId: string; depositId?: never; returnPeriodId?: never; promoBookingId?: never }
-  | { returnPeriodId: string; depositId?: never; withdrawalId?: never; promoBookingId?: never }
-  | { promoBookingId: string; depositId?: never; withdrawalId?: never; returnPeriodId?: never };
+type SourceKey = "depositId" | "withdrawalId" | "returnPeriodId" | "promoBookingId" | "transferId" | "rewardEntryId";
+type LedgerSource = { [K in SourceKey]: Record<K, K extends "rewardEntryId" ? number : string> & Partial<Record<Exclude<SourceKey, K>, never>> }[SourceKey];
 
 type LedgerPosting = {
   accountId: string;
@@ -34,13 +31,17 @@ type LedgerPosting = {
  * posting that would overdraw one, appends the immutable ledger entries with the resulting
  * balances and updates the running balances, all within the caller's transaction, so
  * concurrent requests are serialised per account. Postings to the same account apply in the
- * given order. A batch takes three queries however many accounts it touches.
+ * given order. Positive reward entries may also credit a direct referral partner.
  */
 export async function postLedgerEntries(tx: DbTransaction, postings: readonly LedgerPosting[]): Promise<void> {
   if (postings.length === 0) {
     return;
   }
-  const accountIds = [...new Set(postings.map((posting) => posting.accountId))];
+  const rewards = postings.filter(posting => posting.amountCents > 0 && (posting.entryType === "monthly_return" || posting.entryType === "promo_return"));
+  const partners = rewards.length ? await tx.select().from(referrals)
+    .where(inArray(referrals.clientAccountId, rewards.map(posting => posting.accountId))) : [];
+  const partnerByClient = new Map(partners.map(referral => [referral.clientAccountId, referral.partnerAccountId]));
+  const accountIds = [...new Set([...postings.map(posting => posting.accountId), ...partnerByClient.values()])];
   const locked = await tx
     .select({ id: accounts.id, balanceCents: accounts.balanceCents })
     .from(accounts)
@@ -68,10 +69,23 @@ export async function postLedgerEntries(tx: DbTransaction, postings: readonly Le
       withdrawalId: posting.withdrawalId ?? null,
       returnPeriodId: posting.returnPeriodId ?? null,
       promoBookingId: posting.promoBookingId ?? null,
+      transferId: posting.transferId ?? null,
+      rewardEntryId: posting.rewardEntryId ?? null,
       createdByUserId: posting.createdByUserId,
     };
   });
-  await tx.insert(ledgerEntries).values(entries);
+  const posted = await tx.insert(ledgerEntries).values(entries).returning();
+  // A commission points to the original reward. It cannot generate a commission of its own.
+  const commissions = posted.flatMap(reward => {
+    const accountId = partnerByClient.get(reward.accountId);
+    const cents = Math.floor(reward.amountCents * 15 / 100);
+    if (!accountId || cents <= 0 || (reward.entryType !== "monthly_return" && reward.entryType !== "promo_return")) return [];
+    const balanceAfterCents = balances.get(accountId)! + cents;
+    balances.set(accountId, balanceAfterCents);
+    return [{ accountId, entryType: "partner_commission" as const, amountCents: cents, balanceAfterCents,
+      rewardEntryId: reward.id, createdByUserId: reward.createdByUserId }];
+  });
+  if (commissions.length) await tx.insert(ledgerEntries).values(commissions);
 
   // Parameters arrive untyped, so they are cast: a CASE of untyped values would be text.
   const newBalances = sql.join(

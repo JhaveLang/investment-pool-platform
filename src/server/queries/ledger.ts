@@ -9,6 +9,7 @@ import {
   deposits,
   ledgerEntries,
   promoBookings,
+  transfers,
   returnPeriods,
   users,
   withdrawals,
@@ -25,6 +26,8 @@ export const ledgerReference = sql<string | null>`coalesce(
   ${deposits.reference},
   ${withdrawals.reference},
   ${promoBookings.reference},
+  ${transfers.reference},
+  'PR-' || ${ledgerEntries.rewardEntryId}::text,
   'RD-' || to_char(${returnPeriods.periodStart}, 'YYYY-MM')
 )`;
 
@@ -40,6 +43,7 @@ export type LedgerRow = {
   investorName: string;
   investorCode: string | null;
   /** Payment method of the deposit or withdrawal behind the entry; `null` for returns. */
+  asset?: string | null;
   method: PaymentMethod | null;
   depositStatus: DepositStatus | null;
   withdrawalStatus: WithdrawalStatus | null;
@@ -76,6 +80,7 @@ export async function listLedgerEntries(options: ListLedgerOptions): Promise<Pag
         reference: ledgerReference,
         investorName: users.fullName,
         investorCode: users.investorCode,
+        asset: sql<string | null>`coalesce(${deposits.asset}, ${withdrawals.asset})`,
         method: sql<PaymentMethod | null>`coalesce(${deposits.method}, ${withdrawals.method})`,
         depositStatus: deposits.status,
         withdrawalStatus: withdrawals.status,
@@ -86,6 +91,7 @@ export async function listLedgerEntries(options: ListLedgerOptions): Promise<Pag
       .leftJoin(deposits, eq(ledgerEntries.depositId, deposits.id))
       .leftJoin(withdrawals, eq(ledgerEntries.withdrawalId, withdrawals.id))
       .leftJoin(returnPeriods, eq(ledgerEntries.returnPeriodId, returnPeriods.id))
+      .leftJoin(transfers, eq(ledgerEntries.transferId, transfers.id))
       .leftJoin(promoBookings, eq(ledgerEntries.promoBookingId, promoBookings.id))
       .where(filter)
       .orderBy(direction(ledgerEntries.createdAt), direction(ledgerEntries.id))

@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge";
+import { PromoBookingStatusBadge } from "@/components/status-badges";
 import { buttonStyles } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -13,7 +13,7 @@ import { PromoVisibilityButton } from "@/components/admin/promo-visibility-butto
 import { PromoFormButton } from "@/components/admin/promo-form";
 import { PromoMaturitySettlement } from "@/components/admin/promo-maturity-settlement";
 import { MarkPromoConfirmationSent, ProcessPromoBookings, SettlePromoBookings } from "@/components/admin/promo-booking-actions";
-import { isPromoBookable, promoMaturityPayoutCents } from "@/lib/promo";
+import { getPromoBookingStatus, promoMaturityPayoutCents } from "@/lib/promo";
 import { formatIsoDate } from "@/lib/format";
 import { addDays } from "@/lib/calendar";
 import { PROMO_CONFIRMATION_DEADLINE_DAYS } from "@/lib/promo";
@@ -96,11 +96,11 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
             <TableBody>{offers.map((offer) => (
               <tr key={offer.id}>
                 <TableCell className="font-medium text-fg">{offer.name}<span className="block text-xs text-subtle">{offer.visible ? text.visibleStatus : text.hiddenStatus}</span></TableCell>
-                <TableCell className="whitespace-nowrap">{format.calendarDate(offer.bookingUntil)}</TableCell>
+                <TableCell className="whitespace-nowrap">{offer.bookingUntil ? format.calendarDate(offer.bookingUntil) : text.noDeadline}</TableCell>
                 <TableCell className="whitespace-nowrap">{format.currency(offer.minDepositCents)} – {format.currency(offer.maxDepositCents)}</TableCell>
                 <TableCell>{text.months(offer.termMonths)}</TableCell>
                 <TableCell>{format.rate(offer.totalReturnBps * 100)}</TableCell>
-                <TableCell><Badge tone={isPromoBookable(offer, today) ? "success" : "neutral"}>{offer.bookingUntil < today ? text.closed : offer.visible ? text.bookable : text.hiddenStatus}</Badge></TableCell>
+                <TableCell><PromoBookingStatusBadge status={getPromoBookingStatus(offer, today)} /></TableCell>
                 <TableCell className="min-w-36"><div className="inline-flex items-start gap-2">
                   <PromoFormButton offerId={offer.id} initial={offer} />
                   <PromoVisibilityButton promoId={offer.id} name={offer.name} visible={offer.visible} />

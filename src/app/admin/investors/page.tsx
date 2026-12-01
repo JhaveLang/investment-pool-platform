@@ -1,3 +1,4 @@
+import { PartnerListForm } from "@/components/admin/referral-form";
 import Link from "next/link";
 import { InvestorCodeEditor, InvestorCodeSaveBar } from "@/components/admin/investor-code-editor";
 import { InvestorTable } from "@/components/admin/investor-table";
@@ -89,6 +90,7 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
           </>
         }
       />
+      <PartnerListForm />
       <InvestorCodeEditor>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div className="flex max-w-full flex-wrap items-end gap-3">

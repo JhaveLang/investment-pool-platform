@@ -10,8 +10,12 @@ import { useFormatter, useLocale, useMessages } from "@/i18n/client";
 import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-state";
 import { FEE_PERCENT, maxWithdrawalPayoutCents, withdrawalFeeCents } from "@/lib/fees";
 import { parseAmountToCents } from "@/lib/money";
-import { withdrawalLimits, type PoolSettings } from "@/lib/pool-settings";
+import type { PoolSettings } from "@/lib/pool-settings";
 import { PAYOUT_DEADLINE_DAYS } from "@/lib/returns";
+import { Select } from "@/components/ui/select";
+import { PayoutDestinationFields } from "./payout-destination-fields";
+import type { SavedPayoutDestination } from "@/server/queries/investor";
+import { MIN_PAYOUT, WEEKLY_PAYOUT_CAP, MONTHLY_SEPA_CAP } from "@/lib/payment-rails";
 import { AmountField } from "./amount-field";
 import { Breakdown, ProjectedBalance } from "./breakdown";
 import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
@@ -23,11 +27,13 @@ type WithdrawalFormProps = {
   balanceCents: number;
   /** Balance minus capital in the minimum term; payout plus fee must fit into it. */
   availableCents: number;
+  savedDestinations: SavedPayoutDestination[];
   settings: Pick<PoolSettings, "withdrawalMinCents" | "withdrawalMaxCents">;
 };
 
-export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, settings }: WithdrawalFormProps) {
-  const text = useMessages().withdrawals;
+export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, settings, savedDestinations }: WithdrawalFormProps) {
+  const {withdrawals: text, investorOptions: options} = useMessages();
+  const [mode, setMode] = useState("once");
   const locale = useLocale();
   const format = useFormatter();
   const [state, formAction] = useActionState(withdrawalAction, idleActionState);
@@ -39,14 +45,19 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
   const amountCents = parseAmountToCents(amountText, locale);
   const feeCents = amountCents === null ? 0 : withdrawalFeeCents(amountCents, method);
   const debitCents = amountCents === null ? 0 : amountCents + feeCents;
-  const limits = withdrawalLimits(settings, availableCents, method);
+  const limits = { minCents: MIN_PAYOUT, maxCents: Math.min(settings.withdrawalMaxCents, method === "bank_transfer" && mode !== "transfer" ? MONTHLY_SEPA_CAP : WEEKLY_PAYOUT_CAP) };
   const maxPayoutCents = Math.min(maxWithdrawalPayoutCents(availableCents, method), limits.maxCents);
 
   return (
-    <form action={formAction} onReset={() => setAmountText("")} noValidate className="flex flex-col gap-5">
+    <form action={formAction} onReset={() => { if (state.status === "success") setAmountText(""); }} noValidate className="flex flex-col gap-5">
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <ActionStateAlert state={state} />
-      <PaymentMethodPicker
+      <label>{options.mode}<Select name="mode" value={mode} onChange={event => setMode(event.target.value)}>
+        {(["once", "fixed", "rewards", "reinvest", "transfer"] as const).map(key => <option key={key} value={key}>{options[key]}</option>)}
+      </Select></label>
+      <p className="text-sm text-muted">{options.limitHint}</p>
+      {(mode === "fixed" || mode === "rewards") && <p className="text-sm text-muted">{options.monthlyHint}</p>}
+      {mode !== "transfer" && mode !== "reinvest" && <PaymentMethodPicker
         legend={text.method}
         value={method}
         onChange={setMethod}
@@ -54,60 +65,52 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
           FEE_PERCENT[option] === 0 ? text.noFee : text.feeShare(format.percent(FEE_PERCENT[option]))
         }
         error={fieldErrors.method}
-      />
-      <AmountField
+      />}
+      {mode !== "rewards" && mode !== "reinvest" && <AmountField
         label={text.amount}
         value={amountText}
         onChange={setAmountText}
         limits={limits}
         quickAdds={QUICK_ADDS}
-        maxCents={maxPayoutCents}
+        maxCents={mode === "once" ? maxPayoutCents : limits.maxCents}
         placeholder={text.amountPlaceholder}
-        hint={text.maxPayout(format.currency(maxPayoutCents))}
+        hint={mode === "once" ? text.maxPayout(format.currency(maxPayoutCents)) : undefined}
         error={fieldErrors.amount ?? fieldErrors.idempotencyKey}
-      />
-      {method === "bank_transfer" ? (
-        <FormField
-          key="iban"
-          name="iban"
-          label={text.iban}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={text.ibanPlaceholder}
-          required
-          defaultValue={values.iban}
-          error={fieldErrors.iban}
-        />
-      ) : (
-        <FormField
-          key="walletAddress"
-          name="walletAddress"
-          label={method === "exchange" ? text.exchangeAddress : text.walletAddress}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={text.walletAddressPlaceholder}
-          required
-          defaultValue={values.walletAddress}
-          error={fieldErrors.walletAddress}
+      />}
+      {mode === "transfer" && <>
+        <FormField name="recipient" label={options.recipient} error={fieldErrors.recipient} required />
+        <FormField name="confirmRecipient" label={options.repeat} error={fieldErrors.confirmRecipient} required />
+        <label><input type="checkbox" name="confirmed" required /> {options.confirm}</label>
+        {fieldErrors.confirmed && <p className="text-loss">{fieldErrors.confirmed}</p>}
+      </>}
+      {mode !== "transfer" && mode !== "reinvest" && (
+        <PayoutDestinationFields
+          key={method}
+          method={method}
+          saved={savedDestinations}
+          values={values}
+          errors={fieldErrors}
+          payout={mode === "rewards" ? options.rewards : amountCents === null ? "" :
+            `${mode === "fixed" ? options.fixed : options.once} · ${format.currency(amountCents)}`}
         />
       )}
-      <Breakdown
+      {(mode === "once" || mode === "fixed") && <><Breakdown
         rows={[
           { label: text.feeLabel, value: feeCents > 0 ? format.currency(feeCents) : text.noFee },
           { label: text.debitLabel, value: format.currency(debitCents) },
           { label: text.payoutLabel, value: text.payoutValue(PAYOUT_DEADLINE_DAYS) },
         ]}
       />
-      <ProjectedBalance label={text.newBalance} value={format.currency(Math.max(0, balanceCents - debitCents))} />
+      {mode === "once" && <ProjectedBalance label={text.newBalance} value={format.currency(Math.max(0, balanceCents - debitCents))} />}</>}
       <SubmitButton size="lg" className="h-14 w-full text-base" pendingLabel={text.pending}>
         <Icon name="lock" className="size-5" />
-        {amountCents !== null ? text.submitAmount(format.currency(amountCents)) : text.submit}
+        {mode === "transfer" ? options.book : mode !== "once" ? options.save : amountCents !== null ? text.submitAmount(format.currency(amountCents)) : text.submit}
       </SubmitButton>
       <p className="label-caps flex items-center justify-center gap-1.5 text-center text-subtle">
         <Icon name="shieldCheck" className="size-4" />
         {text.ledgerNote}
       </p>
-      <p className="text-[13px] leading-relaxed text-subtle">{text.info}</p>
+      {mode === "once" && <p className="text-[13px] leading-relaxed text-subtle">{text.info}</p>}
     </form>
   );
 }

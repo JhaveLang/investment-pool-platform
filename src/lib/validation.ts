@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Locale } from "@/i18n/config";
 import { dictionaries } from "@/i18n/dictionaries";
 import { isIsoMonth } from "@/lib/calendar";
+import { DEPOSIT_COINS, PAYOUT_COINS } from "@/lib/payment-rails";
 import { PAYMENT_METHODS } from "@/lib/fees";
 import { getFormatter } from "@/lib/format";
 import { isValidIban, normalizeIban } from "@/lib/iban";
@@ -237,7 +238,8 @@ function createSchemas(locale: Locale) {
     promoOfferSchema: z
       .object({
         name: z.string().trim().min(1, { error: text.required }).max(100, { error: text.promoNameTooLong(100) }),
-        bookingUntil: z.iso.date({ error: text.invalidDate }),
+        bookingFrom: z.iso.date({ error: text.invalidDate }).or(z.literal("")).optional().transform(value => value || null),
+        bookingUntil: z.iso.date({ error: text.invalidDate }).or(z.literal("")).transform(value => value || null),
         minDeposit: wholeEuroAmountSchema,
         maxDeposit: wholeEuroAmountSchema,
         termMonths: z.string().regex(/^\d+$/, { error: text.invalidRequest }).transform(Number).pipe(z.number().int().min(1, { error: text.invalidRequest }).max(120, { error: text.invalidRequest })),
@@ -245,6 +247,7 @@ function createSchemas(locale: Locale) {
         details: z.string().trim().max(MAX_PROMO_DETAILS_LENGTH, { error: text.promoDetailsTooLong(MAX_PROMO_DETAILS_LENGTH) }),
         visible: z.boolean(),
       })
+      .refine(value => !value.bookingFrom || !value.bookingUntil || value.bookingFrom <= value.bookingUntil, { error: text.invalidDate, path: ["bookingUntil"] })
       .refine((values) => values.minDeposit <= values.maxDeposit, {
         error: text.maximumBelowMinimum,
         path: ["maxDeposit"],
@@ -286,9 +289,10 @@ function createSchemas(locale: Locale) {
     depositSchema: z.object({
       amount: amountSchema,
       method: paymentMethodSchema,
+      asset: z.string().optional(),
       idempotencyKey: idempotencyKeySchema,
       promoOfferId: z.string().optional().transform((value) => value || undefined).pipe(z.uuid().optional()),
-    }),
+    }).refine(value => value.method === "bank_transfer" || DEPOSIT_COINS.some(coin => coin === value.asset), { path: ["asset"], error: text.invalidPaymentMethod }),
 
     /** Bank payouts need an IBAN, crypto and exchange payouts a wallet address. */
     withdrawalSchema: z.discriminatedUnion(
@@ -298,17 +302,24 @@ function createSchemas(locale: Locale) {
           method: z.literal("bank_transfer"),
           amount: amountSchema,
           iban: ibanSchema,
+          accountHolder: z.string({ error: text.required }).trim().min(1, { error: text.required }).max(120, { error: text.nameTooLong }),
           idempotencyKey: idempotencyKeySchema,
         }),
         z.object({
           method: z.literal(["crypto", "exchange"]),
           amount: amountSchema,
           walletAddress: walletAddressSchema,
+          asset: z.enum(PAYOUT_COINS, { error: text.invalidPaymentMethod }),
           idempotencyKey: idempotencyKeySchema,
         }),
       ],
       { error: text.invalidPaymentMethod },
     ),
+
+    transferSchema: z.object({
+      amount: amountSchema, recipient: investorCodeSchema, confirmRecipient: investorCodeSchema,
+      confirmed: z.literal("on", { error: text.required }), idempotencyKey: idempotencyKeySchema,
+    }).refine(value => value.recipient === value.confirmRecipient, { path: ["confirmRecipient"], error: text.invalidInvestorCode }),
 
     reviewSchema: z.object({
       recordId: z.uuid({ error: text.invalidRequest }),

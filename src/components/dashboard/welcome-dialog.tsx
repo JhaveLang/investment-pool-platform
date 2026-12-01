@@ -43,6 +43,9 @@ export async function WelcomeDialog({ name, balanceCents }: { name: string; bala
         ))}
       </ol>
       <p className="mt-4 text-xs leading-relaxed text-subtle">{text.terms(MINIMUM_TERM_DAYS, PAYOUT_DEADLINE_DAYS)}</p>
+      <Link href="/investor-guide" className="mt-3 inline-block text-sm font-semibold text-accent-400 underline">
+        {messages.investorOptions.guide}
+      </Link>
     </OneTimeDialog>
   );
 }

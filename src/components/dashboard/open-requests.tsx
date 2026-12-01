@@ -1,3 +1,4 @@
+import { paymentLabel } from "@/lib/payment-rails";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
@@ -68,7 +69,7 @@ async function PendingWithdrawal({ withdrawal }: { withdrawal: RecentWithdrawal 
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-fg">{text.withdrawalRequest}</p>
-            <p className="truncate text-xs text-muted">{messages.paymentMethods[withdrawal.method]}</p>
+            <p className="truncate text-xs text-muted">{paymentLabel(messages.paymentMethods[withdrawal.method], withdrawal.asset)}</p>
             <div className="mt-1.5">
               <Badge tone="warning">{messages.withdrawalStatus.pending}</Badge>
             </div>
@@ -103,7 +104,7 @@ async function PendingDeposit({ deposit }: { deposit: RecentDeposit }) {
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-fg">{messages.entryTypes.deposit}</p>
             <p className="text-xs break-words hyphens-auto text-muted">
-              {messages.paymentMethods[deposit.method]}, {format.dateTime(deposit.createdAt)}
+              {paymentLabel(messages.paymentMethods[deposit.method], deposit.asset)}, {format.dateTime(deposit.createdAt)}
             </p>
           </div>
         </div>

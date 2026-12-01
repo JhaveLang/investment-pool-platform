@@ -10,8 +10,16 @@ type StandardPoolFunds = {
   pendingPromoCents: number;
 };
 
-export function isPromoBookable(offer: { visible: boolean; bookingUntil: string }, today: string) {
-  return offer.visible && offer.bookingUntil >= today;
+type PromoBookingWindow = { visible: boolean; bookingFrom?: string | null; bookingUntil: string | null };
+
+export function getPromoBookingStatus(offer: PromoBookingWindow, today: string) {
+  if (offer.bookingUntil && today > offer.bookingUntil) return "closed";
+  if (offer.bookingFrom && today < offer.bookingFrom) return "notYetBookable";
+  return offer.visible ? "bookable" : "hiddenStatus";
+}
+
+export function isPromoBookable(offer: PromoBookingWindow, today: string) {
+  return getPromoBookingStatus(offer, today) === "bookable";
 }
 
 export function availableForFixedIncomesCents(pool: StandardPoolFunds, limitCents = Infinity): number {

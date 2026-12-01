@@ -14,7 +14,8 @@ import { MAX_PROMO_DETAILS_LENGTH } from "@/lib/promo";
 
 type OfferInitial = {
   name: string;
-  bookingUntil: string;
+  bookingFrom?: string | null;
+  bookingUntil: string | null;
   minDepositCents: number;
   maxDepositCents: number;
   termMonths: number;
@@ -47,7 +48,8 @@ export function PromoForm({ action, initial, submitLabel, onCancel, onSaved }: P
     <form action={formAction} noValidate className="space-y-5">
       <ActionStateAlert state={state} />
       <FormField name="name" label={text.name} required maxLength={100} defaultValue={value("name", initial.name)} error={errors.name} />
-      <FormField name="bookingUntil" type="date" label={text.bookingUntil} required defaultValue={value("bookingUntil", initial.bookingUntil)} error={errors.bookingUntil} />
+      <FormField name="bookingFrom" type="date" label={text.bookingFrom} defaultValue={value("bookingFrom", initial.bookingFrom ?? "")} error={errors.bookingFrom} />
+      <FormField name="bookingUntil" type="date" label={text.bookingUntil} defaultValue={value("bookingUntil", initial.bookingUntil ?? "")} error={errors.bookingUntil} />
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField name="minDeposit" label={text.minDeposit} inputMode="decimal" required defaultValue={value("minDeposit", format.decimal(initial.minDepositCents))} error={errors.minDeposit} />
         <FormField name="maxDeposit" label={text.maxDeposit} inputMode="decimal" required defaultValue={value("maxDeposit", format.decimal(initial.maxDepositCents))} error={errors.maxDeposit} />

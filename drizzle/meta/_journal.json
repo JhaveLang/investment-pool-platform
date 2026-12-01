@@ -134,6 +134,20 @@
       "when": 1795773963649,
       "tag": "0018_remove_offer_example_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796013605067,
+      "tag": "0019_investor_payment_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796109261240,
+      "tag": "0020_payout_account_holder",
+      "breakpoints": true
     }
   ]
 }
