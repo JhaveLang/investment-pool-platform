@@ -36,9 +36,18 @@ Run `npm run db:migrate` when updating an existing database outside Compose. Mig
 
 ### Partner commissions
 
-In **Admin → Investors**, open **Assign clients to a referral partner**. Type part of an investor ID or name and choose the partner. Use **Find a client to add** to pick unassigned clients, or paste their IDs into the editable list. Review the list and select **Save partner**. An unknown ID rejects the entire batch. To change or clear one client’s existing assignment, open their investor edit page.
-
 The assignment takes effect when the next positive standard or fixed-pool reward is posted. Earlier rewards stay as booked. On a €100 reward, the investor keeps €100 and the direct partner receives a separate €15 ledger credit. The system rounds the commission down to the cent and links it to the reward. Returning principal and paying a commission do not trigger another commission.
+
+#### Assign clients to a referral partner
+
+1. Open **Admin → Investors → Assign clients to a referral partner**. In **Direct referral partner ID**, type part of the partner’s ID or name. Suggestions show both and search the full investor directory, even when the table is filtered. Click a match or use the arrow keys and press Enter.
+2. In **Find a client to add**, choose each client. Their ID appears in **Directly referred investor IDs** for review. The picker offers unassigned clients and skips the partner and anyone already in the list.
+3. For a batch, paste up to 500 distinct client IDs into **Directly referred investor IDs**. Spaces, commas, semicolons and line breaks all work. IDs are case-insensitive, and repeated IDs count once.
+4. Review the IDs and click **Save partner**. If the button is disabled while searching, choose a client suggestion or clear the search field. After a successful save, the client list clears and the partner stays selected for the next batch.
+
+**If a batch is rejected**, the list stays editable. An unknown ID, the partner’s own ID, or a client assigned to another partner prevents the entire batch from being saved. Correct the list and try again.
+
+**To change or remove an existing assignment**, open the client’s investor edit page. Choose a different **Direct referral partner ID**, or clear the field to remove the link, then click **Save partner**.
 
 ## Tech stack
 
