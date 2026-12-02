@@ -1,11 +1,12 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
-import { users, type UserRole } from "@/server/db/schema";
+import { accounts, users, type UserRole } from "@/server/db/schema";
 
 export type Profile = {
+  accountId: string | null;
   fullName: string;
-  email: string;
+  email: string | null;
   investorCode: string | null;
   role: UserRole;
   createdAt: Date;
@@ -14,6 +15,7 @@ export type Profile = {
 export async function getProfile(userId: string): Promise<Profile | null> {
   const [profile] = await getDb()
     .select({
+      accountId: accounts.id,
       fullName: users.fullName,
       email: users.email,
       investorCode: users.investorCode,
@@ -21,6 +23,7 @@ export async function getProfile(userId: string): Promise<Profile | null> {
       createdAt: users.createdAt,
     })
     .from(users)
+    .leftJoin(accounts, eq(accounts.userId, users.id))
     .where(eq(users.id, userId))
     .limit(1);
   return profile ?? null;

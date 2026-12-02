@@ -162,6 +162,7 @@ export async function sendInvestorUpdateMail(auditLogId: number): Promise<void> 
   const batchSize = 5;
   for (let start = 0; start < updates.length; start += batchSize) {
     await Promise.all(updates.slice(start, start + batchSize).map(({ email, investorCode, notification }) => {
+      if (!email) return;
       const title = en.liveUpdates.types[notification.type];
       const detail = describeInvestorNotification(notification, en.liveUpdates, format);
       const subject = [title, notification.reference ?? notification.month].filter(Boolean).join(" · ");

@@ -1,6 +1,6 @@
 # Bitcoin Magazin Pool – Investment Pool Platform
 
-A full-stack investment-pool platform. Investors sign in to accounts the admin creates for them, deposit funds, request withdrawals and follow every money movement with a running balance. Admins manage investor accounts (create, edit, deactivate / activate), reconcile deposits, approve withdrawals, export CSV reports, manage the notices on the public News page and review an immutable activity log. **The user interface is German by default, with an English option** (DE | EN switch in the header and on the login page). A small public website (start page, news, contact, Impressum, privacy policy) sits in front of the sign-in.
+A full-stack investment-pool platform. Investors register with a referral ID or sign in to an account created by the admin, deposit funds, request withdrawals and follow every money movement with a running balance. Admins manage investor accounts (create, edit, deactivate / activate), reconcile deposits, approve withdrawals, export CSV reports, manage the notices on the public News page and review an immutable activity log. **The user interface is German by default, with an English option** (DE | EN switch in the header and on the login page). A small public website (start page, news, contact, Impressum, privacy policy) sits in front of the sign-in.
 
 | Investor | Admin |
 | --- | --- |
@@ -36,6 +36,24 @@ SEPA deposits range from €800 to €1,000 for a new investor and €100 to €
 - Open **Investor payout guide** beside **All notices** on the homepage for instructions on reinvestment, monthly rewards, a fixed monthly amount and a one-time payout. The dashboard, FAQ and welcome dialog also link to `/investor-guide`, which follows the visitor’s selected language.
 
 Run `npm run db:migrate` when updating an existing database outside Compose. Migration `0019` adds the investor payment options and December fixed pools. Migration `0020` stores the account holder’s name on SEPA withdrawal requests and recurring plans.
+
+### Importing existing investors and referrals
+
+Roster accounts can receive direct referrals and commissions as soon as they are imported. Investors without credentials have no sign-in access. In **Admin → Investors → Edit**, verify the investor’s identity, enter their real email and set a password before granting access. Account-update emails require an address on file.
+
+Apply the database migrations first. Prepare a private JSON array with one row per investor. Each row contains `investorCode`, `fullName`, and `referredBy` (the direct referrer’s ID, or `null` for a root). Include each referrer in the same file. Run the preview against the intended database with an existing admin email.
+
+```sh
+npx tsx --conditions=react-server scripts/import-referral-roster.ts /path/to/private-roster.json admin@example.com
+```
+
+Append `--apply` to create missing accounts and direct links in one transaction. Repeating the same import skips existing rows. A name or referral conflict aborts the batch for review.
+
+### Published Konten statements
+
+The investor dashboard, Transactions page and admin investor detail show dated balances, monthly returns and notes from the former Konten site. Each statement belongs to the account originally imported for that exact investor ID. The figures describe historical balances. Withdrawals and new commissions use the platform ledger.
+
+After migration `0023`, preview a reviewed private statement file with `npx tsx --conditions=react-server scripts/import-konten-statements.ts /path/to/statements.json`. Add `--apply` to save the matched rows. Repeated imports skip identical statements and stop on conflicting values. The private file contains the source URL, latest balance date and client rows with their original monthly cells and notes.
 
 ### Partner commissions
 
@@ -73,7 +91,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Open http://localhost:3000 and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`, then create investor accounts under Investors → Neuer Anleger. There is no self-registration.
+Open http://localhost:3000 and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`, then create investor accounts under Investors → Neuer Anleger. Referred investors can also sign up at `/register` using an active investor’s ID.
 
 Compose starts four services:
 
@@ -150,7 +168,7 @@ Restart the local app or recreate the Compose app container after changing mail 
 
 ## First steps for a new investor
 
-The admin creates the account (see Creating investors) and passes on the email and starting password. On the first sign-in the investor lands on the dashboard with a zero balance and a **welcome popup**:
+An existing investor can copy their referral link from **Profile**. A new investor opens that link or enters the referring investor’s ID at **Register**, then sets their own name, email and password. Signup assigns a new investor ID and records the direct referral in the same transaction. The referrer sees the new ID under **Profile** and receives the standard direct commission on future positive rewards. Admins can also create accounts from the investor directory. On the first sign-in the investor lands on the dashboard with a zero balance and a **welcome popup**:
 - what the popup shows: the balance (0,00 €), how a first deposit works (create it, transfer with the reference shown, credited after fees once the payment is matched), and the 60-day minimum term and 7-day payout deadline;
 - **Erste Einzahlung anlegen** opens the deposit form; **Später**, Esc or a click beside it closes the popup.
 
@@ -289,7 +307,7 @@ Admins manage investors on **Anleger / Investors** (`/admin/investors`): create 
 - **Password fields** (sign-in, own password, new investor, new investor password) have an eye button that shows and hides what was typed; submitting hides it again.
 - **Investor ID, name and email** can only be changed by the admin on the investor edit page (`/admin/investors/<id>/edit`, reached from the Investors list or the view page). Investors who need a change contact the admin; there is no request workflow. A change does not sign the investor out.
 - **Forgotten password:** the app sends no email. The admin sets a new password on the investor edit page; it replaces the old one at once, signs the investor out everywhere and stays valid until the investor changes it on their profile.
-- **Creating investors:** investors cannot register themselves; the admin creates every account with "Neuer Anleger" on the Investors list. Name, email, an optional investor ID and a starting password (at least 10 characters); the investor gets the investor ID (random if left empty) and a zero-balance account, and the admin passes the email and starting password on. Logged as `user.created`.
+- **Creating investors:** admins can create an account directly with "Neuer Anleger" on the Investors list. Name, email, an optional investor ID and a starting password (at least 10 characters); the investor gets the investor ID (random if left empty) and a zero-balance account, and the admin passes the email and starting password on. Logged as `user.created`.
 - **Deactivate / activate:** in the Investors list or on the investor edit page (there with an optional note for the activity log). A deactivated investor is signed out everywhere and cannot sign in (with the right password they see "account deactivated", with a wrong one the usual generic error). The balance stays, but it **earns no return and takes no loss** from the day of deactivation until the day the investor is activated again (see Monthly returns); open deposits and withdrawals can still be reconciled, approved or rejected, and the investor can withdraw again once activated. Activating restores sign-in with the existing password and returns from that day. The Investors list shows all investors by default (tabs: All / Active / Deactivated); searches, such as from the top bar, cover all unless a tab is chosen. The admin overview counts active investors only; the balances CSV has a status column. Admin accounts can never be deactivated (database check).
 - The admin's own email and name are not editable in the UI. The seed never changes an existing admin's password, so `ADMIN_PASSWORD` does not conflict with a password changed on `/admin/profile`.
 - **Updating an existing installation:** run `npm run db:migrate` immediately after updating the code. Until it has run, sign-in and the admin pages fail with `column "investor_code" does not exist` or `column "deactivated_at" does not exist`. Compose runs it through the `migrate` service. Migration `0003` adds `users.investor_code` and assigns a code to every existing investor; `0004` adds `users.deactivated_at` (every existing investor stays active); `0005` adds `deposits.credited_at` and `withdrawals.debited_at` for approval-only booking (all existing items count as already booked). `0006` widens `users.investor_code` to 20 characters and replaces the `01GR01` format check with the free-form rule (existing IDs are kept). Until it has run, saving an ID longer than 6 characters or outside the old shape fails with a database error. `0007` creates `news_entries` with the 49 existing notices; until it has run, the start page and `/news` fail with `relation "news_entries" does not exist`.
@@ -331,7 +349,7 @@ If another admin saves the same page while you are editing, the app rejects your
 - **Role-based access**: `investor` and `admin`. Every page, Server Action and Route Handler calls `requireInvestor()` / `requireAdmin()` (`src/server/auth/guards.ts`). The proxy only performs an optimistic redirect. The notification streams answer 401 without a session and 403 to the other role.
 - **Input validation**: Zod schemas for every form (`src/lib/validation.ts`), including IBAN checksum and amount limits (per deposit or withdrawal request, set by the admin under Pool; at first 1,00 € – 10.000,00 €).
 - **Rate limiting** (Redis): login per IP and per email, money movements per user. If Redis is unreachable, requests are allowed (fail-open) and an error is logged.
-- **Activity logging**: logins (including failed ones), logouts, every booking, every admin decision and every report export, with actor, IP and details. Account events: `auth.password_changed` and `auth.password_change_failed` (own password), `user.updated` (admin edits investor ID, name or email, with old and new value), `user.password_reset` (admin sets a password), `user.created`, `auth.registered` (self-registrations from before it was removed; still shown in old logs), `user.deactivated` and `user.activated` (with the admin's optional note) and `auth.login_blocked` (correct password for a deactivated account). News events: `news.created`, `news.updated` (with the changed fields) and `news.deleted` (with the deleted text). Passwords and hashes are never logged.
+- **Activity logging**: logins (including failed ones), logouts, every booking, every admin decision and every report export, with actor, IP and details. Account events: `auth.password_changed` and `auth.password_change_failed` (own password), `user.updated` (admin edits investor ID, name or email, with old and new value), `user.password_reset` (admin sets a password), `user.created`, `auth.registered` (investor signups with a referral ID), `user.deactivated` and `user.activated` (with the admin's optional note) and `auth.login_blocked` (correct password for a deactivated account). News events: `news.created`, `news.updated` (with the changed fields) and `news.deleted` (with the deleted text). Passwords and hashes are never logged.
 - **Password changes**: a changed or admin-set password deletes the other sessions of that user. **Deactivation** deletes all of the investor's sessions, and the session lookup ignores deactivated users as a second safeguard.
 - **CSRF**: Server Actions only accept same-origin requests. **Headers**: `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
 - **CSV injection**: cells starting with `= + - @` are neutralised in exports.

@@ -99,7 +99,7 @@ export type DepositReviewRow = {
   receivedOn: string | null;
   investorName: string;
   investorCode: string | null;
-  investorEmail: string;
+  investorEmail: string | null;
   reviewedAt: Date | null;
   reviewNote: string | null;
   promoName: string | null;
@@ -163,7 +163,7 @@ export type WithdrawalReviewRow = {
   status: WithdrawalStatus;
   investorName: string;
   investorCode: string | null;
-  investorEmail: string;
+  investorEmail: string | null;
   reviewedAt: Date | null;
   reviewNote: string | null;
 };
@@ -215,7 +215,7 @@ export type InvestorRow = {
   accountId: string;
   investorCode: string;
   fullName: string;
-  email: string;
+  email: string | null;
   balanceCents: number;
   createdAt: Date;
   lastLoginAt: Date | null;
@@ -301,6 +301,7 @@ export async function listInvestorsForExport(filter: InvestorListFilter): Promis
 }
 
 export type InvestorDetail = InvestorRow & {
+  loginReady: boolean;
   /** Deposits awaiting reconciliation plus withdrawals under review. */
   openRequestCount: number;
 };
@@ -316,6 +317,7 @@ export async function getInvestorDetail(userId: string): Promise<InvestorDetail 
   const [row] = await getDb()
     .select({
       ...investorRowColumns,
+      loginReady: sql<boolean>`${users.email} is not null and ${users.passwordHash} is not null`,
       openRequestCount: sql<number>`${pendingDeposits} + ${pendingWithdrawals}`.mapWith(Number),
     })
     .from(users)

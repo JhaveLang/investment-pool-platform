@@ -17,6 +17,20 @@ const {
   newsIdSchema,
 } = getSchemas("de");
 const IDEMPOTENCY_KEY = "3f1b6f0e-8f4f-4a39-9d1c-3c1f6c0b2a11";
+
+describe("public investor registration", () => {
+  const { registerSchema } = getSchemas("en");
+  const signup = { fullName: "New Investor", email: "Investor@example.com", password: "StrongPass123", passwordConfirmation: "StrongPass123", referralCode: " 66gl02 " };
+  it("normalizes the sponsor code and keeps the new investor ID and role server-assigned", () => {
+    const result = registerSchema.parse({ ...signup, role: "admin", investorCode: "66GL02", createdByAdminId: "fake" });
+    expect(result).toEqual({ ...signup, email: "investor@example.com", referralCode: "66GL02" });
+  });
+  it("requires a valid sponsor code and matching passwords", () => {
+    for (const entry of [{ referralCode: "" }, { referralCode: "12!" }, { passwordConfirmation: "OtherPass123" }]) {
+      expect(registerSchema.safeParse({ ...signup, ...entry }).success).toBe(false);
+    }
+  });
+});
 const WALLET = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
 /** Field the first issue is reported on, as `validationErrorState` keys it. */

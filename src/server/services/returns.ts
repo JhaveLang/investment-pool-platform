@@ -23,7 +23,7 @@ import { postLedgerEntries } from "./ledger";
 export type MonthlyReturnRow = {
   accountId: string;
   investorName: string;
-  investorEmail: string;
+  investorEmail: string | null;
   investorCode: string | null;
   /** Day-weighted average capital that earned returns in the month. */
   averageCapitalCents: number;

@@ -1,6 +1,8 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getI18n } from "@/i18n/server";
 import type { Profile } from "@/server/queries/account";
+import { listReferredClients } from "@/server/queries/investor-options";
+import { ReferralLink } from "./referral-link";
 import { ChangePasswordForm } from "./change-password-form";
 import { DetailRow } from "./detail-row";
 
@@ -9,6 +11,7 @@ export async function ProfileView({ profile }: { profile: Profile }) {
   const { messages, format } = await getI18n();
   const text = messages.profile;
   const isInvestor = profile.role === "investor";
+  const clients = isInvestor && profile.accountId ? await listReferredClients(profile.accountId) : [];
 
   return (
     <div className="grid gap-4 lg:gap-6 wide:grid-cols-2 wide:items-start">
@@ -24,6 +27,12 @@ export async function ProfileView({ profile }: { profile: Profile }) {
             <DetailRow label={text.name}>{profile.fullName}</DetailRow>
             <DetailRow label={text.email}>{profile.email}</DetailRow>
             <DetailRow label={text.memberSince}>{format.date(profile.createdAt)}</DetailRow>
+            {isInvestor && profile.investorCode && (
+              <DetailRow label={messages.auth.shareReferral}><ReferralLink code={profile.investorCode} /></DetailRow>
+            )}
+            {isInvestor && <DetailRow label={messages.auth.referredClients}>
+              {clients.map(client => client.code).join(", ") || messages.common.emptyValue}
+            </DetailRow>}
           </dl>
           {isInvestor ? <p className="mt-2 text-[13px] text-muted">{text.contactHint}</p> : null}
         </CardContent>

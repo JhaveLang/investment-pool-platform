@@ -1,28 +1,28 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { DomainError } from "@/lib/errors";
 import { generateInvestorCode } from "@/lib/investor-code";
 import { getDummyPasswordHash, hashPassword, verifyPassword } from "@/server/auth/password";
 import type { SessionUser } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { INVESTOR_CODE_CONSTRAINT, isUniqueViolation } from "@/server/db/errors";
-import { accounts, users } from "@/server/db/schema";
+import { accounts, referrals, users } from "@/server/db/schema";
 import { recordAudit } from "./audit";
 
 type CreateInvestorInput = {
   fullName: string;
   email: string;
   password: string;
-  /** Investor ID chosen by the admin; drawn at random when left out. */
-  investorCode?: string;
   ipAddress: string | null;
-  createdByAdminId: string;
-};
+} & (
+  | { createdByAdminId: string; investorCode?: string; referralCode?: never }
+  | { referralCode: string; createdByAdminId?: never; investorCode?: never }
+);
 
 const MAX_CODE_ATTEMPTS = 5;
 
 /**
- * Creates the investor and their zero-balance account in one transaction; only admins create accounts.
+ * Creates an investor, their zero-balance account and any signup referral in one transaction.
  * Without a chosen investor code a fresh one is drawn per attempt; a collision aborts the transaction, so it is
  * retried from the outside. A chosen code that is taken fails with `INVESTOR_CODE_TAKEN`. `generateCode` is a test
  * hook.
@@ -36,6 +36,15 @@ export async function createInvestor(
   for (let attempt = 1; ; attempt++) {
     try {
       return await getDb().transaction(async (tx) => {
+        let partnerAccountId: string | undefined;
+        if (input.createdByAdminId === undefined) {
+          const [partner] = await tx.select({ id: accounts.id }).from(users)
+            .innerJoin(accounts, eq(accounts.userId, users.id))
+            .where(and(eq(users.investorCode, input.referralCode), eq(users.role, "investor"), isNull(users.deactivatedAt)))
+            .for("share", { of: users });
+          if (!partner) throw new DomainError("INVALID_REFERRAL");
+          partnerAccountId = partner.id;
+        }
         const investorCode = input.investorCode ?? generateCode();
         const [user] = await tx
           .insert(users)
@@ -48,18 +57,21 @@ export async function createInvestor(
           })
           .returning({ id: users.id, email: users.email, fullName: users.fullName, role: users.role });
 
-        await tx.insert(accounts).values({ userId: user.id });
+        const [account] = await tx.insert(accounts).values({ userId: user.id }).returning({ id: accounts.id });
+        if (partnerAccountId) {
+          await tx.insert(referrals).values({ clientAccountId: account.id, partnerAccountId });
+        }
 
         await recordAudit(tx, {
-          actorUserId: input.createdByAdminId,
-          action: "user.created",
+          actorUserId: input.createdByAdminId ?? user.id,
+          action: input.createdByAdminId === undefined ? "auth.registered" : "user.created",
           entityType: "user",
           entityId: user.id,
-          metadata: { investorName: user.fullName, investorCode },
+          metadata: { investorName: user.fullName, investorCode, referralCode: input.referralCode },
           ipAddress: input.ipAddress,
         });
 
-        return { ...user, investorCode };
+        return { ...user, email: input.email, investorCode };
       });
     } catch (error) {
       if (isUniqueViolation(error, INVESTOR_CODE_CONSTRAINT)) {
@@ -94,7 +106,7 @@ export async function authenticate(input: AuthenticateInput): Promise<SessionUse
   // Always run a hash comparison so timing doesn't reveal whether the email exists.
   const passwordMatches = await verifyPassword(input.password, user?.passwordHash ?? (await getDummyPasswordHash()));
 
-  if (!user || !passwordMatches) {
+  if (!user?.email || !user.passwordHash || !passwordMatches) {
     await recordAudit(db, {
       actorUserId: user?.id ?? null,
       action: "auth.login_failed",

@@ -18,7 +18,7 @@ import type { DepositReviewRow, WithdrawalReviewRow } from "@/server/queries/adm
 import { InvestorCode } from "./investor-code";
 import { ReviewActions } from "./review-actions";
 
-function InvestorCell({ name, code, email }: { name: string; code: string | null; email: string }) {
+function InvestorCell({ name, code, email }: { name: string; code: string | null; email: string | null }) {
   return (
     <TableCell>
       <p className="font-medium text-fg">

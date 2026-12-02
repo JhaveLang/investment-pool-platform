@@ -1,3 +1,4 @@
+import { PublishedStatements } from "@/components/account/published-statements";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityLogTable } from "@/components/admin/activity-log-table";
@@ -74,7 +75,7 @@ export default async function AdminInvestorViewPage({ params, searchParams }: Pa
       </Link>
       <PageHeader
         title={investor.fullName}
-        description={`${messages.columns.investorId} ${investor.investorCode} · ${investor.email}`}
+        description={[`${messages.columns.investorId} ${investor.investorCode}`, investor.email, !investor.loginReady && messages.auth.pendingSetup].filter(Boolean).join(" · ")}
         actions={
           <>
             {investor.deactivatedAt ? <Badge>{messages.investorStatus.deactivated}</Badge> : null}
@@ -119,6 +120,8 @@ export default async function AdminInvestorViewPage({ params, searchParams }: Pa
             </p>
           </StatCard>
         </section>
+
+        <PublishedStatements accountId={investor.accountId} />
 
         <Card className="min-w-0">
           <CardHeader

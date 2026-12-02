@@ -1,3 +1,4 @@
+import { PublishedStatements } from "@/components/account/published-statements";
 import Link from "next/link";
 import { GroupFilter } from "@/components/transactions/group-filter";
 import { TransactionTable } from "@/components/transactions/transaction-table";
@@ -82,6 +83,8 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
       </section>
 
       <GroupFilter counts={counts} active={group} basePath="/transactions" query={{ order: orderQuery }} />
+
+      <PublishedStatements accountId={overview.accountId} />
 
       <Card>
         {ledger.rows.length === 0 ? (

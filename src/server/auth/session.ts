@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, lt } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { getDb } from "@/server/db/client";
@@ -56,11 +56,11 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
     .where(
-      and(eq(sessions.id, hashSessionToken(token)), gt(sessions.expiresAt, new Date()), isNull(users.deactivatedAt)),
+      and(eq(sessions.id, hashSessionToken(token)), gt(sessions.expiresAt, new Date()), isNull(users.deactivatedAt), isNotNull(users.passwordHash)),
     )
     .limit(1);
 
-  return sessionUser ?? null;
+  return sessionUser?.email ? { ...sessionUser, email: sessionUser.email } : null;
 });
 
 /** The id (token hash) of the current request's session, or `null` when there is no session cookie. */

@@ -11,7 +11,7 @@ type InvestorProfileFormProps = {
   /** Server Action with the investor id already bound. */
   action: (previousState: ActionState, formData: FormData) => Promise<ActionState>;
   fullName: string;
-  email: string;
+  email: string | null;
   investorCode: string | null;
 };
 
@@ -51,7 +51,7 @@ export function InvestorProfileForm({ action, fullName, email, investorCode }: I
         type="email"
         label={text.profile.email}
         autoComplete="off"
-        defaultValue={submitted.email ?? email}
+        defaultValue={submitted.email ?? email ?? ""}
         required
         error={fieldErrors.email}
       />

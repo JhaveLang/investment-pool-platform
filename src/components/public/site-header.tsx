@@ -29,6 +29,7 @@ export async function SiteHeader() {
     { href: "/news", label: text.news },
     { href: "/contact", label: text.contact },
   ];
+  if (account.href === "/login") items.push({ href: "/register", label: messages.auth.registerLink });
   const accountButton = (className?: string) => (
     <Link href={account.href} className={buttonStyles({ size: "sm", className })}>
       <Icon name="lock" className="size-4" />

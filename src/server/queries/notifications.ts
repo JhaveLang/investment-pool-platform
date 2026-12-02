@@ -67,7 +67,7 @@ export async function getAdminNotification(id: number): Promise<AdminNotificatio
 /** An investor update together with the investor it belongs to. */
 type AddressedInvestorNotification = {
   userId: string;
-  email: string;
+  email: string | null;
   investorCode: string | null;
   notification: InvestorNotification;
 };

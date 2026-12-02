@@ -22,6 +22,7 @@ export type DomainErrorCode =
   | "PAYOUT_SEPA"
   | "POOL_LIMIT"
   | "PLAN_AMOUNT"
+  | "INVALID_REFERRAL"
   | "INVALID_RECIPIENT"
   | "PARTNER_CONFLICT"
   | "DEPOSITS_CLOSED"

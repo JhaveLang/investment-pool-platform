@@ -7,6 +7,7 @@ export type RateLimitRule = {
 };
 
 export const rateLimitRules = {
+  registerPerIp: { limit: 5, windowSeconds: 60 * 60 },
   loginPerIp: { limit: 20, windowSeconds: 15 * 60 },
   loginPerEmail: { limit: 5, windowSeconds: 15 * 60 },
   passwordChangePerUser: { limit: 5, windowSeconds: 15 * 60 },

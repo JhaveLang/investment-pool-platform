@@ -138,25 +138,21 @@ function createSchemas(locale: Locale) {
   // Form schemas
   // -------------------------------------------------------------------------
 
+  const investorCredentials = z.object({
+    fullName: fullNameSchema, email: emailSchema, password: newPasswordSchema, passwordConfirmation: z.string(),
+  });
+  const passwordsMatch = (values: { password: string; passwordConfirmation: string }) =>
+    values.password === values.passwordConfirmation;
+  const confirmationError = { error: text.passwordMismatch, path: ["passwordConfirmation"] };
+
   return {
     loginSchema: z.object({
       email: emailSchema,
       password: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
     }),
 
-    /** An admin creates an investor with a starting password. */
-    createInvestorSchema: z
-      .object({
-        fullName: fullNameSchema,
-        email: emailSchema,
-        investorCode: optionalInvestorCodeSchema,
-        password: newPasswordSchema,
-        passwordConfirmation: z.string(),
-      })
-      .refine((values) => values.password === values.passwordConfirmation, {
-        error: text.passwordMismatch,
-        path: ["passwordConfirmation"],
-      }),
+    createInvestorSchema: investorCredentials.extend({ investorCode: optionalInvestorCodeSchema }).refine(passwordsMatch, confirmationError),
+    registerSchema: investorCredentials.extend({ referralCode: investorCodeSchema }).refine(passwordsMatch, confirmationError),
 
     changePasswordSchema: z
       .object({

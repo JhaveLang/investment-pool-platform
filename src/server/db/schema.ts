@@ -11,6 +11,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -106,10 +107,10 @@ export const users = pgTable(
   "users",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    email: varchar("email", { length: 255 }).notNull().unique(),
+    email: varchar("email", { length: 255 }).unique(),
     /** Public investor ID like 01GR01 or INV-0042, editable by the admin; null only for non-investors. */
     investorCode: varchar("investor_code", { length: 20 }).unique("users_investor_code_unique"),
-    passwordHash: text("password_hash").notNull(),
+    passwordHash: text("password_hash"),
     fullName: varchar("full_name", { length: 120 }).notNull(),
     role: userRoleEnum("role").notNull().default("investor"),
     createdAt: createdAt(),
@@ -121,6 +122,7 @@ export const users = pgTable(
     // Same rule as INVESTOR_CODE_PATTERN in src/lib/investor-code.ts.
     check("users_investor_code_format", sql`${table.investorCode} ~ '^[A-Z0-9-]{6,20}$'`),
     check("users_investor_code_required", sql`${table.role} <> 'investor' OR ${table.investorCode} IS NOT NULL`),
+    check("users_admin_credentials", sql`${table.role} <> 'admin' OR (${table.email} IS NOT NULL AND ${table.passwordHash} IS NOT NULL)`),
     check("users_only_investors_deactivated", sql`${table.role} = 'investor' OR ${table.deactivatedAt} IS NULL`),
   ],
 );
@@ -160,6 +162,23 @@ export const accounts = pgTable(
   (table) => [check("accounts_balance_non_negative", sql`${table.balanceCents} >= 0`)],
 );
 
+
+/** Published statement cells stay verbatim so blank or malformed values remain distinguishable from zero. */
+export type PublishedStatementMonth = {
+  balanceDate: string;
+  opening: string;
+  earned: string | null;
+};
+
+export const publishedAccountStatements = pgTable("published_account_statements", {
+  accountId: uuid("account_id").notNull().references(() => accounts.id),
+  latestBalanceDate: date("latest_balance_date").notNull(),
+  sourceCode: varchar("source_code", { length: 20 }).notNull(),
+  sourceUrl: text("source_url").notNull(),
+  months: jsonb("months").$type<PublishedStatementMonth[]>().notNull(),
+  notes: text("notes").notNull(),
+  importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [primaryKey({ columns: [table.accountId, table.latestBalanceDate] })]);
 
 /** Fixed-return offer terms used to validate enrollments and calculate maturity credits. */
 export const promoOffers = pgTable(

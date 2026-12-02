@@ -1,3 +1,4 @@
+import { PublishedStatements } from "@/components/account/published-statements";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { AvailabilityDonut } from "@/components/dashboard/availability-donut";
@@ -140,6 +141,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </div>
         <BalanceHero overview={overview} trend={trend} latestRate={latestRate} />
       </section>
+
+      <PublishedStatements accountId={overview.accountId} className="mb-4 lg:mb-6" />
 
       <section className="mb-6 hidden gap-4 lg:grid lg:grid-cols-3">
         <StatCard

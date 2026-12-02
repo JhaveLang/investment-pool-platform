@@ -27,7 +27,9 @@ export async function changeOwnPassword(input: ChangeOwnPasswordInput): Promise<
     throw new DomainError("NOT_FOUND");
   }
 
-  const verified = await verifyPassword(input.currentPassword, user.passwordHash);
+  const originalHash = user.passwordHash;
+  if (!originalHash) throw new DomainError("WRONG_PASSWORD");
+  const verified = await verifyPassword(input.currentPassword, originalHash);
   const passwordHash = verified ? await hashPassword(input.newPassword) : null;
 
   // Compare-and-swap on the verified hash: if an admin reset the password in the meantime, nothing is overwritten.
@@ -38,7 +40,7 @@ export async function changeOwnPassword(input: ChangeOwnPasswordInput): Promise<
           const updated = await tx
             .update(users)
             .set({ passwordHash })
-            .where(and(eq(users.id, input.userId), eq(users.passwordHash, user.passwordHash)))
+            .where(and(eq(users.id, input.userId), eq(users.passwordHash, originalHash)))
             .returning({ id: users.id });
           if (updated.length === 0) {
             return false;
