@@ -1,12 +1,6 @@
 import { SITE } from "@/config/site";
 import type { Locale } from "@/i18n/config";
-
-/**
- * Impressum and privacy policy of the public website. They are templates: what the app itself does (data it
- * stores, cookies) is filled in; the operator's details stand in [brackets] and must be completed,
- * and the texts reviewed by a lawyer, before `LEGAL_TEMPLATES_PENDING` is set to `false`.
- */
-export const LEGAL_TEMPLATES_PENDING = true;
+import type { LegalPage } from "@/lib/legal-pages";
 
 export type LegalSection = {
   heading: string;
@@ -20,9 +14,19 @@ export type LegalSection = {
 
 export type LegalDocument = { intro?: string; sections: LegalSection[] };
 
-export type LegalPage = "imprint" | "privacy";
+/** Optional starting text for the admin editor. Public pages read only saved content. */
+export function legalTemplateText(page: LegalPage, locale: Locale): string {
+  const document = legalDocuments[page][locale];
+  const sections = document.sections.map(section => [
+    section.heading,
+    section.lines?.join("\n"),
+    ...section.paragraphs ?? [],
+    section.items?.map(item => `• ${item}`).join("\n"),
+  ].filter(Boolean).join("\n\n"));
+  return [document.intro, ...sections].filter(Boolean).join("\n\n");
+}
 
-export const legalDocuments: Record<LegalPage, Record<Locale, LegalDocument>> = {
+const legalDocuments: Record<LegalPage, Record<Locale, LegalDocument>> = {
   imprint: {
     de: {
       sections: [

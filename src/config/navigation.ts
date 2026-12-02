@@ -41,6 +41,7 @@ export const adminNavItems: NavItem[] = [
   { href: "/admin/promos", labelKey: "adminPromos", icon: "percent" },
   { href: "/admin/reports", labelKey: "adminReports", icon: "file" },
   { href: "/admin/news", labelKey: "adminNews", icon: "globe" },
+  { href: "/admin/website", labelKey: "websiteSettings", icon: "file" },
   { href: "/admin/activity", labelKey: "adminActivity", icon: "activity" },
 ];
 

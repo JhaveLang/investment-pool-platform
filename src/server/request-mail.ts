@@ -109,7 +109,7 @@ export async function sendRequestMail(
     `${de.profile.investorCode}: ${investor.investorCode ?? "—"}`,
     `Eingang: ${format.dateTime(createdAt)} (Berlin)`,
     `Betrag: ${format.currency(amountCents)}`,
-    `Zahlungsweg: ${paymentLabel(de.paymentMethods[method], request.asset)}`,
+    `Zahlungsweg: ${paymentLabel(de.paymentMethods, method, request.asset)}`,
     `Gebühr: ${format.currency(feeCents)}`,
     deposit ? `Gutschrift nach Abgleich: ${format.currency(amountCents - feeCents)}`
       : `Gesamtbelastung bei Freigabe: ${format.currency(amountCents + feeCents)}`,
@@ -132,7 +132,7 @@ export async function sendRequestMail(
     `Reference: ${reference}`,
     `Submitted: ${english.dateTime(createdAt)} (Berlin)`,
     `Amount: ${english.currency(amountCents)}`,
-    `Payment method: ${paymentLabel(en.paymentMethods[method], request.asset)}`,
+    `Payment method: ${paymentLabel(en.paymentMethods, method, request.asset)}`,
     `Fee: ${english.currency(feeCents)}`,
     deposit ? `Credit if approved: ${english.currency(amountCents - feeCents)}`
       : `Total debit if approved: ${english.currency(amountCents + feeCents)}`,

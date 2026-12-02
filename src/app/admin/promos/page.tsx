@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FlashAlert } from "@/components/ui/flash-alert";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
+import { paymentLabel } from "@/lib/payment-rails";
 import { getI18n, pageMetadata } from "@/i18n/server";
 import { todayIsoDate } from "@/lib/calendar";
 import { requireAdmin } from "@/server/auth/guards";
@@ -26,6 +27,7 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
     getI18n(), listPromoOffers(), listDuePromoMaturities(todayIsoDate()), listPromoBookings("pending"), listPromoBookings("booked"), searchParams,
   ]);
   const text = messages.admin.promos;
+  const internalWallet = paymentLabel(messages.paymentMethods, "internal");
   const flash = params.created ? "created" : params.saved ? "saved" : null;
   const today = todayIsoDate();
   return (
@@ -43,7 +45,7 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
       <Card className="mb-4 lg:mb-6">
         <CardHeader title={text.pendingBookingsTitle} description={text.processingDelay} icon="clock" />
         <CardContent className="space-y-4">
-          {pendingBookings.length === 0 ? <p className="text-sm text-subtle">{text.noPendingBookings}</p> : <div className="space-y-2">{pendingBookings.map((row) => <div key={row.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-well px-3.5 py-2.5 text-sm"><span className="font-medium">{row.investorName} · {row.promoName} · {row.reference}</span><span className="text-muted">{format.currency(row.amountCents)} · {format.calendarDate(formatIsoDate(row.requestedAt))}</span></div>)}</div>}
+          {pendingBookings.length === 0 ? <p className="text-sm text-subtle">{text.noPendingBookings}</p> : <div className="space-y-2">{pendingBookings.map((row) => <div key={row.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-well px-3.5 py-2.5 text-sm"><span className="font-medium">{row.investorName} · {row.promoName} · {row.reference} · {internalWallet}</span><span className="text-muted">{format.currency(row.amountCents)} · {format.calendarDate(formatIsoDate(row.requestedAt))}</span></div>)}</div>}
           <ProcessPromoBookings />
         </CardContent>
       </Card>
@@ -56,7 +58,7 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
             const subject = encodeURIComponent(text.confirmationSubject(row.reference));
             const body = encodeURIComponent(text.confirmationBody(row.reference, format.currency(row.amountCents), format.currency(payout), row.processedAt ? format.calendarDate(formatIsoDate(row.processedAt)) : "", row.maturityOn ? format.calendarDate(row.maturityOn) : ""));
             return <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-well px-3.5 py-2.5 text-sm">
-              <div><p className="font-medium">{row.investorName} · {row.promoName} · {row.reference}</p><p className="text-muted">{format.currency(row.amountCents)} → {format.currency(payout)} · {row.maturityOn ? format.calendarDate(row.maturityOn) : ""} · {row.investorEmail}</p>{row.confirmationSentAt ? <p className="text-xs text-subtle">{text.confirmationSent}: {format.calendarDate(formatIsoDate(row.confirmationSentAt))}</p> : <p className="text-xs text-subtle">{confirmationDeadline < today ? text.confirmationOverdue(format.calendarDate(confirmationDeadline)) : text.confirmationDeadline(format.calendarDate(confirmationDeadline))}</p>}</div>
+              <div><p className="font-medium">{row.investorName} · {row.promoName} · {row.reference} · {internalWallet}</p><p className="text-muted">{format.currency(row.amountCents)} → {format.currency(payout)} · {row.maturityOn ? format.calendarDate(row.maturityOn) : ""} · {row.investorEmail}</p>{row.confirmationSentAt ? <p className="text-xs text-subtle">{text.confirmationSent}: {format.calendarDate(formatIsoDate(row.confirmationSentAt))}</p> : <p className="text-xs text-subtle">{confirmationDeadline < today ? text.confirmationOverdue(format.calendarDate(confirmationDeadline)) : text.confirmationDeadline(format.calendarDate(confirmationDeadline))}</p>}</div>
               {!row.confirmationSentAt ? <div className="flex flex-wrap gap-2"><a className={buttonStyles({ variant: "secondary", size: "sm" })} href={`mailto:${encodeURIComponent(row.investorEmail)}?subject=${subject}&body=${body}`}>{text.printConfirmation}</a><MarkPromoConfirmationSent bookingId={row.id} /></div> : null}
             </div>;
           })}</div>}
@@ -72,7 +74,7 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
                 const credited = row.amountCents - row.feeCents;
                 const returnCents = Math.floor((credited * row.totalReturnBps) / 10_000);
                 return <div key={row.depositId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-well px-3.5 py-2.5 text-sm">
-                  <span className="font-medium text-fg">{row.investorName} · {row.offerName} · {row.reference}</span>
+                  <span className="font-medium text-fg">{row.investorName} · {row.offerName} · {row.reference} · {internalWallet}</span>
                   <span className="text-muted">{format.calendarDate(row.maturityOn)} · {format.currency(returnCents)}</span>
                 </div>;
               })}</div>

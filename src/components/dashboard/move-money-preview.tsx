@@ -6,6 +6,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { segmentStyles } from "@/components/ui/segmented";
 import { getI18n } from "@/i18n/server";
 import { FEE_PERCENT, PAYMENT_METHODS, type PaymentMethod } from "@/lib/fees";
+import { paymentLabel } from "@/lib/payment-rails";
 
 const methodIcons: Record<PaymentMethod, IconName> = {
   bank_transfer: "bank",
@@ -46,7 +47,7 @@ export async function MoveMoneyPreview({ availableCents }: { availableCents: num
                   <Icon name={methodIcons[method]} className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-fg">
-                  {messages.paymentMethods[method]}
+                  {paymentLabel(messages.paymentMethods, method)}
                 </span>
                 <span className="shrink-0 text-xs whitespace-nowrap text-muted">
                   {messages.deposits.creditShare(format.percent(100 - FEE_PERCENT[method]))}

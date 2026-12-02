@@ -198,7 +198,7 @@ async function WithdrawalCard({ withdrawal, popIndex }: { withdrawal: Withdrawal
               {withdrawal.investorName} <InvestorCode code={withdrawal.investorCode} />
             </p>
             <p className="truncate text-xs text-muted">
-              <span className="reference">{withdrawal.reference}</span>, {paymentLabel(messages.paymentMethods[withdrawal.method], withdrawal.asset)}
+              <span className="reference">{withdrawal.reference}</span>, {paymentLabel(messages.paymentMethods, withdrawal.method, withdrawal.asset)}
             </p>
             <div className="mt-1.5">
               <Badge tone={isOverdue ? "danger" : "warning"}>
@@ -254,7 +254,7 @@ async function DepositCard({ deposit, popIndex }: { deposit: DepositReviewRow; p
       <div className="flex items-center justify-between gap-3 rounded-lg bg-well p-3">
         <div className="min-w-0">
           <p className="text-[13px] text-muted">{text.incomingPayment}</p>
-          <p className="truncate text-xs text-subtle">{paymentLabel(messages.paymentMethods[deposit.method], deposit.asset)}</p>
+          <p className="truncate text-xs text-subtle">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</p>
         </div>
         <span className="amount font-display text-xl font-bold text-gain">
           {format.signedCurrency(deposit.amountCents)}

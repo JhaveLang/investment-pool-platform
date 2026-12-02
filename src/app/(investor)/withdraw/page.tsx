@@ -41,7 +41,7 @@ export default async function WithdrawPage() {
                 {text.locked(format.currency(overview.lockedCents), format.calendarDate(overview.nextUnlockOn))}
               </Alert>
             ) : null}
-            <p className="text-sm text-muted">{options.current} · {plan ? <>{options[plan.mode]} {plan.amountCents ? format.currency(plan.amountCents) : ""} · {paymentLabel(messages.paymentMethods[plan.method], plan.asset)} · {formatPayoutDestination(plan)} · {options.start} {format.calendarDate(plan.startsOn)}</> : options.none}</p>
+            <p className="text-sm text-muted">{options.current} · {plan ? <>{options[plan.mode]} {plan.amountCents ? format.currency(plan.amountCents) : ""} · {paymentLabel(messages.paymentMethods, plan.method, plan.asset)} · {formatPayoutDestination(plan)} · {options.start} {format.calendarDate(plan.startsOn)}</> : options.none}</p>
             {plan?.method === "bank_transfer" && !plan.accountHolder && <Alert tone="info">{text.legacyHolderHint}</Alert>}
             <WithdrawalForm
               savedDestinations={plan ? [{ method: plan.method, asset: plan.asset, iban: plan.iban, accountHolder: plan.accountHolder, walletAddress: plan.walletAddress }, ...history] : history}

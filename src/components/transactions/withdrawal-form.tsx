@@ -15,7 +15,7 @@ import { PAYOUT_DEADLINE_DAYS } from "@/lib/returns";
 import { Select } from "@/components/ui/select";
 import { PayoutDestinationFields } from "./payout-destination-fields";
 import type { SavedPayoutDestination } from "@/server/queries/investor";
-import { MIN_PAYOUT, WEEKLY_PAYOUT_CAP, MONTHLY_SEPA_CAP } from "@/lib/payment-rails";
+import { MIN_PAYOUT, WEEKLY_PAYOUT_CAP, MONTHLY_SEPA_CAP, paymentLabel } from "@/lib/payment-rails";
 import { AmountField } from "./amount-field";
 import { Breakdown, ProjectedBalance } from "./breakdown";
 import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
@@ -32,7 +32,7 @@ type WithdrawalFormProps = {
 };
 
 export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, settings, savedDestinations }: WithdrawalFormProps) {
-  const {withdrawals: text, investorOptions: options} = useMessages();
+  const { withdrawals: text, investorOptions: options, paymentMethods } = useMessages();
   const [mode, setMode] = useState("once");
   const locale = useLocale();
   const format = useFormatter();
@@ -78,6 +78,7 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
         error={fieldErrors.amount ?? fieldErrors.idempotencyKey}
       />}
       {mode === "transfer" && <>
+        <p className="text-sm text-muted">{paymentLabel(paymentMethods, "internal")}</p>
         <FormField name="recipient" label={options.recipient} error={fieldErrors.recipient} required />
         <FormField name="confirmRecipient" label={options.repeat} error={fieldErrors.confirmRecipient} required />
         <label><input type="checkbox" name="confirmed" required /> {options.confirm}</label>

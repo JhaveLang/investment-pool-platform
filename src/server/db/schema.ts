@@ -19,6 +19,7 @@ import {
 } from "drizzle-orm/pg-core";
 // Relative import: drizzle-kit loads this file without the "@/" path alias.
 import { PAYMENT_METHODS } from "../../lib/fees";
+import { LEGAL_PAGE_KEYS } from "../../lib/legal-pages";
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -78,6 +79,7 @@ export type AuditAction =
   | "news.updated"
   | "news.deleted"
   | "pool.settings_updated"
+  | "website.legal_page_updated"
   | "promotion.created"
   | "promotion.updated"
   | "promotion.maturity_paid"
@@ -452,6 +454,19 @@ export const auditLogs = pgTable(
 // ---------------------------------------------------------------------------
 // Public website
 // ---------------------------------------------------------------------------
+
+export const legalPages = pgTable("legal_pages", {
+  page: text("page", { enum: LEGAL_PAGE_KEYS }).primaryKey(),
+  bodyDe: text("body_de").notNull().default(""),
+  bodyEn: text("body_en").notNull().default(""),
+  visible: boolean("visible").notNull().default(false),
+  revision: integer("revision").notNull().default(0),
+}, (table) => [
+  check("legal_pages_supported", sql`${table.page} in ('imprint', 'privacy')`),
+  check("legal_pages_published_content", sql`not ${table.visible} or btrim(${table.bodyDe}) <> '' or btrim(${table.bodyEn}) <> ''`),
+]);
+
+export type LegalPageSettings = typeof legalPages.$inferSelect;
 
 /** Notices on the public News page, written by the admin. Not money data, so they can be edited and deleted. */
 export const newsEntries = pgTable(

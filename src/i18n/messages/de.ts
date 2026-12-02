@@ -1,6 +1,6 @@
 import type { AuditAction, DepositStatus, InvestorStatus, LedgerEntryType, WithdrawalStatus } from "@/server/db/schema";
 import type { DomainErrorCode } from "@/lib/errors";
-import type { PaymentMethod } from "@/lib/fees";
+import type { WalletType } from "@/lib/payment-rails";
 import type { PoolSettings } from "@/lib/pool-settings";
 import type { AdminNotificationType, InvestorNotificationType } from "@/lib/notifications";
 
@@ -91,8 +91,6 @@ export const de = {
     billingTitle: "Abrechnungsteam",
     billingText: "Versendet die Kontoauszüge.",
     investorHint: "Bereits Anleger? Kontostand, Anträge und Buchungen sehen Sie direkt in Ihrem Konto.",
-    templateNotice:
-      "Vorlage: Angaben in eckigen Klammern ergänzt der Betreiber. Bitte den Text vor der Veröffentlichung rechtlich prüfen lassen.",
     copyright: (from: number, to: number) => `© ${from}–${to} Bitcoin Magazin Pool`,
   },
 
@@ -110,6 +108,7 @@ export const de = {
     adminPool: "Pool",
     adminReports: "Berichte",
     adminNews: "News",
+    websiteSettings: "Website-Einstellungen",
     adminPromos: "Fixed Incomes",
     promos: "Fixed Incomes",
     adminActivity: "Aktivitätsprotokoll",
@@ -279,7 +278,6 @@ export const de = {
     sortOldest: "Älteste zuerst",
     empty: "Keine Buchungen vorhanden.",
     booked: "Gebucht",
-    poolBooking: "Poolbuchung",
     referenceShort: "Ref",
     typeAndDetails: "Art & Details",
     groups: { all: "Alle", deposits: "Einzahlungen", returns: "Rendite", withdrawals: "Auszahlungen" },
@@ -340,10 +338,11 @@ export const de = {
     savePartner: "Partner speichern",
   },
   paymentMethods: {
-    bank_transfer: "SEPA",
+    bank_transfer: "Bank (SEPA)",
     crypto: "Krypto",
     exchange: "Börse",
-  } satisfies Record<PaymentMethod, string>,
+    internal: "Intern",
+  } satisfies Record<WalletType, string>,
 
   deposits: {
     title: "Einzahlen",
@@ -474,6 +473,20 @@ export const de = {
   },
 
   admin: {
+    website: {
+      description: "Verwalten Sie Impressum und Datenschutz unabhängig voneinander. Veröffentlichte Seiten erscheinen in der gewählten Sprache. Liegt nur eine Sprachfassung vor, sehen Besucher diese.",
+      languages: { de: "Deutscher Text", en: "Englischer Text" },
+      useTemplate: "Vorlage verwenden",
+      visibility: "Sichtbarkeit",
+      hidden: "Ausgeblendet",
+      published: "Veröffentlicht",
+      save: "Seite speichern",
+      saving: "Wird gespeichert…",
+      contentRequired: "Geben Sie vor der Veröffentlichung einen Text in mindestens einer Sprache ein.",
+      conflict: "Die Seite wurde inzwischen geändert. Kopieren Sie Ihre Änderungen und laden Sie die Seite neu.",
+      savedHidden: "Seite gespeichert. Nur Administratoren können sie sehen.",
+      savedPublished: "Seite gespeichert und veröffentlicht.",
+    },
     promos: {
       title: "Fixed Incomes",
       subtitle: "Festzinsanlagen verwalten und ihren Buchungsstatus für Anleger anzeigen.",
@@ -1037,6 +1050,7 @@ export const de = {
       "user.deactivated": "Anleger deaktiviert",
       "user.activated": "Anleger aktiviert",
       "auth.login_blocked": "Anmeldung abgewiesen (deaktiviert)",
+      "website.legal_page_updated": "Rechtliche Seite der Website aktualisiert",
       "pool.settings_updated": "Pool-Einstellungen geändert",
       "news.created": "Mitteilung angelegt",
       "news.updated": "Mitteilung geändert",

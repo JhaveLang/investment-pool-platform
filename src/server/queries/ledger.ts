@@ -33,6 +33,12 @@ export const ledgerReference = sql<string | null>`coalesce(
 
 export type SortOrder = "asc" | "desc";
 
+/** The original request's payment details, shared by the on-screen and exported journals. */
+export const ledgerPaymentFields = {
+  asset: sql<string | null>`coalesce(${deposits.asset}, ${withdrawals.asset})`,
+  method: sql<PaymentMethod | null>`coalesce(${deposits.method}, ${withdrawals.method})`,
+};
+
 export type LedgerRow = {
   id: number;
   createdAt: Date;
@@ -80,8 +86,7 @@ export async function listLedgerEntries(options: ListLedgerOptions): Promise<Pag
         reference: ledgerReference,
         investorName: users.fullName,
         investorCode: users.investorCode,
-        asset: sql<string | null>`coalesce(${deposits.asset}, ${withdrawals.asset})`,
-        method: sql<PaymentMethod | null>`coalesce(${deposits.method}, ${withdrawals.method})`,
+        ...ledgerPaymentFields,
         depositStatus: deposits.status,
         withdrawalStatus: withdrawals.status,
       })

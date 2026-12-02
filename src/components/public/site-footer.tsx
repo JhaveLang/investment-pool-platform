@@ -4,13 +4,13 @@ import { SITE } from "@/config/site";
 import { getI18n } from "@/i18n/server";
 import { todayIsoDate } from "@/lib/calendar";
 import { cn } from "@/lib/cn";
+import { listPublishedLegalPages } from "@/server/queries/legal-pages";
 import { getAccountLink } from "./site-header";
 import { publicContainer } from "./site-layout";
 
 export async function SiteFooter() {
-  const { messages } = await getI18n();
+  const [{ messages }, account, legalLinks] = await Promise.all([getI18n(), getAccountLink(), listPublishedLegalPages()]);
   const text = messages.site;
-  const account = await getAccountLink();
   const linkStyles = "text-muted transition-colors hover:text-fg";
   const columns = [
     [
@@ -22,8 +22,7 @@ export async function SiteFooter() {
       account,
     ],
     [
-      { href: "/imprint", label: text.imprint },
-      { href: "/privacy", label: text.privacy },
+      ...legalLinks.map(({ page }) => ({ href: `/${page}`, label: text[page] })),
       { href: SITE.trustpilotUrl, label: text.trustpilot },
     ],
   ];

@@ -30,7 +30,7 @@ export async function DepositHistory({ deposits, emptyText }: { deposits: Recent
                 <Icon name="arrowDownLeft" className="size-[18px]" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-fg">{paymentLabel(messages.paymentMethods[deposit.method], deposit.asset)}</p>
+                <p className="truncate text-sm font-semibold text-fg">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</p>
                 <p className="text-xs text-muted">{format.dateTime(deposit.createdAt)}</p>
                 <p className="reference truncate text-xs text-accent-400">{deposit.reference}</p>
                 {deposit.promoOfferName ? <p className="mt-1 text-xs font-medium text-accent-400">{deposit.promoOfferName}</p> : null}
@@ -67,7 +67,7 @@ export async function DepositHistory({ deposits, emptyText }: { deposits: Recent
                 <TableCell className="reference text-xs whitespace-nowrap text-accent-400">
                   {deposit.reference}
                 </TableCell>
-                <TableCell className="whitespace-nowrap">{paymentLabel(messages.paymentMethods[deposit.method], deposit.asset)}</TableCell>
+                <TableCell className="whitespace-nowrap">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</TableCell>
                 <TableCell className="text-right whitespace-nowrap">
                   <p className="amount font-semibold text-fg">{format.currency(deposit.amountCents)}</p>
                   {deposit.feeCents > 0 ? (
@@ -119,7 +119,7 @@ export async function WithdrawalHistory({
                 <Icon name="arrowUpRight" className="size-[18px]" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-fg">{paymentLabel(messages.paymentMethods[withdrawal.method], withdrawal.asset)}</p>
+                <p className="truncate text-sm font-semibold text-fg">{paymentLabel(messages.paymentMethods, withdrawal.method, withdrawal.asset)}</p>
                 <p className="text-xs text-muted">{format.dateTime(withdrawal.createdAt)}</p>
                 <p className={cn("reference text-xs text-subtle", withdrawal.iban ? "truncate" : "break-all")}>
                   {formatPayoutDestination(withdrawal)}
@@ -159,7 +159,7 @@ export async function WithdrawalHistory({
                   {withdrawal.reference}
                 </TableCell>
                 <TableCell>
-                  <p className="text-xs text-subtle">{paymentLabel(messages.paymentMethods[withdrawal.method], withdrawal.asset)}</p>
+                  <p className="text-xs text-subtle">{paymentLabel(messages.paymentMethods, withdrawal.method, withdrawal.asset)}</p>
                   <p className={cn("reference max-w-48 text-xs", !withdrawal.iban && "break-all")}>
                     {formatPayoutDestination(withdrawal)}
                   </p>

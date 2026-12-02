@@ -91,7 +91,7 @@ export async function DepositReviewTable({ deposits }: { deposits: DepositReview
               <InvestorCell name={deposit.investorName} code={deposit.investorCode} email={deposit.investorEmail} />
               <TableCell className="whitespace-nowrap">
                 <p className="reference text-xs text-muted">{deposit.reference}</p>
-                <p className="text-xs text-subtle">{paymentLabel(messages.paymentMethods[deposit.method], deposit.asset)}</p>
+                <p className="text-xs text-subtle">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</p>
                 {deposit.promoName && deposit.promoTermMonths ? <p className="mt-1 text-xs font-medium text-accent-400">{deposit.promoName} · {messages.deposits.promoTermValue(deposit.promoTermMonths)}</p> : null}
               </TableCell>
               <AmountCell
@@ -170,7 +170,7 @@ export async function WithdrawalReviewTable({ withdrawals }: { withdrawals: With
               />
               <TableCell className="reference text-xs whitespace-nowrap text-muted">{withdrawal.reference}</TableCell>
               <TableCell>
-                <p className="text-xs text-subtle">{paymentLabel(messages.paymentMethods[withdrawal.method], withdrawal.asset)}</p>
+                <p className="text-xs text-subtle">{paymentLabel(messages.paymentMethods, withdrawal.method, withdrawal.asset)}</p>
                 <p className={cn("reference max-w-56 text-xs", !withdrawal.iban && "break-all")}>
                   {formatPayoutDestination(withdrawal)}
                 </p>

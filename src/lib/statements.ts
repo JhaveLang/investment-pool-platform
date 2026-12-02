@@ -1,6 +1,7 @@
 import type { DepositStatus, WithdrawalStatus } from "@/server/db/schema";
 import { addMonths, lastDayOfMonth, monthOf, type IsoDate, type IsoMonth } from "./calendar";
 import type { StatementPeriod } from "./statement-period";
+import type { PaymentMethod } from "./fees";
 
 /**
  * Monthly statement per investor, in the pool's month-end convention: the investment on the 1st, the month's return
@@ -21,8 +22,9 @@ export type FixedIncomeMovement = "promo_transfer" | "promo_principal_return" | 
 
 /** A request or fixed-income posting listed under "Sonstiges", with its net effect on the balance. */
 export type StatementMovement = (
-  { kind: "deposit"; status: DepositStatus } | { kind: "withdrawal"; status: WithdrawalStatus }
-  | { kind: FixedIncomeMovement; status: "booked" }
+  { kind: "deposit"; status: DepositStatus; walletType: PaymentMethod }
+  | { kind: "withdrawal"; status: WithdrawalStatus; walletType: PaymentMethod }
+  | { kind: FixedIncomeMovement; status: "booked"; walletType: "internal" }
 ) & {
   /** The request's reference, e.g. "EZ-3VX5PAEY". */
   reference: string;

@@ -15,9 +15,12 @@ A full-stack investment-pool platform. Investors sign in to accounts the admin c
 | | News: add, edit, hide / show and delete the notices of the public News page (written in German, translated to English by DeepL) |
 | | Activity log of all security- and money-relevant actions |
 | | Own profile with password change |
+| | [Website settings](#admin-website-settings) for the public legal notice and privacy policy |
 | Live updates: balance, open requests and ledger refresh by themselves when the admin decides | Real-time notifications: bell and toast for new withdrawal requests and deposits |
 
 ## Investor payment options
+
+Transaction codes identify how money moved. **B** means a bank transfer (SEPA), **C** a crypto wallet, **E** an exchange, and **I** an internal pool booking, including investor transfers, rewards and partner commissions. Fees and reversals carry the original payment code. Investor and admin histories show the code alongside the method name. Monthly statements and their CSV exports show the code next to each itemized amount.
 
 SEPA deposits range from €800 to €1,000 for a new investor and €100 to €1,000 after the first reconciled deposit or incoming client transfer. The table lists the supported destinations and assets.
 
@@ -293,16 +296,25 @@ Admins manage investors on **Anleger / Investors** (`/admin/investors`): create 
 
 ## Public website
 
-Open to everyone, in German and English, in the app's design: **Startseite** (`/`), **News** (`/news`), **Kontakt** (`/contact`), plus **Impressum** (`/imprint`) and **Datenschutz** (`/privacy`) in the footer. The header's **Anmelden** button (the old site's "Konten" tab) opens `/login`; signed-in users see **Mein Konto** instead, leading to their dashboard or the admin overview. `/` used to redirect to the sign-in or the home page; it now always shows the start page.
+Open to everyone, in German and English, in the app's design: **Startseite** (`/`), **News** (`/news`), **Kontakt** (`/contact`), plus footer links to **Impressum** (`/imprint`) and **Datenschutz** (`/privacy`) when published. The header's **Anmelden** button (the old site's "Konten" tab) opens `/login`; signed-in users see **Mein Konto** instead, leading to their dashboard or the admin overview. `/` used to redirect to the sign-in or the home page; it now always shows the start page.
 
 - **Start page:** the pool's name and founding date, the way into the online account for existing investors, how the account works (minimum term, start of returns, payout deadline, journal), the latest three notices, the contact address and, while set, the note that the pool takes no new investors. It makes no offer and states no returns.
 - **News:** the old website's operational notices from January 2024 on (49 entries: support hours, outages, statements and balances, bank accounts, payment methods, limits and fees, closures, trader departures), newest first and grouped by year. Entries that mixed an operational notice with a bonus or a return figure were shortened to the notice; entries that were only promotional (see below) are not listed. The start page shows the three newest under "Aktuelle Mitteilungen".
 - **News management (Admin → News):** the notices live in the `news_entries` table (migration `0007` copied in the 49 entries above, which used to sit in `src/content/news.ts`). The admin list shows every notice, hidden ones included, newest first, with its English text below the German one. **Neue Mitteilung** and **Bearbeiten** open a form with the date (today by default; the website sorts by it), the German text (required, up to 500 characters) and **Auf der Website anzeigen**. The admin writes German only: when a notice is saved, **DeepL** translates it to British English (`DEEPL_API_KEY`, see Environment variables) and the English website shows that translation; the edit page shows it read-only. DeepL is only called when the German text is new or changed, or when a notice has no English text yet, so changing just the date or visibility keeps the English text (the 49 copied notices keep their hand-written ones). Without a key, or when DeepL fails (8-second timeout, quota used up), the notice is still saved, the English website shows the German text, the list says "noch nicht übersetzt" and a warning names the reason; saving the notice again retries. A changed German text whose translation fails drops the old English text instead of keeping an outdated one. Only the admin's notice texts are sent to DeepL, never visitor or investor data. **Ausblenden / Einblenden** takes a notice off the website and back without deleting it; **Löschen** removes it for good after a confirmation. Of two notices on the same date, the one added later comes first. Every change is logged (`news.created`, `news.updated` with the changed fields, `news.deleted` with the deleted text). Changes appear on `/` and `/news` at once, since both pages render on every request.
 - **Contact:** general enquiries and the billing team that sends the statements, both at `bitcoin-magazin-pool-team1@online.ms`, as email links. The app sends no email, so there is no contact form.
-- **Legal pages** (`src/content/legal.ts`): templates. What the app itself does is filled in (stored data, the two necessary cookies, no tracking); the operator's details stand in [brackets]. A notice on each page says so until `LEGAL_TEMPLATES_PENDING` is set to `false`, which should only happen once the placeholders are filled and a lawyer has reviewed the texts.
 - Contact addresses, founding month, "closed to new investors since" and the copyright year live in `src/config/site.ts`.
 - There is no risk notice page: the user removed the drafted template; it can be added again once the operator supplies its own text.
 - Deliberately not part of the public website: return figures or targets, fixed-return packages, referral commissions, review bonuses, invitations to invest, and the named waiting list (see the design note in `docs/superpowers/specs/`).
+
+### Admin website settings
+
+Sign in as an administrator and open **Admin → Website settings** (`/admin/website`). **Legal notice** controls `/imprint`, and **Privacy** controls `/privacy`. Each has its own text, visibility and **Save page** button. Migration `0021_website_legal_pages.sql` creates both pages empty and **Hidden**.
+
+1. **Save a draft.** Enter plain text in **German text**, **English text**, or both. In an empty field, **Start from template** inserts an editable starting point for that language. Replace the bracketed placeholders, leave **Visibility** set to **Hidden**, and click **Save page**.
+2. **Publish or update a page.** Choose **Published** and click **Save page**. At least one language needs text. Visitors can then open the page from the public footer or its URL. They see their selected language when available, or the other language if only one version has text. To update a published page, edit its text and save with **Published** selected.
+3. **Hide a published page.** Choose **Hidden** and click **Save page**. Its footer link disappears and its public URL returns HTTP 404. The saved text stays in the admin editor for later edits or republication.
+
+If another admin saves the same page while you are editing, the app rejects your older revision. Copy your edits, reload the page, and merge them with the latest version before saving again.
 
 ## Real-time notifications and live balances
 

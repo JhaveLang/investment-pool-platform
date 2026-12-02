@@ -3,7 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { accounts, deposits, ledgerEntries, promoBookings, returnPeriods, transfers, users, withdrawals } from "@/server/db/schema";
 import { createdWithinRange, type DateRange } from "./filters";
-import { ledgerReference } from "./ledger";
+import { ledgerPaymentFields, ledgerReference } from "./ledger";
 
 // Full (unpaginated) datasets for CSV exports, always in ascending date order.
 
@@ -19,6 +19,7 @@ export async function loadLedgerExportRows(range: DateRange) {
       amountCents: ledgerEntries.amountCents,
       balanceAfterCents: ledgerEntries.balanceAfterCents,
       reference: ledgerReference,
+      ...ledgerPaymentFields,
     })
     .from(ledgerEntries)
     .innerJoin(accounts, eq(ledgerEntries.accountId, accounts.id))

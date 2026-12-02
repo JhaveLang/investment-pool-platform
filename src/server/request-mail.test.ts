@@ -42,6 +42,7 @@ it("delivers a deposit receipt to the investor when the admin list is empty", as
   });
   const [{ text }] = sendMail.mock.calls[0];
   expect(text).toContain(`Dear ${investor.fullName},`);
+  expect(text).toContain("Payment method: B · Bank (SEPA)");
   expect(text).toContain("awaiting review");
   expect(text).toContain("add to your investment");
   expect(text).toContain("fee and minimum term");

@@ -3,6 +3,7 @@
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useMessages } from "@/i18n/client";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/fees";
+import { paymentLabel } from "@/lib/payment-rails";
 import { cn } from "@/lib/cn";
 
 const methodIcons: Record<PaymentMethod, IconName> = {
@@ -56,7 +57,7 @@ export function PaymentMethodPicker({ legend, value, onChange, describe, error }
                 <Icon name={methodIcons[method]} className="size-5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-display text-[15px] font-semibold">{methodLabels[method]}</span>
+                <span className="block font-display text-[15px] font-semibold">{paymentLabel(methodLabels, method)}</span>
                 <span className={cn("block text-xs", !isSelected && "text-subtle")}>
                   {describe(method)}
                 </span>

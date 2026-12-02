@@ -82,8 +82,6 @@ export const en: Messages = {
     billingTitle: "Billing team",
     billingText: "Sends the account statements.",
     investorHint: "Already an investor? Your balance, requests and bookings are right in your account.",
-    templateNotice:
-      "Template: the operator fills in the details in square brackets. Please have the text reviewed by a lawyer before publishing.",
     copyright: (from: number, to: number) => `© ${from}–${to} Bitcoin Magazin Pool`,
   },
 
@@ -101,6 +99,7 @@ export const en: Messages = {
     adminPool: "Pool",
     adminReports: "Reports",
     adminNews: "News",
+    websiteSettings: "Website settings",
     adminPromos: "Fixed Incomes",
     promos: "Fixed Incomes",
     adminActivity: "Activity log",
@@ -269,7 +268,6 @@ export const en: Messages = {
     sortOldest: "Oldest first",
     empty: "No transactions found.",
     booked: "Booked",
-    poolBooking: "Pool booking",
     referenceShort: "Ref",
     typeAndDetails: "Type & details",
     groups: { all: "All", deposits: "Deposits", returns: "Returns", withdrawals: "Withdrawals" },
@@ -330,9 +328,10 @@ export const en: Messages = {
     savePartner: "Save partner",
   },
   paymentMethods: {
-    bank_transfer: "SEPA",
+    bank_transfer: "Bank (SEPA)",
     crypto: "Crypto",
     exchange: "Exchange",
+    internal: "Internal",
   },
 
   deposits: {
@@ -464,6 +463,20 @@ export const en: Messages = {
   },
 
   admin: {
+    website: {
+      description: "Manage the legal notice and privacy policy independently. Visitors see published pages in their chosen language, or in the available language when only one is provided.",
+      languages: { de: "German text", en: "English text" },
+      useTemplate: "Start from template",
+      visibility: "Visibility",
+      hidden: "Hidden",
+      published: "Published",
+      save: "Save page",
+      saving: "Saving…",
+      contentRequired: "Enter text in at least one language before publishing.",
+      conflict: "This page has changed since you opened it. Copy any edits you want to keep, then reload the page.",
+      savedHidden: "Page saved. Only admins can see it.",
+      savedPublished: "Page saved and published.",
+    },
     promos: {
       title: "Fixed Incomes",
       subtitle: "Manage fixed income offers and show their booking status to investors.",
@@ -1022,6 +1035,7 @@ export const en: Messages = {
       "user.deactivated": "Investor deactivated",
       "user.activated": "Investor activated",
       "auth.login_blocked": "Sign-in refused (deactivated)",
+      "website.legal_page_updated": "Website legal page updated",
       "pool.settings_updated": "Pool settings changed",
       "news.created": "Notice added",
       "news.updated": "Notice changed",

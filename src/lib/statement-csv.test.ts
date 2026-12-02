@@ -23,6 +23,7 @@ const october: MonthStatement = {
   movements: [
     {
       kind: "withdrawal",
+      walletType: "exchange",
       status: "approved",
       reference: "AZ-1",
       valueDate: "2026-10-20",
@@ -40,6 +41,7 @@ const november: MonthStatement = {
   movements: [
     {
       kind: "deposit",
+      walletType: "bank_transfer",
       status: "pending",
       reference: "EZ-2",
       valueDate: "2026-11-23",
@@ -49,6 +51,7 @@ const november: MonthStatement = {
     },
     {
       kind: "deposit",
+      walletType: "crypto",
       status: "reconciled",
       reference: "EZ-1",
       valueDate: "2026-11-02",
@@ -73,7 +76,7 @@ describe("buildInvestorsStatementCsv", () => {
       "Anleger-ID;Anleger;Status;Anlage am 1. Sept. 2026 (EUR);Rendite Sept. 2026 (EUR);Sonstiges Sept. 2026;" +
         "Anlage am 1. Okt. 2026 (EUR);Rendite Okt. 2026 (EUR);Sonstiges Okt. 2026;" +
         "Anlage am 1. Nov. 2026 (EUR);Rendite Nov. 2026 (EUR);Sonstiges Nov. 2026;Gebuchter Endsaldo (EUR)",
-      "42TN03;Ben;Aktiv;;;;10000,00;250,00;20.10.2026: -5000,00;5250,00;;02.11.2026: +1074,00 · 23.11.2026: +980,00 (offen);6324,00",
+      "42TN03;Ben;Aktiv;;;;10000,00;250,00;20.10.2026: -5000,00 E;5250,00;;02.11.2026: +1074,00 C · 23.11.2026: +980,00 B (offen);6324,00",
     ]);
   });
 
@@ -87,7 +90,7 @@ describe("buildInvestorsStatementCsv", () => {
     );
     expect(lines(csv)).toEqual([
       "Investor ID,Investor,Status,Investment on 1 Oct 2026 (EUR),Return Oct 2026 (EUR),Miscellaneous Oct 2026,Booked closing balance (EUR)",
-      '42TN03,"Berger, Ben",Active,10000.00,250.00,20 Oct 2026: -5000.00,5250.00',
+      '42TN03,"Berger, Ben",Active,10000.00,250.00,20 Oct 2026: -5000.00 E,5250.00',
     ]);
   });
 });
@@ -112,8 +115,8 @@ describe("buildInvestorStatementCsv", () => {
     );
     expect(lines(csv)).toEqual([
       "Anleger-ID;Anleger;Monat;Anlage am 1. (EUR);Rendite (EUR);Einzahlungen (EUR);Auszahlungen (EUR);Sonstiges;Gebuchter Endsaldo (EUR)",
-      "42TN03;Ben;Oktober 2026;10000,00;250,00;;-5000,00;20.10.2026: -5000,00;5250,00",
-      "42TN03;Ben;November 2026;5250,00;;1074,00;;02.11.2026: +1074,00 · 23.11.2026: +980,00 (offen);6324,00",
+      "42TN03;Ben;Oktober 2026;10000,00;250,00;;-5000,00;20.10.2026: -5000,00 E;5250,00",
+      "42TN03;Ben;November 2026;5250,00;;1074,00;;02.11.2026: +1074,00 C · 23.11.2026: +980,00 B (offen);6324,00",
     ]);
   });
 });

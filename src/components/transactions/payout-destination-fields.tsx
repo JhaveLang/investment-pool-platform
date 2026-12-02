@@ -7,7 +7,7 @@ import { useMessages } from "@/i18n/client";
 import type { FieldErrors } from "@/lib/action-state";
 import type { PaymentMethod } from "@/lib/fees";
 import { formatIban, formatPayoutDestination, normalizeIban } from "@/lib/iban";
-import { coinLabel } from "@/lib/payment-rails";
+import { coinLabel, paymentLabel } from "@/lib/payment-rails";
 import type { SavedPayoutDestination } from "@/server/queries/investor";
 import { CoinField } from "./coin-field";
 
@@ -68,7 +68,7 @@ export function PayoutDestinationFields({ method, saved, values, errors, payout 
       autoComplete="off" spellCheck={false} hint={text.walletNetworkHint} required error={errors.walletAddress} />}
     {complete && <div className="rounded-lg bg-well p-3 text-sm">
       <p className="font-semibold">{payout}</p>
-      <p className="break-all">{[paymentMethods[method], ...details].join(" · ")}</p>
+      <p className="break-all">{[paymentLabel(paymentMethods, method), ...details].join(" · ")}</p>
       <label className="mt-3 flex items-start gap-2">
         <input key={JSON.stringify([payout, method, ...details])} type="checkbox" name="destinationConfirmed" required
           className="mt-1" aria-invalid={Boolean(errors.destinationConfirmed)} />

@@ -1,4 +1,4 @@
-import { paymentLabel } from "@/lib/payment-rails";
+import { ledgerWalletType, paymentLabel } from "@/lib/payment-rails";
 import { InvestorCode } from "@/components/admin/investor-code";
 import { EntryStatusBadge } from "@/components/status-badges";
 import { SignedAmount } from "@/components/ui/amount";
@@ -59,16 +59,12 @@ type TransactionTableProps = {
 export async function TransactionTable({ entries, showInvestor = false }: TransactionTableProps) {
   const { messages, format } = await getI18n();
   const text = messages.transactions;
-  const detailOf = (entry: LedgerRow) =>
-    showInvestor ? (
-      <>
-        {entry.investorName} <InvestorCode code={entry.investorCode} />
-      </>
-    ) : entry.method ? (
-      paymentLabel(messages.paymentMethods[entry.method], entry.asset)
-    ) : (
-      text.poolBooking
-    );
+  const detailOf = (entry: LedgerRow) => (
+    <>
+      {paymentLabel(messages.paymentMethods, ledgerWalletType(entry.entryType, entry.method), entry.asset)}
+      {showInvestor && <> · {entry.investorName} <InvestorCode code={entry.investorCode} /></>}
+    </>
+  );
 
   return (
     <>

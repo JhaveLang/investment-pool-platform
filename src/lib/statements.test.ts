@@ -23,6 +23,7 @@ const entries: StatementEntry[] = [
 const movements: StatementMovement[] = [
   {
     kind: "withdrawal",
+    walletType: "bank_transfer",
     status: "approved",
     reference: "AZ-TEST",
     valueDate: "2026-09-06",
@@ -32,7 +33,7 @@ const movements: StatementMovement[] = [
   },
   {
     kind: "deposit",
-    status: "reconciled",
+    walletType: "crypto",    status: "reconciled",
     reference: "EZ-TEST",
     valueDate: "2026-09-26",
     amountCents: 107_400,
@@ -41,6 +42,7 @@ const movements: StatementMovement[] = [
   },
   {
     kind: "withdrawal",
+    walletType: "bank_transfer",
     status: "pending",
     reference: "AZ-TEST",
     valueDate: "2026-10-13",
@@ -176,7 +178,7 @@ function referenceMonthStatement(
 }
 
 function movement(reference: string, valueDate: string, amountCents: number): StatementMovement {
-  return { kind: "deposit", status: "reconciled", reference, valueDate, amountCents, pending: false, booked: true };
+  return { kind: "deposit", walletType: "crypto", status: "reconciled", reference, valueDate, amountCents, pending: false, booked: true };
 }
 
 /** Deterministic pseudo-random numbers (mulberry32), so a failure can be replayed. */

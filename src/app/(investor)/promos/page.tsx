@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FlashAlert } from "@/components/ui/flash-alert";
 import { PageHeader } from "@/components/ui/page-header";
+import { paymentLabel } from "@/lib/payment-rails";
 import { getI18n, pageMetadata } from "@/i18n/server";
 import { todayIsoDate } from "@/lib/calendar";
 import { PromoBookingLink } from "@/components/promos/promo-booking-link";
@@ -19,6 +20,7 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
   ]);
   const requested = bookings.find((booking) => booking.reference === params.requested);
   const text = messages.admin.promos;
+  const internalWallet = paymentLabel(messages.paymentMethods, "internal");
   const today = todayIsoDate();
   const visibleOffers = offers.filter((offer) => offer.visible);
   return <>
@@ -54,7 +56,7 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
         {bookings.length === 0 ? <p className="text-sm text-subtle">{text.noMyBookings}</p> : bookings.map((booking) => {
           const status = booking.status === "pending" ? text.statusPending : booking.status === "booked" ? text.statusBooked : booking.status === "rejected" ? text.statusRejected : text.statusMatured;
           const payoutCents = booking.amountCents + Math.floor(booking.amountCents * booking.totalReturnBps / 10_000);
-          return <div key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-well px-3.5 py-2.5 text-sm"><span className="font-medium">{booking.promoName} · {booking.reference}</span><span className="text-muted">{status} · {format.currency(booking.amountCents)}{booking.maturityOn ? ` → ${format.currency(payoutCents)} · ${format.calendarDate(booking.maturityOn)}` : ""}</span></div>;
+          return <div key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-well px-3.5 py-2.5 text-sm"><span className="font-medium">{booking.promoName} · {booking.reference} · {internalWallet}</span><span className="text-muted">{status} · {format.currency(booking.amountCents)}{booking.maturityOn ? ` → ${format.currency(payoutCents)} · ${format.calendarDate(booking.maturityOn)}` : ""}</span></div>;
         })}
       </CardContent>
     </Card>

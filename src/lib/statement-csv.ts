@@ -2,6 +2,7 @@ import type { Messages } from "@/i18n/messages/de";
 import { addMonths, isIsoMonth, type IsoMonth } from "./calendar";
 import { buildCsv, type CsvColumn } from "./csv";
 import type { Formatter } from "./format";
+import { WALLET_CODES } from "./payment-rails";
 import { statementVarianceCents, type MonthStatement, type StatementFigures, type StatementMovement } from "./statements";
 import { statementPeriodLabel, type StatementPeriod } from "./statement-period";
 
@@ -60,7 +61,7 @@ function amount(format: Formatter, cents: number | null): string | null {
 }
 
 /**
- * The month's deposits and withdrawals as "26.09.2026: +1074,00 · 13.10.2026: -415,00 (offen)", oldest first. It
+ * The month's movements as "26.09.2026: +1074,00 C · 13.10.2026: -415,00 B (offen)", oldest first. It
  * starts with the date, so spreadsheets don't read the sign as the start of a formula.
  */
 function describeMovements(statement: StatementFigures, text: CsvText, format: Formatter): string | null {
@@ -70,7 +71,7 @@ function describeMovements(statement: StatementFigures, text: CsvText, format: F
       const sign = movement.amountCents > 0 ? "+" : "";
       const open = movement.pending ? ` (${text.pending})` : "";
       const fixedIncome = movement.status === "booked" ? ` (${text.fixedIncomeEntries[movement.kind]} · ${movement.reference})` : "";
-      return `${format.calendarDate(movement.valueDate)}: ${sign}${format.decimal(movement.amountCents)}${open}${fixedIncome}`;
+      return `${format.calendarDate(movement.valueDate)}: ${sign}${format.decimal(movement.amountCents)} ${WALLET_CODES[movement.walletType]}${open}${fixedIncome}`;
     });
   const difference = statementVarianceCents(statement);
   if (difference !== 0) descriptions.push(text.reviewDifference(format.signedCurrency(difference)));

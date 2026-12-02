@@ -83,6 +83,7 @@ export async function loadStatementData(
         valueDate: sql<string>`to_char(${depositValueDate}, 'YYYY-MM-DD')`,
         amountCents: sql<number>`${deposits.amountCents} - ${deposits.feeCents}`.mapWith(Number),
         reference: deposits.reference,
+        method: deposits.method,
         status: deposits.status,
         creditedAt: deposits.creditedAt,
       })
@@ -100,6 +101,7 @@ export async function loadStatementData(
         valueDate: sql<string>`to_char(${withdrawalDay}, 'YYYY-MM-DD')`,
         amountCents: sql<number>`-(${withdrawals.amountCents} + ${withdrawals.feeCents})`.mapWith(Number),
         reference: withdrawals.reference,
+        method: withdrawals.method,
         status: withdrawals.status,
         debitedAt: withdrawals.debitedAt,
       })
@@ -121,6 +123,7 @@ export async function loadStatementData(
     if (row.fixedKind && row.fixedReference) {
       data.get(row.accountId)?.movements.push({
         kind: row.fixedKind, reference: row.fixedReference, valueDate: row.valueDate,
+        walletType: "internal",
         amountCents: row.amountCents, status: "booked", pending: false, booked: true,
       });
     }
@@ -128,6 +131,7 @@ export async function loadStatementData(
   for (const row of depositRows) {
     data.get(row.accountId)?.movements.push({
       kind: "deposit",
+      walletType: row.method,
       status: row.status,
       reference: row.reference,
       valueDate: row.valueDate,
@@ -139,6 +143,7 @@ export async function loadStatementData(
   for (const row of withdrawalRows) {
     data.get(row.accountId)?.movements.push({
       kind: "withdrawal",
+      walletType: row.method,
       status: row.status,
       reference: row.reference,
       valueDate: row.valueDate,

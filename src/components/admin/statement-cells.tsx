@@ -3,6 +3,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
 import { statementVarianceCents, type StatementFigures, type StatementMovement } from "@/lib/statements";
+import { paymentLabel, WALLET_CODES } from "@/lib/payment-rails";
 
 /** An amount of the monthly statement, or "–" when there is none (nothing booked yet, return not booked). */
 export async function StatementAmount({ cents, signed = false }: { cents: number | null; signed?: boolean }) {
@@ -72,6 +73,7 @@ export async function StatementMovements({ movements, investorName, periodLabel 
           {movements.slice(0, TRIMMED_MOVEMENTS).map((movement) => (
             <span key={`${movement.kind}-${movement.reference}`}>
               <MovementAmount movement={movement} label={format.signedCurrency(movement.amountCents)} />{" "}
+              <abbr title={paymentLabel(messages.paymentMethods, movement.walletType)}>{WALLET_CODES[movement.walletType]}</abbr>{" "}
               <span className="text-subtle">
                 ({format.dayMonth(movement.valueDate)}
                 {movement.pending ? `, ${text.pending}` : ""})
@@ -90,7 +92,7 @@ export async function StatementMovements({ movements, investorName, periodLabel 
         {movements.map((movement) => (
           <li key={`${movement.kind}-${movement.reference}`} className="flex items-start justify-between gap-4 py-2.5 text-sm">
             <div className="min-w-0">
-              <p className="font-medium text-fg">{messages.entryTypes[movement.kind]}</p>
+              <p className="font-medium text-fg">{messages.entryTypes[movement.kind]} · {paymentLabel(messages.paymentMethods, movement.walletType)}</p>
               <p className="text-xs text-subtle">
                 {format.calendarDate(movement.valueDate)} · <span className="reference">{movement.reference}</span>
               </p>
