@@ -2,13 +2,14 @@ import { PublishedStatements } from "@/components/account/published-statements";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityLogTable } from "@/components/admin/activity-log-table";
+import { PartnerList } from "@/components/admin/referral-directory";
 import { StatementAmount, StatementClosingAmount, StatementMovements } from "@/components/admin/statement-cells";
 import { StatementExport } from "@/components/admin/statement-export";
 import { DepositHistory, WithdrawalHistory } from "@/components/transactions/request-history";
 import { TransactionTable } from "@/components/transactions/transaction-table";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FlashAlert } from "@/components/ui/flash-alert";
 import { Icon } from "@/components/ui/icon";
@@ -23,6 +24,7 @@ import { buildStatements, firstStatementMonth } from "@/lib/statements";
 import { requireAdmin } from "@/server/auth/guards";
 import { countAccountRequests, getInvestorDetail, listAuditLogs } from "@/server/queries/admin";
 import { getAccountOverview, listRecentDeposits, listRecentWithdrawals } from "@/server/queries/investor";
+import { listReferredClients } from "@/server/queries/investor-options";
 import { listLedgerEntries } from "@/server/queries/ledger";
 import { loadStatementData } from "@/server/queries/statements";
 
@@ -52,7 +54,7 @@ export default async function AdminInvestorViewPage({ params, searchParams }: Pa
   const today = todayIsoDate();
   const ledgerPage = parsePageParam(query.page);
   const activityPage = parsePageParam(query[ACTIVITY_PAGE_PARAM]);
-  const [overview, statementData, deposits, withdrawals, requestCounts, ledger, activity] = await Promise.all([
+  const [overview, statementData, deposits, withdrawals, requestCounts, ledger, activity, partners] = await Promise.all([
     getAccountOverview(investor.id),
     loadStatementData([investor.accountId], today),
     listRecentDeposits(investor.id, SECTION_LIMIT),
@@ -61,6 +63,7 @@ export default async function AdminInvestorViewPage({ params, searchParams }: Pa
     listLedgerEntries({ accountId: investor.accountId, page: ledgerPage }),
     // Only what the investor did; the admin's decisions show in the request tables and the pool-wide log.
     listAuditLogs({ actorUserId: investor.id, page: activityPage }),
+    listReferredClients(investor.accountId),
   ]);
   const data = statementData.get(investor.accountId) ?? { entries: [], movements: [] };
   const firstMonth = firstStatementMonth(data.entries, data.movements);
@@ -120,6 +123,13 @@ export default async function AdminInvestorViewPage({ params, searchParams }: Pa
             </p>
           </StatCard>
         </section>
+
+        <Card>
+          <CardHeader title={messages.investorOptions.partners} icon="users" />
+          <CardContent>
+            <PartnerList clients={partners} emptyText={messages.investorOptions.noDirectClients} />
+          </CardContent>
+        </Card>
 
         <PublishedStatements accountId={investor.accountId} />
 

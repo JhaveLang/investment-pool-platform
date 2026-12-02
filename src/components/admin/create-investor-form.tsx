@@ -49,6 +49,18 @@ export function CreateInvestorForm() {
         hint={text.investorCodeHint}
         error={fieldErrors.investorCode}
       />
+      <FormField
+        name="referralCode"
+        label={messages.auth.referralCode}
+        hint={text.referralCodeHint}
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={20}
+        className="max-w-48"
+        defaultValue={values.referralCode}
+        error={fieldErrors.referralCode}
+      />
       <PasswordField
         name="password"
         label={text.password}

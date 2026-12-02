@@ -1,4 +1,3 @@
-import { PartnerListForm } from "@/components/admin/referral-form";
 import Link from "next/link";
 import { InvestorCodeEditor, InvestorCodeSaveBar } from "@/components/admin/investor-code-editor";
 import { InvestorTable } from "@/components/admin/investor-table";
@@ -55,6 +54,7 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
     getFirstDepositMonth(),
     listReferralCandidates(),
   ]);
+  const clientsByReferrer = Map.groupBy(referralCandidates, investor => investor.partnerAccountId);
   const statements: Record<string, StatementFigures> = {};
   if (!upcoming) {
     // Month-end returns have a ledger value date on the following day.
@@ -92,7 +92,6 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
           </>
         }
       />
-      <PartnerListForm candidates={referralCandidates} />
       <InvestorCodeEditor>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div className="flex max-w-full flex-wrap items-end gap-3">
@@ -133,7 +132,7 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
         </div>
         <p className="mb-3 text-xs text-subtle">{upcoming ? text.statementPeriod.upcoming : text.statementPeriod.hint}</p>
         <Card>
-          <InvestorTable investors={result.rows} period={period} statements={statements} />
+          <InvestorTable investors={result.rows} clientsByReferrer={clientsByReferrer} period={period} statements={statements} />
           {result.totalCount > 0 && (
             <Pagination result={result} basePath="/admin/investors" query={{ q: search, status, month: monthQuery }} />
           )}

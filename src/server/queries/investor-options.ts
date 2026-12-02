@@ -3,12 +3,14 @@ import { asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { accounts, payoutPlans, referrals, users } from "@/server/db/schema";
 
-/** Used by the admin referral forms, independently of the directory's pagination and filters. */
+/** The admin referral forms and partner directory use the full roster, across investor list pages. */
 export async function listReferralCandidates() {
   return getDb().select({
+    userId: users.id,
+    accountId: accounts.id,
     code: sql<string>`${users.investorCode}`,
     name: users.fullName,
-    assigned: sql<boolean>`${referrals.clientAccountId} is not null`,
+    partnerAccountId: referrals.partnerAccountId,
   }).from(users)
     .innerJoin(accounts, eq(accounts.userId, users.id))
     .leftJoin(referrals, eq(referrals.clientAccountId, accounts.id))
@@ -26,10 +28,12 @@ export async function getPartnerCode(accountId: string) {
 }
 
 export async function listReferredClients(partnerAccountId: string) {
-  return getDb().select({ code: users.investorCode }).from(referrals)
+  return getDb().select({ userId: users.id, name: users.fullName, code: users.investorCode }).from(referrals)
     .innerJoin(accounts, eq(accounts.id, referrals.clientAccountId)).innerJoin(users, eq(users.id, accounts.userId))
     .where(eq(referrals.partnerAccountId, partnerAccountId)).orderBy(asc(users.investorCode));
 }
+
+export type ReferredClient = Awaited<ReturnType<typeof listReferredClients>>[number];
 
 export async function getPayoutPlan(accountId: string) {
   const [row] = await getDb().select().from(payoutPlans).where(eq(payoutPlans.accountId, accountId));

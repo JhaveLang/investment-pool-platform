@@ -15,7 +15,7 @@ type CreateInvestorInput = {
   password: string;
   ipAddress: string | null;
 } & (
-  | { createdByAdminId: string; investorCode?: string; referralCode?: never }
+  | { createdByAdminId: string; investorCode?: string; referralCode?: string }
   | { referralCode: string; createdByAdminId?: never; investorCode?: never }
 );
 
@@ -37,7 +37,7 @@ export async function createInvestor(
     try {
       return await getDb().transaction(async (tx) => {
         let partnerAccountId: string | undefined;
-        if (input.createdByAdminId === undefined) {
+        if (input.referralCode !== undefined) {
           const [partner] = await tx.select({ id: accounts.id }).from(users)
             .innerJoin(accounts, eq(accounts.userId, users.id))
             .where(and(eq(users.investorCode, input.referralCode), eq(users.role, "investor"), isNull(users.deactivatedAt)))

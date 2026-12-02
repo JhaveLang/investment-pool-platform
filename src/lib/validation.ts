@@ -57,7 +57,7 @@ function createSchemas(locale: Locale) {
     .max(INVESTOR_CODE_MAX_LENGTH, { error: text.investorCodeTooLong(INVESTOR_CODE_MAX_LENGTH) })
     .regex(INVESTOR_CODE_PATTERN, { error: text.invalidInvestorCode });
 
-  /** Left empty, a random investor ID is assigned. */
+  /** Treat a blank ID field as omitted. */
   const optionalInvestorCodeSchema = z
     .string()
     .trim()
@@ -151,7 +151,10 @@ function createSchemas(locale: Locale) {
       password: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
     }),
 
-    createInvestorSchema: investorCredentials.extend({ investorCode: optionalInvestorCodeSchema }).refine(passwordsMatch, confirmationError),
+    createInvestorSchema: investorCredentials.extend({
+      investorCode: optionalInvestorCodeSchema,
+      referralCode: optionalInvestorCodeSchema.optional(),
+    }).refine(passwordsMatch, confirmationError),
     registerSchema: investorCredentials.extend({ referralCode: investorCodeSchema }).refine(passwordsMatch, confirmationError),
 
     changePasswordSchema: z

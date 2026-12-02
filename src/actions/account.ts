@@ -79,10 +79,7 @@ function takenFieldError(error: unknown, messages: Messages): FieldErrors | null
   return null;
 }
 
-/**
- * Admin creates an investor with a starting password (accounts are only created by admins), then opens the new
- * investor's page. Never echoes passwords.
- */
+/** Admin creates an investor with a starting password and an optional referrer, then opens their profile. */
 export async function createInvestorAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
   const { locale, messages } = await getI18n();
@@ -90,6 +87,7 @@ export async function createInvestorAction(_previousState: ActionState, formData
     fullName: readFormText(formData, "fullName"),
     email: readFormText(formData, "email"),
     investorCode: readFormText(formData, "investorCode"),
+    referralCode: readFormText(formData, "referralCode"),
   };
   const parsed = getSchemas(locale).createInvestorSchema.safeParse({
     ...values,
@@ -109,6 +107,9 @@ export async function createInvestorAction(_previousState: ActionState, formData
     });
     investorId = investor.id;
   } catch (error) {
+    if (error instanceof DomainError && error.code === "INVALID_REFERRAL") {
+      return errorState(messages.errors.validation, { fieldErrors: { referralCode: messages.domainErrors.INVALID_REFERRAL }, values });
+    }
     const fieldErrors = takenFieldError(error, messages);
     if (fieldErrors) {
       return errorState(messages.errors.validation, { fieldErrors, values });

@@ -11,6 +11,7 @@ import type { StatementFigures } from "@/lib/statements";
 import type { InvestorRow } from "@/server/queries/admin";
 import { EditableInvestorCode } from "./investor-code-editor";
 import { InvestorStatusButton } from "./investor-status-button";
+import { InvestorPartners, type ClientsByReferrer } from "./referral-directory";
 import { StatementAmount, StatementClosingAmount, StatementMovements } from "./statement-cells";
 
 // When the table is wider than the screen it scrolls sideways; the actions stay pinned to the right edge so they are
@@ -19,6 +20,7 @@ const pinnedActions = "sticky right-0 shadow-[-12px_0_12px_-12px_rgba(29,22,33,0
 
 type InvestorTableProps = {
   investors: InvestorRow[];
+  clientsByReferrer: ClientsByReferrer;
   /** The date range for the displayed statement figures. */
   period: StatementPeriod;
   /** Statement figures per account id. */
@@ -29,7 +31,7 @@ type InvestorTableProps = {
  * The investor list with the selected period’s figures, and view / edit / deactivate actions per row. A click on an
  * investor ID edits it in place; render it inside an `InvestorCodeEditor`.
  */
-export async function InvestorTable({ investors, period, statements }: InvestorTableProps) {
+export async function InvestorTable({ investors, clientsByReferrer, period, statements }: InvestorTableProps) {
   const { messages, format } = await getI18n();
   const columns = messages.columns;
   const monthText = messages.admin.investorMonth;
@@ -93,6 +95,11 @@ export async function InvestorTable({ investors, period, statements }: InvestorT
               <TableCell className="whitespace-nowrap">{format.date(investor.createdAt)}</TableCell>
               <TableCell className={`${pinnedActions} bg-surface`}>
                 <div className="flex items-start gap-2">
+                  <InvestorPartners
+                    investorName={investor.fullName}
+                    investorCode={investor.investorCode}
+                    clients={clientsByReferrer.get(investor.accountId) ?? []}
+                  />
                   <Link
                     href={`/admin/investors/${investor.id}`}
                     aria-label={actions.viewInvestor(investor.fullName)}

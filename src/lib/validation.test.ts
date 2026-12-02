@@ -341,6 +341,14 @@ describe("createInvestorSchema", () => {
     const result = createInvestorSchema.safeParse({ ...valid, investorCode: "07km42" });
     expect(result.success && result.data.investorCode).toBe("07KM42");
   });
+  it("keeps the new client’s ID and the referring client’s ID separate", () => {
+    const result = createInvestorSchema.parse({ ...valid, investorCode: "70jk04", referralCode: " 66gl02 " });
+    expect(result).toMatchObject({ investorCode: "70JK04", referralCode: "66GL02" });
+  });
+  it("allows a direct client and rejects a malformed referrer ID", () => {
+    expect(createInvestorSchema.parse({ ...valid, referralCode: "  " }).referralCode).toBeUndefined();
+    expect(failedField(createInvestorSchema.safeParse({ ...valid, referralCode: "12!" }))).toBe("referralCode");
+  });
   it("rejects a malformed investor ID", () =>
     expect(failedField(createInvestorSchema.safeParse({ ...valid, investorCode: "12345" }))).toBe("investorCode"));
   it("rejects mismatched passwords", () =>
