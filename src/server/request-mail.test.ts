@@ -33,8 +33,8 @@ afterEach(() => {
 });
 
 it.each([
-  ["Eva Partner", "06ES02", "Referred by Eva Partner (06ES02)"],
-  [null, null, "No referrer"],
+  ["Eva Partner", "06ES02", "Geworben von Eva Partner (06ES02)"],
+  [null, null, "Ohne Empfehlung"],
 ])("emails admins the registered client and original referral (%s)", async (referralName, referralCode, detail) => {
   vi.stubEnv("ADMIN_NOTIFICATION_EMAIL", "team@example.com, second@example.com");
   vi.mocked(getAdminNotification).mockResolvedValueOnce({
@@ -45,10 +45,9 @@ it.each([
   await sendRegistrationMail(8);
   expect(sendMail).toHaveBeenCalledExactlyOnceWith({
     to: ["team@example.com", "second@example.com"],
-    subject: expect.stringContaining(investor.investorCode),
-    text: expect.stringContaining(`${investor.fullName} (${investor.investorCode})`),
+    subject: `Neuer Anleger · ${investor.investorCode}`,
+    text: `${investor.fullName} (${investor.investorCode}) · ${detail}`,
   });
-  expect(sendMail.mock.calls[0][0].text).toContain(detail);
 });
 
 it("delivers a deposit receipt to the investor when the admin list is empty", async () => {
@@ -56,16 +55,18 @@ it("delivers a deposit receipt to the investor when the admin list is empty", as
   expect(sendMail).toHaveBeenCalledTimes(1);
   expect(sendMail).toHaveBeenCalledWith({
     to: [investor.email],
-    subject: "Deposit request received · EZ-321",
-    text: expect.stringContaining("Investor ID: I-321"),
+    subject: "Einzahlungsanfrage eingegangen · EZ-321",
+    text: expect.stringContaining("Anleger-ID: I-321"),
   });
   const [{ text }] = sendMail.mock.calls[0];
-  expect(text).toContain(`Dear ${investor.fullName},`);
-  expect(text).toContain("Payment method: B · Bank (SEPA)");
-  expect(text).toContain("awaiting review");
-  expect(text).toContain("add to your investment");
-  expect(text).toContain("fee and minimum term");
-  expect(text).toMatch(/Kind regards,\nThe Bitcoin Magazin Pool team$/);
+  expect(text).toContain(`Guten Tag ${investor.fullName},`);
+  expect(text).toMatch(/Betrag: 1\.000,00\s€/);
+  expect(text).toMatch(/Eingang: 01\.05\.2026, 14:00/);
+  expect(text).toContain("Zahlungsweg: B · Bank (SEPA)");
+  expect(text).toContain("Zahlungseingang");
+  expect(text).toContain("weiteres Kapital einzahlen");
+  expect(text).toContain("Gebühr und Mindestlaufzeit");
+  expect(text).toMatch(/Mit freundlichen Grüßen\nIhr Team von Bitcoin Magazin Pool$/);
 });
 
 it("delivers an investor receipt even when SMTP rejects the separate admin alert", async () => {
@@ -78,10 +79,12 @@ it("delivers an investor receipt even when SMTP rejects the separate admin alert
   await sendRequestMail("withdrawal", { ...request, reference: "AZ-321" }, investor);
   const messages = sendMail.mock.calls.map(([mail]) => mail);
   expect(messages.map(({ to }) => to)).toEqual([[investor.email], ["team@example.com"]]);
-  expect(messages[0].text).toContain("Total debit if approved:");
-  expect(messages[0].text).toContain("track your request");
-  expect(messages[0].text).not.toContain("add to your investment");
-  expect(messages[1].text).not.toContain("add to your investment");
+  expect(messages[0].subject).toBe("Auszahlungsantrag eingegangen · AZ-321");
+  expect(messages[1].subject).toBe("Neue Auszahlungsanfrage · AZ-321");
+  expect(messages[0].text).toContain("Gesamtbelastung bei Freigabe:");
+  expect(messages[0].text).toContain("Status Ihres Antrags");
+  expect(messages[0].text).not.toContain("weiteres Kapital einzahlen");
+  expect(messages[1].text).not.toContain("weiteres Kapital einzahlen");
   expect(messages[0].text).not.toContain("team@example.com");
 });
 
@@ -101,20 +104,21 @@ it("sends monthly updates as individual messages with each recipient's own ID an
   expect(listInvestorsForNotification).toHaveBeenCalledWith(event.id);
   const messages = sendMail.mock.calls.map(([mail]) => mail);
   expect(messages.map(({ to }) => to)).toEqual([[investor.email], ["second@example.com"]]);
-  expect(messages[0].text).toContain("Investor ID: I-321");
-  expect(messages[0].text).toContain("20.00");
-  expect(messages[0].text).toContain("add to your investment");
-  expect(messages[1].text).toContain("Investor ID: I-432");
-  expect(messages[1].text).toMatch(/−.*8\.00/);
-  expect(messages[1].text).toContain("Transactions");
-  expect(messages[1].text).not.toContain("add to your investment");
+  expect(messages[0].text).toContain("Anleger-ID: I-321");
+  expect(messages[0].subject).toBe("Monatsrendite verbucht · April 2026");
+  expect(messages[0].text).toContain("+20,00");
+  expect(messages[0].text).toContain("weiteres Kapital einzahlen");
+  expect(messages[1].text).toContain("Anleger-ID: I-432");
+  expect(messages[1].text).toMatch(/−.*8,00/);
+  expect(messages[1].text).toContain("Buchungen");
+  expect(messages[1].text).not.toContain("weiteres Kapital einzahlen");
 });
 
 it.each([
-  ["deposit.reconciled", "add to your investment"],
-  ["deposit.rejected", "Contact page"],
-  ["withdrawal.approved", "payout details"],
-  ["withdrawal.rejected", "Contact page"],
+  ["deposit.reconciled", "weiteres Kapital einzahlen"],
+  ["deposit.rejected", "Kontakt"],
+  ["withdrawal.approved", "Auszahlungsdetails"],
+  ["withdrawal.rejected", "Kontakt"],
 ] as const)("includes a relevant next step for %s", async (type, nextStep) => {
   const reference = type.startsWith("deposit.") ? "EZ-321" : "AZ-321";
   vi.mocked(listInvestorsForNotification).mockResolvedValueOnce([{
@@ -127,7 +131,7 @@ it.each([
   await sendInvestorUpdateMail(8);
   const [{ text }] = sendMail.mock.calls[0];
   expect(text).toContain(reference);
-  expect(text).toContain(`Investor ID: ${investor.investorCode}`);
+  expect(text).toContain(`Anleger-ID: ${investor.investorCode}`);
   expect(text).toContain(nextStep);
-  if (type !== "deposit.reconciled") expect(text).not.toContain("add to your investment");
+  if (type !== "deposit.reconciled") expect(text).not.toContain("weiteres Kapital einzahlen");
 });

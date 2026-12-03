@@ -3,7 +3,6 @@ import { createTransport } from "nodemailer";
 import { paymentLabel } from "@/lib/payment-rails";
 import { z } from "zod";
 import { de } from "@/i18n/messages/de";
-import { en } from "@/i18n/messages/en";
 import { formatIsoDate, getFormatter } from "@/lib/format";
 import { describeRegistration, describeInvestorNotification, type InvestorNotification } from "@/lib/notifications";
 import { payoutDeadline } from "@/lib/returns";
@@ -14,21 +13,21 @@ import { getAdminNotification, listInvestorsForNotification } from "./queries/no
 type RequestSummary = Pick<Deposit, "reference" | "amountCents" | "feeCents" | "method" | "createdAt"> & { asset?: string | null };
 
 const depositInvitation =
-  "If you’d like to add to your investment, open Move money in your account and choose Deposit. " +
-  "When deposits are open, you can enter an amount to see the fee and minimum term before submitting.";
-const investorSignoff = `Kind regards,\nThe ${en.app.name} team`;
+  `Wenn Sie weiteres Kapital einzahlen möchten, wählen Sie in Ihrem Konto unter „${de.nav.moveMoney}“ den Menüpunkt „${de.nav.deposit}“. ` +
+  "Wenn Einzahlungen möglich sind, sehen Sie nach Eingabe des Betrags die Gebühr und Mindestlaufzeit.";
+const investorSignoff = `Mit freundlichen Grüßen\nIhr Team von ${de.app.name}`;
 
 function investorNextStep(update: InvestorNotification): string {
   switch (update.type) {
     case "deposit.reconciled":
-      return `Thank you for investing with us. You can see your deposit and the balance after it under Transactions.\n\n${depositInvitation}`;
+      return `Unter „${de.nav.transactions}“ sehen Sie die Gutschrift und Ihren neuen Kontostand.\n\n${depositInvitation}`;
     case "deposit.rejected":
     case "withdrawal.rejected":
-      return "If you have questions about this decision, please use the Contact page to reach our team. Include your transaction reference so we can look up your request.";
+      return "Bei Fragen erreichen Sie unser Team über die Seite „Kontakt“. Bitte geben Sie die Referenz Ihrer Buchung an.";
     case "withdrawal.approved":
-      return "You can find the payout details under Move money by choosing Withdraw. Please keep your reference in case you need to contact us about the transfer.";
+      return `Ihre Auszahlungsdetails finden Sie unter „${de.nav.moveMoney}“ → „${de.nav.withdraw}“. Bitte bewahren Sie die Referenz für Rückfragen zur Überweisung auf.`;
     case "returns.booked": {
-      const history = "You can see this entry and the balance after it under Transactions in your account.";
+      const history = `Unter „${de.nav.transactions}“ sehen Sie die Buchung und Ihren neuen Kontostand.`;
       return (update.amountCents ?? 0) > 0 ? `${history}\n\n${depositInvitation}` : history;
     }
   }
@@ -104,8 +103,7 @@ export async function sendRegistrationMail(eventId: number): Promise<void> {
   if (registration?.type !== "auth.registered") return;
 
   const subject = [de.notifications.types["auth.registered"], registration.investorCode].filter(Boolean).join(" · ");
-  const body = [describeRegistration(registration, de.notifications), describeRegistration(registration, en.notifications)];
-  await deliver(transport, team, subject, body.join("\n\n"), eventId);
+  await deliver(transport, team, subject, describeRegistration(registration, de.notifications), eventId);
 }
 
 /** Called only after a new deposit or withdrawal has committed. */
@@ -120,11 +118,9 @@ export async function sendRequestMail(
   const deposit = kind === "deposit";
   const title = deposit ? "Neue Einzahlung" : "Neue Auszahlungsanfrage";
   const { amountCents, feeCents, reference, createdAt, method } = request;
-  const lines = [
-    title,
-    `Referenz: ${reference}`,
-    `Anleger: ${investor.fullName} (${investor.email})`,
+  const details = [
     `${de.profile.investorCode}: ${investor.investorCode ?? "—"}`,
+    `Referenz: ${reference}`,
     `Eingang: ${format.dateTime(createdAt)} (Berlin)`,
     `Betrag: ${format.currency(amountCents)}`,
     `Zahlungsweg: ${paymentLabel(de.paymentMethods, method, request.asset)}`,
@@ -132,30 +128,23 @@ export async function sendRequestMail(
     deposit ? `Gutschrift nach Abgleich: ${format.currency(amountCents - feeCents)}`
       : `Gesamtbelastung bei Freigabe: ${format.currency(amountCents + feeCents)}`,
   ];
+  const lines = [title, `Anleger: ${investor.fullName} (${investor.email})`, ...details];
   if (!deposit) {
     lines.push(`Auszahlung fällig bis: ${format.calendarDate(payoutDeadline(formatIsoDate(createdAt)))}`);
   }
   lines.push("", `Bitte prüfen Sie die Anfrage im Adminbereich unter ${deposit ? "Einzahlungen" : "Auszahlungen"}.`);
 
-  const english = getFormatter("en");
-  const receiptTitle = deposit ? "Deposit request received" : "Withdrawal request received";
+  const receiptTitle = deposit ? "Einzahlungsanfrage eingegangen" : "Auszahlungsantrag eingegangen";
   const receipt = [
-    `Dear ${investor.fullName},`,
+    `Guten Tag ${investor.fullName},`,
     "",
     deposit
-      ? "Thank you for your deposit request. It is awaiting review while our team matches it to the incoming payment. We’ll email you with the outcome."
-      : "Your withdrawal request is awaiting review. We’ve reserved the payout amount and any applicable fee in your account. We’ll email you when the review is complete.",
+      ? "Ihre Einzahlungsanfrage ist bei uns eingegangen. Wir gleichen sie mit dem Zahlungseingang ab und informieren Sie per E-Mail über das Ergebnis."
+      : "Wir haben Ihren Auszahlungsantrag erhalten. Der Auszahlungsbetrag und die anfallende Gebühr sind auf Ihrem Konto reserviert. Sobald wir den Antrag geprüft haben, erhalten Sie eine E-Mail.",
     "",
-    `Investor ID: ${investor.investorCode ?? "—"}`,
-    `Reference: ${reference}`,
-    `Submitted: ${english.dateTime(createdAt)} (Berlin)`,
-    `Amount: ${english.currency(amountCents)}`,
-    `Payment method: ${paymentLabel(en.paymentMethods, method, request.asset)}`,
-    `Fee: ${english.currency(feeCents)}`,
-    deposit ? `Credit if approved: ${english.currency(amountCents - feeCents)}`
-      : `Total debit if approved: ${english.currency(amountCents + feeCents)}`,
+    ...details,
     "",
-    deposit ? depositInvitation : "To track your request, open Move money in your account and choose Withdraw.",
+    deposit ? depositInvitation : `Den Status Ihres Antrags finden Sie unter „${de.nav.moveMoney}“ → „${de.nav.withdraw}“.`,
     "",
     investorSignoff,
   ];
@@ -174,16 +163,17 @@ export async function sendInvestorUpdateMail(auditLogId: number): Promise<void> 
   const transport = getMailTransport();
   if (!transport) return;
   const updates = await listInvestorsForNotification(auditLogId);
-  const format = getFormatter("en");
+  const format = getFormatter("de");
   // A monthly posting can notify many investors. Bound concurrent SMTP connections.
   const batchSize = 5;
   for (let start = 0; start < updates.length; start += batchSize) {
     await Promise.all(updates.slice(start, start + batchSize).map(({ email, investorCode, notification }) => {
       if (!email) return;
-      const title = en.liveUpdates.types[notification.type];
-      const detail = describeInvestorNotification(notification, en.liveUpdates, format);
-      const subject = [title, notification.reference ?? notification.month].filter(Boolean).join(" · ");
-      const body = [detail, `Investor ID: ${investorCode ?? "—"}`, investorNextStep(notification), investorSignoff];
+      const title = de.liveUpdates.types[notification.type];
+      const detail = describeInvestorNotification(notification, de.liveUpdates, format);
+      const period = notification.month ? format.month(notification.month) : null;
+      const subject = [title, notification.reference ?? period].filter(Boolean).join(" · ");
+      const body = [detail, `${de.profile.investorCode}: ${investorCode ?? "—"}`, investorNextStep(notification), investorSignoff];
       return deliver(transport, [email], subject, body.join("\n\n"), auditLogId);
     }));
   }
