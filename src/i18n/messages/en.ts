@@ -144,8 +144,7 @@ export const en: Messages = {
     registerLink: "Register now",
     hasAccount: "Already registered?",
     loginLink: "Go to sign in",
-    registerSubtitle: "Enter the ID of the investor who referred you to open your own account.",
-    referralCode: "Referring investor’s ID",
+    referralCode: "Referring investor’s ID (optional)",
     shareReferral: "Your referral link",
     copyReferral: "Copy referral link",
     copied: "Copied",
@@ -877,7 +876,7 @@ export const en: Messages = {
       subtitle:
         "Creates an investor account with a zero balance. Without an entry, the investor ID is assigned automatically.",
       investorCodeHint: "Optional, 6–20 characters, e.g. INV-0042. Leave empty to assign one automatically.",
-      referralCodeHint: "Optional. Enter the existing client’s ID to list this investor as their partner. Leave blank for a client who joined directly.",
+      referralCodeHint: "Enter the existing client’s ID to list this investor as their partner. Leave blank for a client who joined directly.",
       formTitle: "Sign-in details",
       password: "Starting password",
       passwordConfirmation: "Confirm starting password",

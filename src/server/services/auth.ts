@@ -14,9 +14,10 @@ type CreateInvestorInput = {
   email: string;
   password: string;
   ipAddress: string | null;
+  referralCode?: string;
 } & (
-  | { createdByAdminId: string; investorCode?: string; referralCode?: string }
-  | { referralCode: string; createdByAdminId?: never; investorCode?: never }
+  | { createdByAdminId: string; investorCode?: string }
+  | { createdByAdminId?: never; investorCode?: never }
 );
 
 const MAX_CODE_ATTEMPTS = 5;

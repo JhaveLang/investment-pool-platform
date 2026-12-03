@@ -17,13 +17,13 @@ export async function SiteFooter() {
       { href: "/", label: text.home },
       { href: "/services", label: text.services },
       { href: "/faq", label: text.faq },
-      { href: "/news", label: text.news },
-      { href: "/contact", label: text.contact },
       account,
     ],
     [
-      ...legalLinks.map(({ page }) => ({ href: `/${page}`, label: text[page] })),
+      { href: "/news", label: text.news },
+      { href: "/contact", label: text.contact },
       { href: SITE.trustpilotUrl, label: text.trustpilot },
+      ...legalLinks.map(({ page }) => ({ href: `/${page}`, label: text[page] })),
     ],
   ];
 
@@ -38,8 +38,8 @@ export async function SiteFooter() {
           </a>
         </div>
         <nav aria-label={text.footerNav} className="grid grid-cols-2 gap-x-12 gap-y-2.5 text-sm">
-          {columns.map((links, index) => (
-            <ul key={index} className="space-y-2.5">
+          {columns.map((links) => (
+            <ul key={links[0].href} className="space-y-2.5">
               {links.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className={linkStyles}>

@@ -53,7 +53,6 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
           <TableHeaderCell className="text-right">{monthText.returnFor(label)}</TableHeaderCell>
           <TableHeaderCell>{monthText.miscFor(label)}</TableHeaderCell>
           <TableHeaderCell className="text-right">{monthText.closingBalance}</TableHeaderCell>
-          <TableHeaderCell>{columns.registeredAt}</TableHeaderCell>
           <TableHeaderCell className={pinnedActions}>{columns.actions}</TableHeaderCell>
         </tr>
       </thead>
@@ -92,7 +91,6 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
                 />
               </TableCell>
               <TableCell className="text-right whitespace-nowrap"><StatementClosingAmount statement={statement} /></TableCell>
-              <TableCell className="whitespace-nowrap">{format.date(investor.createdAt)}</TableCell>
               <TableCell className={`${pinnedActions} bg-surface`}>
                 <div className="flex items-start gap-2">
                   <InvestorPartners

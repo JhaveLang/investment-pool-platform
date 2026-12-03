@@ -155,7 +155,7 @@ function createSchemas(locale: Locale) {
       investorCode: optionalInvestorCodeSchema,
       referralCode: optionalInvestorCodeSchema.optional(),
     }).refine(passwordsMatch, confirmationError),
-    registerSchema: investorCredentials.extend({ referralCode: investorCodeSchema }).refine(passwordsMatch, confirmationError),
+    registerSchema: investorCredentials.extend({ referralCode: optionalInvestorCodeSchema.optional() }).refine(passwordsMatch, confirmationError),
 
     changePasswordSchema: z
       .object({

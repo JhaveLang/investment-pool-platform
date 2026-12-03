@@ -16,7 +16,7 @@ export function RegisterForm({ referralCode }: { referralCode: string }) {
   const values = submittedValuesOf(state);
 
   return (
-    <form action={formAction} noValidate className="space-y-5">
+    <form action={formAction} noValidate className="space-y-3">
       <ActionStateAlert state={state} />
       <FormField
         name="fullName"
@@ -41,7 +41,6 @@ export function RegisterForm({ referralCode }: { referralCode: string }) {
         autoCapitalize="characters"
         spellCheck={false}
         maxLength={20}
-        required
         defaultValue={values.referralCode ?? referralCode}
         error={fieldErrors.referralCode}
       />

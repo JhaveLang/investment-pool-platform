@@ -25,8 +25,12 @@ describe("public investor registration", () => {
     const result = registerSchema.parse({ ...signup, role: "admin", investorCode: "66GL02", createdByAdminId: "fake" });
     expect(result).toEqual({ ...signup, email: "investor@example.com", referralCode: "66GL02" });
   });
-  it("requires a valid sponsor code and matching passwords", () => {
-    for (const entry of [{ referralCode: "" }, { referralCode: "12!" }, { passwordConfirmation: "OtherPass123" }]) {
+  it.each([undefined, "", "   "])("accepts registration without a sponsor (%j)", referralCode => {
+    const result = registerSchema.parse({ ...signup, referralCode });
+    expect(result.referralCode).toBeUndefined();
+  });
+  it("rejects a malformed sponsor code or mismatched passwords", () => {
+    for (const entry of [{ referralCode: "12!" }, { passwordConfirmation: "OtherPass123" }]) {
       expect(registerSchema.safeParse({ ...signup, ...entry }).success).toBe(false);
     }
   });
