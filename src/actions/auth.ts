@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { getI18n } from "@/i18n/server";
 import { errorState, readFormText, validationErrorState, type ActionState } from "@/lib/action-state";
@@ -12,6 +13,7 @@ import { getDb } from "@/server/db/client";
 import { hasDeposit } from "@/server/queries/investor";
 import { consumeRateLimits, rateLimitRules } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
+import { sendRegistrationMail } from "@/server/request-mail";
 import { recordAudit } from "@/server/services/audit";
 import { authenticate, createInvestor } from "@/server/services/auth";
 
@@ -37,7 +39,12 @@ export async function loginAction(_previousState: ActionState, formData: FormDat
 
   let user: SessionUser | null;
   try {
-    user = await authenticate({ ...parsed.data, ipAddress });
+    const result = await authenticate({ ...parsed.data, ipAddress });
+    if (result?.registrationEventId !== undefined) {
+      const eventId = result.registrationEventId;
+      after(() => sendRegistrationMail(eventId));
+    }
+    user = result;
     if (user) {
       await createSession(user.id);
     }
@@ -84,13 +91,13 @@ export async function registerAction(_previousState: ActionState, formData: Form
 
   try {
     const user = await createInvestor({ ...parsed.data, ipAddress });
+    after(() => sendRegistrationMail(user.eventId));
     await createSession(user.id);
   } catch (error) {
     const failure = toErrorState(error, messages);
     return failure.status === "error" ? { ...failure, values } : failure;
   }
 
-  // A new account: zero balance, and the welcome popup leads straight to the first deposit.
   redirect(WELCOME_PATH);
 }
 

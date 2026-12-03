@@ -53,6 +53,8 @@ export const promoBookingStatusEnum = pgEnum("promo_booking_status", ["pending",
 
 export type AuditAction =
   | "auth.registered"
+  | "waitlist.applied"
+  | "waitlist.approved"
   | "auth.login"
   | "auth.login_failed"
   | "auth.logout"
@@ -162,6 +164,15 @@ export const accounts = pgTable(
   (table) => [check("accounts_balance_non_negative", sql`${table.balanceCents} >= 0`)],
 );
 
+
+export const waitingListApplications = pgTable("waiting_list_applications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  fullName: varchar("full_name", { length: 120 }).notNull(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  referrerAccountId: uuid("referrer_account_id").references(() => accounts.id),
+  createdAt: createdAt(),
+}, (table) => [index("waiting_list_arrival_idx").on(table.createdAt, table.id)]);
 
 /** Published statement cells stay verbatim so blank or malformed values remain distinguishable from zero. */
 export type PublishedStatementMonth = {

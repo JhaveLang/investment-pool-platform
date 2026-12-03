@@ -12,6 +12,7 @@ import type { Messages } from "@/i18n/dictionaries";
 import { cn } from "@/lib/cn";
 import type { Formatter } from "@/lib/format";
 import {
+  describeRegistration,
   latestNotificationId,
   notificationHref,
   shouldRefreshOnNotification,
@@ -80,7 +81,7 @@ function describe(notification: AdminNotification, text: Messages["notifications
     case "deposit.created":
       return text.depositCreated(name, amount);
     case "auth.registered":
-      return text.investorRegistered(name);
+      return describeRegistration(notification, text);
   }
 }
 
@@ -164,7 +165,7 @@ function NotificationToasts({ toasts, onDismiss }: { toasts: AdminNotification[]
           onDismiss={() => onDismiss(toast.id)}
           dismissLabel={text.dismiss}
         >
-          {describe(toast, text, format)} <InvestorCode code={toast.investorCode} />
+          {describe(toast, text, format)} {toast.type !== "auth.registered" && <InvestorCode code={toast.investorCode} />}
         </Toast>
       ))}
     </ToastRegion>
@@ -272,7 +273,7 @@ export function NotificationBell() {
                         ) : null}
                       </span>
                       <span className="mt-0.5 block text-[13px] text-fg">
-                        {describe(item, text, format)} <InvestorCode code={item.investorCode} />
+                        {describe(item, text, format)} {item.type !== "auth.registered" && <InvestorCode code={item.investorCode} />}
                       </span>
                       <span className="mt-0.5 block text-xs text-subtle">
                         {format.dateTime(new Date(item.createdAt))}

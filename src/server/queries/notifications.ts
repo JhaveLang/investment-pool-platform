@@ -35,8 +35,12 @@ async function selectAdminNotifications(filter: SQL | undefined, limit: number):
             type: row.action,
             createdAt: row.createdAt.toISOString(),
             investorId: row.investorId,
-            investorName: row.investorName,
-            investorCode: row.investorCode,
+            investorName: row.action === "auth.registered" && typeof row.metadata.investorName === "string"
+              ? row.metadata.investorName : row.investorName,
+            investorCode: row.action === "auth.registered" && typeof row.metadata.investorCode === "string"
+              ? row.metadata.investorCode : row.investorCode,
+            referralName: typeof row.metadata.referralName === "string" ? row.metadata.referralName : null,
+            referralCode: typeof row.metadata.referralCode === "string" ? row.metadata.referralCode : null,
             amountCents: typeof row.metadata.amountCents === "number" ? row.metadata.amountCents : null,
             reference: typeof row.metadata.reference === "string" ? row.metadata.reference : null,
           },

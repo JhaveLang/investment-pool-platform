@@ -1005,7 +1005,8 @@ export const de = {
     } satisfies Record<AdminNotificationType, string>,
     withdrawalRequested: (name: string, amount: string) => `${name} beantragt eine Auszahlung über ${amount}.`,
     depositCreated: (name: string, amount: string) => `${name} meldet eine Einzahlung über ${amount}.`,
-    investorRegistered: (name: string) => `${name} hat sich registriert.`,
+    referredBy: (referrer: string) => `Geworben von ${referrer}`,
+    noReferrer: "Ohne Empfehlung",
   },
 
   liveUpdates: {
@@ -1071,6 +1072,8 @@ export const de = {
       "auth.password_change_failed": "Passwortänderung fehlgeschlagen",
       "user.updated": "Anlegerdaten geändert",
       "user.password_reset": "Passwort durch Admin gesetzt",
+      "waitlist.applied": "Auf die Warteliste gesetzt",
+      "waitlist.approved": "Wartelistenantrag freigegeben",
       "user.created": "Anleger angelegt",
       "user.deactivated": "Anleger deaktiviert",
       "user.activated": "Anleger aktiviert",

@@ -5,11 +5,11 @@ import { z } from "zod";
 import { de } from "@/i18n/messages/de";
 import { en } from "@/i18n/messages/en";
 import { formatIsoDate, getFormatter } from "@/lib/format";
-import { describeInvestorNotification, type InvestorNotification } from "@/lib/notifications";
+import { describeRegistration, describeInvestorNotification, type InvestorNotification } from "@/lib/notifications";
 import { payoutDeadline } from "@/lib/returns";
 import type { SessionUser } from "./auth/session";
 import type { Deposit } from "./db/schema";
-import { listInvestorsForNotification } from "./queries/notifications";
+import { getAdminNotification, listInvestorsForNotification } from "./queries/notifications";
 
 type RequestSummary = Pick<Deposit, "reference" | "amountCents" | "feeCents" | "method" | "createdAt"> & { asset?: string | null };
 
@@ -90,6 +90,24 @@ async function deliver(
   }
 }
 
+function adminRecipients() {
+  return [...new Set((process.env.ADMIN_NOTIFICATION_EMAIL ?? "").split(",").map(email => email.trim()).filter(Boolean))];
+}
+
+/** Email the same committed registration shown in the admin bell, including when no admin is signed in. */
+export async function sendRegistrationMail(eventId: number): Promise<void> {
+  const team = adminRecipients();
+  if (!team.length) return;
+  const transport = getMailTransport();
+  if (!transport) return;
+  const registration = await getAdminNotification(eventId);
+  if (registration?.type !== "auth.registered") return;
+
+  const subject = [de.notifications.types["auth.registered"], registration.investorCode].filter(Boolean).join(" · ");
+  const body = [describeRegistration(registration, de.notifications), describeRegistration(registration, en.notifications)];
+  await deliver(transport, team, subject, body.join("\n\n"), eventId);
+}
+
 /** Called only after a new deposit or withdrawal has committed. */
 export async function sendRequestMail(
   kind: "deposit" | "withdrawal",
@@ -141,12 +159,11 @@ export async function sendRequestMail(
     "",
     investorSignoff,
   ];
-  const adminRecipients = process.env.ADMIN_NOTIFICATION_EMAIL?.trim();
+  const team = adminRecipients();
   const deliveries = [
     deliver(transport, [investor.email], `${receiptTitle} · ${reference}`, receipt.join("\n"), reference),
   ];
-  if (adminRecipients) {
-    const team = adminRecipients.split(",").map((address) => address.trim());
+  if (team.length) {
     deliveries.push(deliver(transport, team, `${title} · ${reference}`, lines.join("\n"), reference));
   }
   await Promise.all(deliveries);

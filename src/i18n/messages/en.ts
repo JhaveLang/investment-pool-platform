@@ -990,7 +990,8 @@ export const en: Messages = {
     },
     withdrawalRequested: (name: string, amount: string) => `${name} requested a withdrawal of ${amount}.`,
     depositCreated: (name: string, amount: string) => `${name} reported a deposit of ${amount}.`,
-    investorRegistered: (name: string) => `${name} registered.`,
+    referredBy: (referrer: string) => `Referred by ${referrer}`,
+    noReferrer: "No referrer",
   },
 
   liveUpdates: {
@@ -1056,6 +1057,8 @@ export const en: Messages = {
       "auth.password_change_failed": "Password change failed",
       "user.updated": "Investor details changed",
       "user.password_reset": "Password set by admin",
+      "waitlist.applied": "Joined waiting list",
+      "waitlist.approved": "Waiting list application approved",
       "user.created": "Investor created",
       "user.deactivated": "Investor deactivated",
       "user.activated": "Investor activated",

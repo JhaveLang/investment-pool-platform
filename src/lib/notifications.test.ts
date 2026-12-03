@@ -1,5 +1,7 @@
+import { en } from "@/i18n/messages/en";
 import { describe, expect, it } from "vitest";
 import {
+  describeRegistration,
   investorNotificationHref,
   isAdminNotificationType,
   isInvestorNotificationType,
@@ -87,5 +89,20 @@ describe("investor updates", () => {
     for (const path of ["/deposit", "/withdraw", "/profile"]) {
       expect(shouldInvestorPageRefresh(path)).toBe(false);
     }
+  });
+});
+
+describe("registration notices", () => {
+  const client = { investorName: "Example Client", investorCode: "TST001" };
+  it("shows both identities, or explicitly shows No referrer for an independent signup", () => {
+    expect(describeRegistration({ ...client, referralName: "Example Partner", referralCode: "TST002" }, en.notifications))
+      .toContain("Example Client (TST001) · Referred by Example Partner (TST002)");
+    expect(describeRegistration({ ...client, referralName: null, referralCode: null }, en.notifications))
+      .toContain("Example Client (TST001) · No referrer");
+  });
+
+  it("preserves the known referrer ID on older events without a recorded name", () => {
+    expect(describeRegistration({ ...client, referralName: null, referralCode: "TST002" }, en.notifications))
+      .toContain("Referred by TST002");
   });
 });

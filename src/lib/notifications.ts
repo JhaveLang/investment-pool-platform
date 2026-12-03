@@ -21,9 +21,24 @@ export type AdminNotification = {
   investorId: string | null;
   investorName: string | null;
   investorCode: string | null;
+  referralName: string | null;
+  referralCode: string | null;
   amountCents: number | null;
   reference: string | null;
 };
+
+/** The bell and the registration email use the identities recorded at signup. */
+export function describeRegistration(
+  entry: Pick<AdminNotification, "investorName" | "investorCode" | "referralName" | "referralCode">,
+  text: Messages["notifications"],
+): string {
+  const name = entry.investorName ?? text.someone;
+  const client = entry.investorCode ? `${name} (${entry.investorCode})` : name;
+  const referrer = entry.referralName && entry.referralCode
+    ? `${entry.referralName} (${entry.referralCode})`
+    : entry.referralCode ?? entry.referralName;
+  return `${client} · ${referrer ? text.referredBy(referrer) : text.noReferrer}`;
+}
 
 export function isAdminNotificationType(action: string): action is AdminNotificationType {
   return (ADMIN_NOTIFICATION_TYPES as readonly string[]).includes(action);

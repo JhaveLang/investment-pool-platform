@@ -1,12 +1,12 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { DomainError } from "@/lib/errors";
 import { generateInvestorCode } from "@/lib/investor-code";
 import { getDummyPasswordHash, hashPassword, verifyPassword } from "@/server/auth/password";
 import type { SessionUser } from "@/server/auth/session";
-import { getDb } from "@/server/db/client";
-import { INVESTOR_CODE_CONSTRAINT, isUniqueViolation } from "@/server/db/errors";
-import { accounts, referrals, users } from "@/server/db/schema";
+import { getDb, type DbTransaction } from "@/server/db/client";
+import { isUniqueViolation } from "@/server/db/errors";
+import { accounts, referrals, users, waitingListApplications } from "@/server/db/schema";
 import { recordAudit } from "./audit";
 
 type CreateInvestorInput = {
@@ -22,72 +22,89 @@ type CreateInvestorInput = {
 
 const MAX_CODE_ATTEMPTS = 5;
 
-/**
- * Creates an investor, their zero-balance account and any signup referral in one transaction.
- * Without a chosen investor code a fresh one is drawn per attempt; a collision aborts the transaction, so it is
- * retried from the outside. A chosen code that is taken fails with `INVESTOR_CODE_TAKEN`. `generateCode` is a test
- * hook.
- */
-export async function createInvestor(
-  input: CreateInvestorInput,
-  generateCode: () => string = generateInvestorCode,
-): Promise<SessionUser> {
-  const passwordHash = await hashPassword(input.password);
+async function findReferrer(tx: DbTransaction, ...conditions: SQL[]) {
+  const [partner] = await tx.select({ id: accounts.id, name: users.fullName, code: users.investorCode })
+    .from(accounts).innerJoin(users, eq(users.id, accounts.userId))
+    .where(and(eq(users.role, "investor"), ...conditions)).for("share", { of: users });
+  if (!partner?.code) throw new DomainError("INVALID_REFERRAL");
+  return partner;
+}
 
-  for (let attempt = 1; ; attempt++) {
+// Email ownership spans the application and user tables. Serialize writes for the same normalized address.
+export async function lockRegistrationEmail(tx: DbTransaction, email: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${email}, 0))`);
+}
+
+export async function findPendingApplication(tx: DbTransaction, email: string) {
+  const [application] = await tx.select({ id: waitingListApplications.id }).from(waitingListApplications)
+    .where(eq(waitingListApplications.email, email));
+  return application;
+}
+
+type InvestorIdentity = Pick<CreateInvestorInput, "fullName" | "email" | "investorCode">
+  & { passwordHash: string; referrerAccountId: string | null };
+
+async function insertInvestor(tx: DbTransaction, input: InvestorIdentity, generateCode = generateInvestorCode): Promise<SessionUser> {
+  for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
+    const investorCode = input.investorCode ?? generateCode();
+    let user;
     try {
-      return await getDb().transaction(async (tx) => {
-        let partnerAccountId: string | undefined;
-        if (input.referralCode !== undefined) {
-          const [partner] = await tx.select({ id: accounts.id }).from(users)
-            .innerJoin(accounts, eq(accounts.userId, users.id))
-            .where(and(eq(users.investorCode, input.referralCode), eq(users.role, "investor"), isNull(users.deactivatedAt)))
-            .for("share", { of: users });
-          if (!partner) throw new DomainError("INVALID_REFERRAL");
-          partnerAccountId = partner.id;
-        }
-        const investorCode = input.investorCode ?? generateCode();
-        const [user] = await tx
-          .insert(users)
-          .values({
-            fullName: input.fullName,
-            email: input.email,
-            passwordHash,
-            role: "investor",
-            investorCode,
-          })
-          .returning({ id: users.id, email: users.email, fullName: users.fullName, role: users.role });
-
-        const [account] = await tx.insert(accounts).values({ userId: user.id }).returning({ id: accounts.id });
-        if (partnerAccountId) {
-          await tx.insert(referrals).values({ clientAccountId: account.id, partnerAccountId });
-        }
-
-        await recordAudit(tx, {
-          actorUserId: input.createdByAdminId ?? user.id,
-          action: input.createdByAdminId === undefined ? "auth.registered" : "user.created",
-          entityType: "user",
-          entityId: user.id,
-          metadata: { investorName: user.fullName, investorCode, referralCode: input.referralCode },
-          ipAddress: input.ipAddress,
-        });
-
-        return { ...user, email: input.email, investorCode };
-      });
+      [user] = await tx.insert(users)
+        .values({ fullName: input.fullName, email: input.email, passwordHash: input.passwordHash, role: "investor", investorCode })
+        .onConflictDoNothing({ target: users.investorCode })
+        .returning({ id: users.id, role: users.role });
     } catch (error) {
-      if (isUniqueViolation(error, INVESTOR_CODE_CONSTRAINT)) {
-        if (input.investorCode) {
-          throw new DomainError("INVESTOR_CODE_TAKEN");
-        }
-        if (attempt < MAX_CODE_ATTEMPTS) {
-          continue;
-        }
-      } else if (isUniqueViolation(error)) {
-        throw new DomainError("EMAIL_TAKEN");
-      }
+      if (isUniqueViolation(error, "users_email_unique")) throw new DomainError("EMAIL_TAKEN");
       throw error;
     }
+    if (!user) {
+      if (input.investorCode) throw new DomainError("INVESTOR_CODE_TAKEN");
+      continue;
+    }
+    const [account] = await tx.insert(accounts).values({ userId: user.id }).returning({ id: accounts.id });
+    if (input.referrerAccountId) {
+      await tx.insert(referrals).values({ clientAccountId: account.id, partnerAccountId: input.referrerAccountId });
+    }
+    return { ...user, email: input.email, fullName: input.fullName, investorCode };
   }
+  throw new DomainError("INVESTOR_CODE_TAKEN");
+}
+
+/** Commit the account, its direct referral and the admin notification together. */
+async function provisionInvestor(
+  tx: DbTransaction,
+  identity: Omit<InvestorIdentity, "referrerAccountId">,
+  referrer: Awaited<ReturnType<typeof findReferrer>> | null,
+  ipAddress: string | null,
+  adminId?: string,
+  generateCode = generateInvestorCode,
+) {
+  const user = await insertInvestor(tx, { ...identity, referrerAccountId: referrer?.id ?? null }, generateCode);
+  const eventId = await recordAudit(tx, {
+    actorUserId: adminId ?? user.id,
+    action: adminId ? "user.created" : "auth.registered",
+    entityType: "user",
+    entityId: user.id,
+    metadata: {
+      investorName: user.fullName, investorCode: user.investorCode,
+      referralName: referrer?.name ?? null, referralCode: referrer?.code ?? null,
+    },
+    ipAddress,
+  });
+  return { ...user, eventId };
+}
+
+export async function createInvestor(input: CreateInvestorInput, generateCode = generateInvestorCode) {
+  const passwordHash = await hashPassword(input.password);
+  return getDb().transaction(async (tx) => {
+    await lockRegistrationEmail(tx, input.email);
+    // Prior applicants keep their original credentials and referral when they first sign in.
+    if (await findPendingApplication(tx, input.email)) throw new DomainError("EMAIL_TAKEN");
+    const referrer = input.referralCode
+      ? await findReferrer(tx, eq(users.investorCode, input.referralCode), isNull(users.deactivatedAt))
+      : null;
+    return provisionInvestor(tx, { ...input, passwordHash }, referrer, input.ipAddress, input.createdByAdminId, generateCode);
+  });
 }
 
 type AuthenticateInput = {
@@ -96,17 +113,40 @@ type AuthenticateInput = {
   ipAddress: string | null;
 };
 
+/** Claim a pre-reopening application only for the holder of its original password. */
+async function activatePreviousApplication(input: AuthenticateInput): Promise<number | undefined> {
+  const [pending] = await getDb().select({ id: waitingListApplications.id, passwordHash: waitingListApplications.passwordHash })
+    .from(waitingListApplications).where(eq(waitingListApplications.email, input.email));
+  if (!pending || !(await verifyPassword(input.password, pending.passwordHash))) return;
+
+  return getDb().transaction(async (tx) => {
+    await lockRegistrationEmail(tx, input.email);
+    const [application] = await tx.delete(waitingListApplications)
+      .where(eq(waitingListApplications.id, pending.id)).returning();
+    if (!application) return; // Another sign-in finished provisioning this same account.
+    const referrer = application.referrerAccountId
+      ? await findReferrer(tx, eq(accounts.id, application.referrerAccountId))
+      : null;
+    const user = await provisionInvestor(tx, application, referrer, input.ipAddress);
+    return user.eventId;
+  });
+}
+
 /**
  * Verifies credentials and logs the attempt. Returns `null` for wrong credentials. A deactivated investor who enters
  * the right password gets `ACCOUNT_DEACTIVATED`, so only the password holder learns the account's status.
  */
-export async function authenticate(input: AuthenticateInput): Promise<SessionUser | null> {
+export async function authenticate(input: AuthenticateInput): Promise<(SessionUser & { registrationEventId?: number }) | null> {
   const db = getDb();
-  const [user] = await db.select().from(users).where(eq(users.email, input.email)).limit(1);
+  const findUser = () => db.select().from(users).where(eq(users.email, input.email)).limit(1);
+  let [user] = await findUser();
+  let registrationEventId: number | undefined;
+  if (!user) {
+    registrationEventId = await activatePreviousApplication(input);
+    [user] = await findUser();
+  }
 
-  // Always run a hash comparison so timing doesn't reveal whether the email exists.
   const passwordMatches = await verifyPassword(input.password, user?.passwordHash ?? (await getDummyPasswordHash()));
-
   if (!user?.email || !user.passwordHash || !passwordMatches) {
     await recordAudit(db, {
       actorUserId: user?.id ?? null,
@@ -137,5 +177,5 @@ export async function authenticate(input: AuthenticateInput): Promise<SessionUse
     ipAddress: input.ipAddress,
   });
 
-  return { id: user.id, email: user.email, fullName: user.fullName, investorCode: user.investorCode, role: user.role };
+  return { id: user.id, email: user.email, fullName: user.fullName, investorCode: user.investorCode, role: user.role, registrationEventId };
 }

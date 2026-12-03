@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { listInvestorsForNotification } from "./queries/notifications";
-import { sendInvestorUpdateMail, sendRequestMail } from "./request-mail";
+import { getAdminNotification, listInvestorsForNotification } from "./queries/notifications";
+import { sendRegistrationMail, sendInvestorUpdateMail, sendRequestMail } from "./request-mail";
 
 type TestMessage = { to: string[]; subject: string; text: string };
 const sendMail = vi.hoisted(() => vi.fn<(mail: TestMessage) => Promise<{ rejected: string[] }>>());
 vi.mock("server-only", () => ({}));
 vi.mock("nodemailer", () => ({ createTransport: () => ({ sendMail }) }));
-vi.mock("./queries/notifications", () => ({ listInvestorsForNotification: vi.fn() }));
+vi.mock("./queries/notifications", () => ({ getAdminNotification: vi.fn(), listInvestorsForNotification: vi.fn() }));
 
 const request = {
   reference: "EZ-321",
@@ -30,6 +30,25 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+it.each([
+  ["Eva Partner", "06ES02", "Referred by Eva Partner (06ES02)"],
+  [null, null, "No referrer"],
+])("emails admins the registered client and original referral (%s)", async (referralName, referralCode, detail) => {
+  vi.stubEnv("ADMIN_NOTIFICATION_EMAIL", "team@example.com, second@example.com");
+  vi.mocked(getAdminNotification).mockResolvedValueOnce({
+    id: 8, type: "auth.registered", createdAt: request.createdAt.toISOString(),
+    investorId: "new-user", investorName: investor.fullName, investorCode: investor.investorCode,
+    referralName, referralCode, amountCents: null, reference: null,
+  });
+  await sendRegistrationMail(8);
+  expect(sendMail).toHaveBeenCalledExactlyOnceWith({
+    to: ["team@example.com", "second@example.com"],
+    subject: expect.stringContaining(investor.investorCode),
+    text: expect.stringContaining(`${investor.fullName} (${investor.investorCode})`),
+  });
+  expect(sendMail.mock.calls[0][0].text).toContain(detail);
 });
 
 it("delivers a deposit receipt to the investor when the admin list is empty", async () => {

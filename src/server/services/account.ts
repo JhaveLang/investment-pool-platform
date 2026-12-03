@@ -5,6 +5,7 @@ import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { getDb } from "@/server/db/client";
 import { INVESTOR_CODE_CONSTRAINT, isUniqueViolation } from "@/server/db/errors";
 import { sessions, users } from "@/server/db/schema";
+import { findPendingApplication, lockRegistrationEmail } from "./auth";
 import { recordAudit } from "./audit";
 
 type ChangeOwnPasswordInput = {
@@ -93,6 +94,7 @@ type FieldChange = { from: string | null; to: string };
 export async function updateInvestorProfile(input: UpdateInvestorProfileInput): Promise<"updated" | "unchanged"> {
   try {
     return await getDb().transaction(async (tx) => {
+      await lockRegistrationEmail(tx, input.email);
       const [investor] = await tx
         .select({ fullName: users.fullName, email: users.email, investorCode: users.investorCode })
         .from(users)
@@ -108,6 +110,7 @@ export async function updateInvestorProfile(input: UpdateInvestorProfileInput): 
         changes.fullName = { from: investor.fullName, to: input.fullName };
       }
       if (investor.email !== input.email) {
+        if (await findPendingApplication(tx, input.email)) throw new DomainError("EMAIL_TAKEN");
         changes.email = { from: investor.email, to: input.email };
       }
       if (investor.investorCode !== input.investorCode) {
