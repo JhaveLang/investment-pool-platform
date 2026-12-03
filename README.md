@@ -161,13 +161,20 @@ Automated emails use German for both admins and investors, including when the re
 
 | Event | Recipient | Email content |
 | --- | --- | --- |
-| Public registration | Admin team | The subject contains **Neuer Anleger** and the new investor ID. The body shows the new client’s name and ID, followed by **Geworben von** and the referrer’s name and ID, or **Ohne Empfehlung** for a direct signup. |
+| Public registration | Admin team | New client’s name and investor ID, plus the referring client’s name and ID if supplied. The email uses the details recorded at signup. |
 | Deposit or withdrawal request | Investor and admin team, in separate messages | The investor gets a receipt with the reference, amount, payment method and fee. The admin message also includes the investor’s contact details and, for withdrawals, the payout deadline. |
 | Deposit or withdrawal decision, or monthly return booking | Affected investor | The decision or booked return, the investor ID and the transaction reference or statement month. |
 
+For example, a registration email with the subject `Neuer Anleger · 24AM01` has one of these message bodies.
+
+| Referral field at signup | German email body |
+| --- | --- |
+| An active investor’s ID | Anna Muster (24AM01) · Geworben von Max Beispiel (18MB02) |
+| Left blank | Anna Muster (24AM01) · Ohne Empfehlung |
+
 In `.env`, set `ADMIN_NOTIFICATION_EMAIL` to the receiving mailbox (or a comma-separated list) and supply the sending mailbox’s `SMTP_HOST`, `SMTP_USER` and `SMTP_PASSWORD`. The default port is 587 with STARTTLS. For implicit TLS set `SMTP_PORT=465`. The sender defaults to `SMTP_USER`. Set `MAIL_FROM` if your provider authorizes a different sender address.
 
-Restart the local app or recreate the Compose app container after changing mail settings. Delivery runs after the database transaction commits, even when all admin browsers are closed. If a signup appears in the admin bell but the email is missing, check the recipient mailbox’s spam folder, the configured recipients and the server’s `[mail]` log entries.
+Restart the local app or recreate the Compose app container after changing mail settings. The admin bell shows each successful signup as soon as the account is created. Email delivery runs separately after the transaction commits, even when all admin browsers are closed. If a signup appears in the admin bell but the email is missing, check the recipient mailbox’s spam folder, the configured recipients and the server’s `[mail]` log entries.
 
 ---
 
@@ -504,6 +511,14 @@ npm run typecheck
 ```
 
 To verify Fixed Incomes end to end in an isolated database, create a bookable test offer with the **Promo Return 5** example terms and sign in separately as admin and investor. On a €1,000 booking, verify a €1,000 transfer debit after processing and two credits at maturity, €1,000 principal and €310 return. Check all three entries against the booking reference in the investor’s transaction history. A second settlement should leave both the balance and the entry count unchanged.
+
+### Testing registration notifications
+
+Run the notification tests from the project root to check the bell text for referred and independent signups, the German email wording, and the recipient addresses. The email tests use a mock mail transport.
+
+```bash
+npm test -- src/lib/notifications.test.ts src/server/request-mail.test.ts
+```
 
 ### Live demo verification
 
