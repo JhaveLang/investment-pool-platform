@@ -42,6 +42,22 @@ function failedField(result: { success: boolean; error?: { issues: { path: Prope
   return result.success ? null : String(result.error?.issues[0]?.path[0] ?? "form");
 }
 
+describe("loginSchema", () => {
+  const { loginSchema } = getSchemas("en");
+  it("accepts an email address, normalised to lower case", () => {
+    expect(loginSchema.parse({ login: "  Investor@Example.com ", password: "x" }).login).toEqual({ email: "investor@example.com" });
+  });
+  it.each(["01sk04", " 01SK04 ", "INV-0042"])("accepts an investor ID, normalised to upper case (%j)", login => {
+    expect(loginSchema.parse({ login, password: "x" }).login).toEqual({ investorCode: login.trim().toUpperCase() });
+  });
+  it.each(["", "   ", "01SK", "01 SK04", "not-an-email@", "a".repeat(21)])("rejects a malformed sign-in name (%j)", login => {
+    expect(loginSchema.safeParse({ login, password: "x" }).success).toBe(false);
+  });
+  it("still requires a password", () => {
+    expect(loginSchema.safeParse({ login: "01SK04", password: "" }).success).toBe(false);
+  });
+});
+
 describe("depositSchema", () => {
   it("accepts every payment method", () => {
     for (const method of ["bank_transfer", "crypto", "exchange"]) {

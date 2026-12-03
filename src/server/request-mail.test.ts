@@ -88,6 +88,16 @@ it("delivers an investor receipt even when SMTP rejects the separate admin alert
   expect(messages[0].text).not.toContain("team@example.com");
 });
 
+it("still alerts the team when an investor who signs in by ID has no email for a receipt", async () => {
+  vi.stubEnv("ADMIN_NOTIFICATION_EMAIL", "team@example.com");
+  await sendRequestMail("deposit", request, { ...investor, email: null });
+  expect(sendMail).toHaveBeenCalledExactlyOnceWith({
+    to: ["team@example.com"],
+    subject: "Neue Einzahlung · EZ-321",
+    text: expect.stringContaining(`Anleger: ${investor.fullName} (keine E-Mail-Adresse hinterlegt)`),
+  });
+});
+
 it("sends monthly updates as individual messages with each recipient's own ID and signed amount", async () => {
   const event = {
     id: 7,

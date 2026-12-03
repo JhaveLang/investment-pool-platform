@@ -11,7 +11,8 @@ import { SESSION_COOKIE_NAME, SESSION_DURATION_MS } from "./constants";
 /** The narrow user shape exposed to pages and actions (no password hash). */
 export type SessionUser = {
   id: string;
-  email: string;
+  /** `null` for investors who sign in with their investor ID only. */
+  email: string | null;
   fullName: string;
   investorCode: string | null;
   role: UserRole;
@@ -60,7 +61,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     )
     .limit(1);
 
-  return sessionUser?.email ? { ...sessionUser, email: sessionUser.email } : null;
+  return sessionUser ?? null;
 });
 
 /** The id (token hash) of the current request's session, or `null` when there is no session cookie. */

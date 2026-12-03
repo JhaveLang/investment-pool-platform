@@ -317,7 +317,7 @@ export async function getInvestorDetail(userId: string): Promise<InvestorDetail 
   const [row] = await getDb()
     .select({
       ...investorRowColumns,
-      loginReady: sql<boolean>`${users.email} is not null and ${users.passwordHash} is not null`,
+      loginReady: sql<boolean>`${users.passwordHash} is not null`,
       openRequestCount: sql<number>`${pendingDeposits} + ${pendingWithdrawals}`.mapWith(Number),
     })
     .from(users)

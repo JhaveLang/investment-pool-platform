@@ -19,9 +19,9 @@ import { authenticate, createInvestor } from "@/server/services/auth";
 
 export async function loginAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   const { locale, messages } = await getI18n();
-  const values = { email: readFormText(formData, "email") };
+  const values = { login: readFormText(formData, "login") };
   const parsed = getSchemas(locale).loginSchema.safeParse({
-    email: values.email,
+    login: values.login,
     password: readFormText(formData, "password"),
   });
   if (!parsed.success) {
@@ -29,9 +29,12 @@ export async function loginAction(_previousState: ActionState, formData: FormDat
   }
 
   const ipAddress = await getClientIp();
+  // Normalised, so "01sk04" and "01SK04" share one bucket.
+  const { login } = parsed.data;
+  const account = "email" in login ? `email:${login.email}` : `id:${login.investorCode}`;
   const rateLimit = await consumeRateLimits([
     { key: `login:ip:${ipAddress ?? "unknown"}`, rule: rateLimitRules.loginPerIp },
-    { key: `login:email:${parsed.data.email}`, rule: rateLimitRules.loginPerEmail },
+    { key: `login:${account}`, rule: rateLimitRules.loginPerEmail },
   ]);
   if (!rateLimit.allowed) {
     return rateLimitedState(rateLimit, messages);

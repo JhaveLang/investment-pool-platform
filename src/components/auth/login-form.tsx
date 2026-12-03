@@ -20,13 +20,15 @@ export function LoginForm() {
     <form action={formAction} noValidate className="space-y-5">
       <ActionStateAlert state={state} />
       <FormField
-        name="email"
-        type="email"
-        label={text.email}
-        autoComplete="email"
+        name="login"
+        type="text"
+        label={text.loginIdentifier}
+        autoComplete="username"
+        autoCapitalize="none"
+        spellCheck={false}
         required
-        defaultValue={values.email}
-        error={fieldErrors.email}
+        defaultValue={values.login}
+        error={fieldErrors.login}
       />
       <PasswordField
         name="password"

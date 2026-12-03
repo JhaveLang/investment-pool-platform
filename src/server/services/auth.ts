@@ -108,13 +108,14 @@ export async function createInvestor(input: CreateInvestorInput, generateCode = 
 }
 
 type AuthenticateInput = {
-  email: string;
+  /** Normalised by the login schema: a lower-case email or an upper-case investor ID. */
+  login: { email: string } | { investorCode: string };
   password: string;
   ipAddress: string | null;
 };
 
 /** Claim a pre-reopening application only for the holder of its original password. */
-async function activatePreviousApplication(input: AuthenticateInput): Promise<number | undefined> {
+async function activatePreviousApplication(input: { email: string; password: string; ipAddress: string | null }): Promise<number | undefined> {
   const [pending] = await getDb().select({ id: waitingListApplications.id, passwordHash: waitingListApplications.passwordHash })
     .from(waitingListApplications).where(eq(waitingListApplications.email, input.email));
   if (!pending || !(await verifyPassword(input.password, pending.passwordHash))) return;
@@ -133,25 +134,29 @@ async function activatePreviousApplication(input: AuthenticateInput): Promise<nu
 }
 
 /**
- * Verifies credentials and logs the attempt. Returns `null` for wrong credentials. A deactivated investor who enters
- * the right password gets `ACCOUNT_DEACTIVATED`, so only the password holder learns the account's status.
+ * Verifies credentials and logs the attempt. Investors sign in with their email or investor ID; an account without an
+ * email (e.g. imported from the roster) signs in by ID once it has a password. Returns `null` for wrong credentials. A
+ * deactivated investor who enters the right password gets `ACCOUNT_DEACTIVATED`, so only the password holder learns
+ * the account's status.
  */
 export async function authenticate(input: AuthenticateInput): Promise<(SessionUser & { registrationEventId?: number }) | null> {
   const db = getDb();
-  const findUser = () => db.select().from(users).where(eq(users.email, input.email)).limit(1);
+  const { login } = input;
+  const findUser = () => db.select().from(users)
+    .where("email" in login ? eq(users.email, login.email) : eq(users.investorCode, login.investorCode)).limit(1);
   let [user] = await findUser();
   let registrationEventId: number | undefined;
-  if (!user) {
-    registrationEventId = await activatePreviousApplication(input);
+  if (!user && "email" in login) {
+    registrationEventId = await activatePreviousApplication({ email: login.email, password: input.password, ipAddress: input.ipAddress });
     [user] = await findUser();
   }
 
   const passwordMatches = await verifyPassword(input.password, user?.passwordHash ?? (await getDummyPasswordHash()));
-  if (!user?.email || !user.passwordHash || !passwordMatches) {
+  if (!user?.passwordHash || !passwordMatches) {
     await recordAudit(db, {
       actorUserId: user?.id ?? null,
       action: "auth.login_failed",
-      metadata: { email: input.email },
+      metadata: { ...login },
       ipAddress: input.ipAddress,
     });
     return null;

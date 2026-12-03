@@ -57,6 +57,24 @@ function createSchemas(locale: Locale) {
     .max(INVESTOR_CODE_MAX_LENGTH, { error: text.investorCodeTooLong(INVESTOR_CODE_MAX_LENGTH) })
     .regex(INVESTOR_CODE_PATTERN, { error: text.invalidInvestorCode });
 
+  /** Sign-in accepts an email address (contains "@") or an investor ID, each normalised like its own field. */
+  const loginIdentifierSchema = z
+    .string()
+    .trim()
+    .min(1, { error: text.required })
+    .max(255, { error: text.invalidLogin })
+    .transform((value, context): { email: string } | { investorCode: string } => {
+      if (value.includes("@")) {
+        const email = value.toLowerCase();
+        if (z.email().safeParse(email).success) return { email };
+      } else {
+        const investorCode = value.toUpperCase();
+        if (INVESTOR_CODE_PATTERN.test(investorCode)) return { investorCode };
+      }
+      context.addIssue({ code: "custom", message: text.invalidLogin });
+      return z.NEVER;
+    });
+
   /** Treat a blank ID field as omitted. */
   const optionalInvestorCodeSchema = z
     .string()
@@ -147,7 +165,7 @@ function createSchemas(locale: Locale) {
 
   return {
     loginSchema: z.object({
-      email: emailSchema,
+      login: loginIdentifierSchema,
       password: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
     }),
 

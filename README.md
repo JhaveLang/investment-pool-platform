@@ -4,7 +4,7 @@ A full-stack investment-pool platform. Registration is open to new investors wit
 
 | Investor | Admin |
 | --- | --- |
-| Register at `/register` for immediate access, or sign in to an existing account at `/login`. The welcome popup leads to the first deposit. | Pool overview (volume, open items) with the approval queue: one card per investor, newest request first; several requests show as one card with their count, opening all of them in a grid |
+| Register at `/register` for immediate access, or sign in to an existing account at `/login` with the email address or the investor ID (e.g. `01SK04`, any letter case). The welcome popup leads to the first deposit. | Pool overview (volume, open items) with the approval queue: one card per investor, newest request first; several requests show as one card with their count, opening all of them in a grid |
 | Dashboard with live balance, returns and withdrawable amount | Reconcile deposits with their receipt date, or cancel them |
 | Deposits by bank transfer, crypto or exchange (`1.234,56` in German, `1,234.56` in English) | Approve or reject withdrawals (with 7-day payout deadline) |
 | Withdrawals to an IBAN, a wallet or an exchange, with live fee preview | Book the monthly result for every investor, with preview |
@@ -39,7 +39,7 @@ Run `npm run db:migrate` when updating an existing database outside Compose. Mig
 
 ### Importing existing investors and referrals
 
-Roster accounts can receive direct referrals and commissions as soon as they are imported. Investors without credentials have no sign-in access. In **Admin → Investors → Edit**, verify the investor’s identity, enter their real email and set a password before granting access. Account-update emails require an address on file.
+Roster accounts can receive direct referrals and commissions as soon as they are imported. An investor without a password has no sign-in access (the admin view shows “Sign-in pending”). Once a password is set, for example in **Admin → Investors → Edit**, the investor signs in at `/login` with their investor ID; an email address is optional. Without an address on file, deposit and withdrawal receipts and account-update emails are skipped, while the admin team’s alerts are still sent (they say “keine E-Mail-Adresse hinterlegt”). Add the investor’s real email on the edit page to enable those emails and email sign-in.
 
 Apply the database migrations first. Prepare a private JSON array with one row per investor. Each row contains `investorCode`, `fullName`, and `referredBy` (the direct referrer’s ID, or `null` for a root). Include each referrer in the same file. Run the preview against the intended database with an existing admin email.
 

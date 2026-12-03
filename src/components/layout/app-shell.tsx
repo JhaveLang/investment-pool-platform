@@ -107,7 +107,7 @@ export async function AppShell({ user, navItems, homeHref, topBarActions, childr
             <AccountMenu avatar={<Avatar user={user} />}>
               <div className="border-b border-line px-1 pb-3">
                 <p className="truncate text-sm font-semibold text-fg">{user.fullName}</p>
-                <p className="truncate text-xs text-subtle">{user.email}</p>
+                <p className="truncate text-xs text-subtle">{user.email ?? user.investorCode}</p>
               </div>
               <Link
                 href={profilePathForRole(user.role)}

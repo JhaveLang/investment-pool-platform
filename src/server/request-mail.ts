@@ -128,7 +128,7 @@ export async function sendRequestMail(
     deposit ? `Gutschrift nach Abgleich: ${format.currency(amountCents - feeCents)}`
       : `Gesamtbelastung bei Freigabe: ${format.currency(amountCents + feeCents)}`,
   ];
-  const lines = [title, `Anleger: ${investor.fullName} (${investor.email})`, ...details];
+  const lines = [title, `Anleger: ${investor.fullName} (${investor.email ?? "keine E-Mail-Adresse hinterlegt"})`, ...details];
   if (!deposit) {
     lines.push(`Auszahlung fällig bis: ${format.calendarDate(payoutDeadline(formatIsoDate(createdAt)))}`);
   }
@@ -149,9 +149,10 @@ export async function sendRequestMail(
     investorSignoff,
   ];
   const team = adminRecipients();
-  const deliveries = [
-    deliver(transport, [investor.email], `${receiptTitle} · ${reference}`, receipt.join("\n"), reference),
-  ];
+  // Investors who sign in by investor ID only have no address for a receipt; the team is still notified.
+  const deliveries = investor.email
+    ? [deliver(transport, [investor.email], `${receiptTitle} · ${reference}`, receipt.join("\n"), reference)]
+    : [];
   if (team.length) {
     deliveries.push(deliver(transport, team, `${title} · ${reference}`, lines.join("\n"), reference));
   }
