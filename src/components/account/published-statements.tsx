@@ -23,7 +23,21 @@ export async function PublishedStatements({ accountId, className }: { accountId:
   return sheets.map(sheet => (
     <Card key={sheet.latestBalanceDate} className={className}>
       <CardHeader title={text.title} description={text.description} icon="list" />
-      <Table>
+      {/* Phones: one card per balance date, so every figure stays readable without scrolling sideways. */}
+      <ul className="flex flex-col gap-2 px-3 pb-3 sm:hidden">
+        {sheet.months.map(month => (
+          <li key={month.balanceDate} className="rounded-xl bg-raised p-3">
+            <p className="label-caps text-subtle">{text.date} {format.calendarDate(month.balanceDate)}</p>
+            <dl className="mt-1.5 grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1 text-sm">
+              <dt className="text-muted">{text.balance}</dt>
+              <dd className="text-right font-semibold text-fg tabular-nums">{amount(month.opening)}</dd>
+              <dt className="text-muted">{text.earned}</dt>
+              <dd className="text-right text-muted tabular-nums">{amount(month.earned)}</dd>
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <Table className="hidden sm:table">
         <thead><tr>
           <TableHeaderCell>{text.date}</TableHeaderCell>
           <TableHeaderCell className="text-right">{text.balance}</TableHeaderCell>

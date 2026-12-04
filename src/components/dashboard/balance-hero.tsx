@@ -106,7 +106,7 @@ export async function BalanceHero({ overview, trend, latestRate }: BalanceHeroPr
           {messages.nav.deposit}
         </Link>
         <Link href="/withdraw" className={buttonStyles({ variant: "secondary", className: "h-12" })}>
-          <Icon name="arrowUp" className="size-[18px] text-muted" />
+          <Icon name="arrowUp" className="size-[18px]" />
           {messages.nav.withdraw}
         </Link>
       </div>

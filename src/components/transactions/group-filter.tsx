@@ -38,16 +38,17 @@ export async function GroupFilter({ counts, active, basePath, query, className }
   ];
 
   return (
+    // Phones: a 2 × 2 grid, so all four filters stay fully visible; one scrollable row from `sm` up.
     <nav
       aria-label={messages.transactions.filterLabel}
-      className={cn(segmentGroupStyles, "scrollbar-none flex-nowrap overflow-x-auto", className)}
+      className={cn(segmentGroupStyles, "grid grid-cols-2 sm:flex sm:flex-nowrap sm:overflow-x-auto scrollbar-none", className)}
     >
       {options.map((option) => (
         <Link
           key={option.group ?? "all"}
           href={hrefFor(basePath, option.group, query)}
           aria-current={option.group === active ? "page" : undefined}
-          className={segmentStyles(option.group === active)}
+          className={cn(segmentStyles(option.group === active), "sm:shrink-0 sm:whitespace-nowrap")}
         >
           {option.label} ({option.count})
         </Link>

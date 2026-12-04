@@ -21,6 +21,9 @@ type AmountFieldProps = {
   error?: string;
 };
 
+/** Static class names, so Tailwind generates them. */
+const GRID_COLUMNS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" };
+
 /** A large amount well with a euro sign, the limits and quick-add steps (up to the limit); submitted as `amount`. */
 export function AmountField({
   label,
@@ -41,6 +44,9 @@ export function AmountField({
   const setCents = (cents: number) => onChange(format.decimal(cents));
   const currentCents = parseAmountToCents(value, locale) ?? 0;
   const quickAmountStyle = buttonStyles({ size: "sm", variant: "secondary", className: "min-h-9 px-1" });
+  // A step above the per-request maximum would only ever fill in the maximum, so it is not offered.
+  const steps = quickAdds.filter((step) => step <= limits.maxCents);
+  const buttonCount = steps.length + (maxCents === undefined ? 0 : 1);
 
   return (
     <div>
@@ -76,8 +82,8 @@ export function AmountField({
         />
         <span className="label-caps rounded-md bg-overlay px-2 py-1 text-muted">EUR</span>
       </div>
-      <div className={cn("mt-2 grid gap-2", maxCents === undefined ? "grid-cols-3" : "grid-cols-4")}>
-        {quickAdds.map((step) => (
+      {buttonCount > 0 ? <div className={cn("mt-2 grid gap-2", GRID_COLUMNS[buttonCount] ?? "grid-cols-4")}>
+        {steps.map((step) => (
           <button
             key={step}
             type="button"
@@ -98,7 +104,7 @@ export function AmountField({
             {text.max}
           </button>
         ) : null}
-      </div>
+      </div> : null}
       {descriptionId ? (
         <p id={descriptionId} className={cn("mt-2 text-[13px]", error ? "text-loss" : "text-subtle")}>
           {error ?? hint}
