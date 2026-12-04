@@ -316,6 +316,23 @@ export const en: Messages = {
     ...fixedIncomeEntries,
   },
 
+  transfers: {
+    tab: "Transfer",
+    title: "Transfer to another investor",
+    name: "Recipient name",
+    amount: "Amount (€)",
+    review: "Review transfer",
+    reviewing: "Reviewing…",
+    remaining: "Available balance after transfer",
+    final: "Check the recipient and amount. Confirming books this transfer immediately and permanently.",
+    receipts: "Each investor will receive a receipt by email.",
+    missingEmail: "A receipt can only be emailed to an investor who has an email address on file.",
+    edit: "Edit details",
+    booking: "Transferring…",
+    another: "Make another transfer",
+    success: (reference: string) => `Transfer booked. Reference: ${reference}`,
+  },
+
   investorOptions: {
     asset: "Coin and network",
     otherChoice: "Other coin — contact support",
@@ -1184,6 +1201,7 @@ export const en: Messages = {
     POOL_LIMIT: "The amount is outside the configured pool limits.",
     PLAN_AMOUNT: "Choose a whole-euro monthly amount within the payout limits.",
     INVALID_REFERRAL: "Enter a valid referral ID from an active investor.",
+    TRANSFER_REVIEW_STALE: "Review the transfer again. Its details have changed or the review has expired.",
     INVALID_RECIPIENT: "Enter a valid investor ID belonging to another investor.",
     PROMO_DEPOSIT_LIMIT: "The amount is outside this fixed income offer's deposit limits.",
     PROMO_AMOUNT_INVALID: "The amount must be within the fixed income limits and use whole euros.",

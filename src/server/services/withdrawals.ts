@@ -104,9 +104,11 @@ export async function assertAvailable(tx: DbTransaction, account: { id: string; 
     throw new DomainError("INSUFFICIENT_FUNDS");
   }
   const { lockedCents } = await loadLockedCapital(tx, account.id, todayIsoDate());
-  if (totalDebitCents > account.balanceCents - lockedCents - reservedCents - reservedPromoCents - promoStandardReserve) {
+  const availableCents = account.balanceCents - lockedCents - reservedCents - reservedPromoCents - promoStandardReserve;
+  if (totalDebitCents > availableCents) {
     throw new DomainError("MINIMUM_TERM");
   }
+  return availableCents;
 }
 
 /**

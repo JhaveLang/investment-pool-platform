@@ -16,7 +16,7 @@ const methodIcons: Record<PaymentMethod, IconName> = {
 
 /**
  * A preview of the deposit console with the real routes and fees. The forms themselves live on
- * /deposit and /withdraw, which don't auto-refresh, so a booking key never changes mid-submit.
+ * /deposit, /withdraw and /transfer, which don't auto-refresh, so a booking key never changes mid-submit.
  */
 export async function MoveMoneyPreview({ availableCents }: { availableCents: number }) {
   const { messages, format } = await getI18n();
@@ -30,12 +30,15 @@ export async function MoveMoneyPreview({ availableCents }: { availableCents: num
         action={<Badge tone="success">{text.creditedInstantly}</Badge>}
       />
       <div className="flex flex-col gap-4 px-5 pb-5">
-        <div className="grid grid-cols-2 gap-1">
+        <div className="grid grid-cols-3 gap-1">
           <Link href="/deposit" className={segmentStyles(true)}>
             {messages.nav.deposit}
           </Link>
           <Link href="/withdraw" className={segmentStyles(false)}>
             {messages.nav.withdraw}
+          </Link>
+          <Link href="/transfer" className={segmentStyles(false)}>
+            {messages.transfers.tab}
           </Link>
         </div>
         <div>

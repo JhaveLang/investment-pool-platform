@@ -31,11 +31,20 @@ SEPA deposits range from €800 to €1,000 for a new investor and €100 to €
 
 - The €80,000 cap covers net principal and pending deposits. Moving between standard and fixed pools does not create additional capacity. Withdrawals spend accumulated earnings first.
 - Payouts start at €100. The €10,000 limit uses the Berlin calendar week (Monday start). The €990 SEPA limit covers all IBANs in the Berlin calendar month. Pending requests count toward both limits; rejected requests release capacity.
-- On **Withdraw**, investors can make a one-time request, save a whole-euro or rewards instruction, switch back to reinvestment, or confirm a final transfer by entering the recipient ID twice. Transfers post matching debit and credit entries atomically.
+- On **Withdraw**, investors can make a one-time request, save a whole-euro or rewards instruction, or switch back to reinvestment.
 - Monthly instructions take effect the following month. Booking the prior month’s result creates the pending payout for review. If funds or limits prevent it, the amount remains invested and the activity log records the reason. Changing a plan does not cancel a request already in review.
 - Open **Investor payout guide** beside **All notices** on the homepage for instructions on reinvestment, monthly rewards, a fixed monthly amount and a one-time payout. The dashboard, FAQ and welcome dialog also link to `/investor-guide`, which follows the visitor’s selected language.
 
-Run `npm run db:migrate` when updating an existing database outside Compose. Migration `0019` adds the investor payment options and December fixed pools. Migration `0020` stores the account holder’s name on SEPA withdrawal requests and recurring plans.
+Run `npm run db:migrate` when updating an existing database outside Compose. Migration `0019` adds the investor payment options and December fixed pools. Migration `0020` stores the account holder’s name on SEPA withdrawal requests and recurring plans. Apply `0025_transfer_reviews` before serving the investor transfer form.
+
+### Transfers between investors
+
+**The sender’s confirmation is the only approval required.** The money stays in the pool and moves from one investor’s balance to the other’s. To send money to a bank account or crypto wallet, choose **Withdraw**. An admin reviews that payout request.
+
+1. Open **Move money → Transfer**, enter the recipient’s investor ID and the amount, and select **Review transfer**. Both balances stay the same during review.
+2. Check the recipient ID, masked name, amount and your available balance after the transfer. Select **Edit details** to make a correction. A new review replaces the previous one. A review expires after ten minutes. If the recipient or available balance changes, review the transfer again.
+3. Select **Confirm transfer** to book it immediately. The system debits the sender and credits the recipient in one database transaction. For example, sending €100 from a €500 available balance leaves the sender with €400 and increases the recipient’s €200 balance to €300. A repeated confirmation returns the original reference and books the transfer only once.
+4. Both investors can find the same reference in **Transactions**. Each investor with an email address on file receives a separate German receipt with that reference. The review flags a missing email address before confirmation.
 
 ### Importing existing investors and referrals
 

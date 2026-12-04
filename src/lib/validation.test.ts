@@ -188,12 +188,10 @@ describe("direction-specific payment rails", () => {
     expect(depositSchema.safeParse({ ...payment, asset }).success).toBe(deposit);
     expect(withdrawalSchema.safeParse({ ...payment, asset }).success).toBe(payout);
   });
-  it("requires the ID to match and final-transfer confirmation to be checked", () => {
-    const schema = getSchemas("en").transferSchema;
-    const form = {amount: "100", recipient: "inv-001", confirmRecipient: "INV-001", confirmed: "on", idempotencyKey: IDEMPOTENCY_KEY};
-    expect(schema.safeParse(form).success).toBe(true);
-    expect(schema.safeParse({...form, confirmed: ""}).success).toBe(false);
-    expect(schema.safeParse({...form, confirmRecipient: "INV-002"}).success).toBe(false);
+  it("prepares a transfer review from an exact investor ID and a localized amount", () => {
+    const schema = getSchemas("de").transferSchema;
+    expect(schema.parse({ recipient: " inv-001 ", amount: "100,25" })).toEqual({ recipient: "INV-001", amount: 10025 });
+    expect(schema.safeParse({ recipient: "INV", amount: "100" }).success).toBe(false);
   });
 });
 

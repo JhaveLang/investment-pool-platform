@@ -1,41 +1,95 @@
 import "server-only";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { DomainError } from "@/lib/errors";
-import { getDb } from "@/server/db/client";
-import { accounts, transfers, users } from "@/server/db/schema";
+import { maskRecipientName, type TransferReview } from "@/lib/transfer";
+import { getDb, type DbTransaction } from "@/server/db/client";
+import { accounts, transferReviews, transfers, users } from "@/server/db/schema";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 import { recordAudit } from "./audit";
 import { generateReference, postLedgerEntries } from "./ledger";
 import { assertPayoutLimits, assertPrincipalRoom } from "./payment-limits";
 import { assertAvailable } from "./withdrawals";
 
-export async function transferToInvestor(input: { userId: string; recipient: string; amount: number; idempotencyKey: string; ipAddress: string | null }) {
+const REVIEW_LIFETIME_MS = 10 * 60 * 1000;
+
+async function lockReview(tx: DbTransaction, userId: string) {
+  // Serialize creating, replacing and consuming a review, even before the first row exists.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 25))`);
+}
+
+async function inspectTransfer(tx: DbTransaction, userId: string, recipientCode: string, amountCents: number) {
+  const owners = await tx.select({
+    userId: users.id, accountId: accounts.id, code: users.investorCode, name: users.fullName, email: users.email,
+  }).from(users).innerJoin(accounts, eq(accounts.userId, users.id))
+    .where(and(eq(users.role, "investor"), isNull(users.deactivatedAt),
+      or(eq(users.id, userId), eq(users.investorCode, recipientCode))))
+    .orderBy(asc(users.id)).for("share", { of: users });
+  const sender = owners.find(owner => owner.userId === userId);
+  const recipient = owners.find(owner => owner.code === recipientCode && owner.userId !== userId);
+  if (!sender?.code) throw new DomainError("ACCOUNT_MISSING");
+  if (!recipient) throw new DomainError("INVALID_RECIPIENT");
+
+  // Use the ledger's account lock order for simultaneous transfers in opposite directions.
+  const pair = await tx.select().from(accounts).where(inArray(accounts.id, [sender.accountId, recipient.accountId]))
+    .orderBy(asc(accounts.id)).for("update");
+  const account = pair.find(row => row.id === sender.accountId);
+  if (!account || pair.length !== 2) throw new DomainError("ACCOUNT_MISSING");
+  if (amountCents > (await getPoolSettings(tx)).withdrawalMaxCents) throw new DomainError("POOL_LIMIT");
+  await assertPayoutLimits(tx, account.id, amountCents, false);
+  const availableCents = await assertAvailable(tx, account, amountCents);
+  await assertPrincipalRoom(tx, recipient.accountId, amountCents);
+
+  return {
+    senderId: account.id, recipientId: recipient.accountId,
+    maskedName: maskRecipientName(recipient.name), remainingCents: availableCents - amountCents,
+    canEmailBoth: Boolean(sender.email && recipient.email),
+    senderContact: { code: sender.code, email: sender.email },
+    recipientContact: { code: recipientCode, email: recipient.email },
+  };
+}
+
+export async function reviewTransfer(userId: string, recipientCode: string, amountCents: number): Promise<TransferReview> {
   return getDb().transaction(async tx => {
-    const [prior] = await tx.select({reference: transfers.reference}).from(transfers)
-      .innerJoin(accounts, eq(accounts.id, transfers.senderId)).where(and(eq(accounts.userId, input.userId), eq(transfers.idempotencyKey, input.idempotencyKey)));
-    if (prior) return prior.reference;
-    const [recipient] = await tx.select({id: accounts.id, userId: users.id}).from(accounts).innerJoin(users, eq(users.id, accounts.userId))
-      .where(and(eq(users.investorCode, input.recipient), eq(users.role, "investor"), isNull(users.deactivatedAt))).for("share", {of: users});
-    if (!recipient || recipient.userId === input.userId) throw new DomainError("INVALID_RECIPIENT");
-    const pair = await tx.select().from(accounts).where(inArray(accounts.userId, [input.userId, recipient.userId])).orderBy(asc(accounts.id)).for("update");
-    const sender = pair.find(account => account.userId === input.userId);
-    if (!sender) throw new DomainError("ACCOUNT_MISSING");
-    const [existing] = await tx.select().from(transfers).where(and(eq(transfers.senderId, sender.id), eq(transfers.idempotencyKey, input.idempotencyKey)));
-    if (existing) return existing.reference;
-    if (input.amount > (await getPoolSettings(tx)).withdrawalMaxCents) throw new DomainError("POOL_LIMIT");
-    await assertPayoutLimits(tx, sender.id, input.amount, false);
-    await assertAvailable(tx, sender, input.amount);
-    await assertPrincipalRoom(tx, recipient.id, input.amount);
-    const [transfer] = await tx.insert(transfers).values({ senderId: sender.id, recipientId: recipient.id, amountCents: input.amount,
-      reference: generateReference("AZ"), idempotencyKey: input.idempotencyKey }).returning();
-    const source = { transferId: transfer.id, createdByUserId: input.userId };
-    await postLedgerEntries(tx, [
-      { ...source, accountId: sender.id, entryType: "transfer_out", amountCents: -input.amount },
-      { ...source, accountId: recipient.id, entryType: "transfer_in", amountCents: input.amount },
-    ]);
-    await recordAudit(tx, { actorUserId: input.userId, action: "transfer.booked", entityType: "transfer", entityId: transfer.id,
-      metadata: { recipientCode: input.recipient, reference: transfer.reference, amountCents: input.amount }, ipAddress: input.ipAddress });
-    return transfer.reference;
+    await lockReview(tx, userId);
+    const { recipientId, maskedName, remainingCents, canEmailBoth } = await inspectTransfer(tx, userId, recipientCode, amountCents);
+    const review = { reviewId: randomUUID(), recipientCode, maskedName, amountCents, remainingCents, canEmailBoth };
+    const details = { ...review, recipientAccountId: recipientId, expiresAt: new Date(Date.now() + REVIEW_LIFETIME_MS) };
+    await tx.insert(transferReviews).values({ senderUserId: userId, ...details })
+      .onConflictDoUpdate({ target: transferReviews.senderUserId, set: details });
+    return review;
   });
 }
 
+export async function confirmTransfer(userId: string, reviewId: string, ipAddress: string | null) {
+  return getDb().transaction(async tx => {
+    await lockReview(tx, userId);
+    const [prior] = await tx.select({ reference: transfers.reference }).from(transfers)
+      .innerJoin(accounts, eq(accounts.id, transfers.senderId))
+      .where(and(eq(accounts.userId, userId), eq(transfers.idempotencyKey, reviewId)));
+    if (prior) return { reference: prior.reference, receipt: null };
+
+    const [review] = await tx.select().from(transferReviews)
+      .where(and(eq(transferReviews.senderUserId, userId), eq(transferReviews.reviewId, reviewId)));
+    if (!review || review.expiresAt.getTime() <= Date.now()) throw new DomainError("TRANSFER_REVIEW_STALE");
+    const { recipientCode, amountCents } = review;
+    const current = await inspectTransfer(tx, userId, recipientCode, amountCents);
+    if (current.recipientId !== review.recipientAccountId || current.maskedName !== review.maskedName ||
+        current.remainingCents !== review.remainingCents || current.canEmailBoth !== review.canEmailBoth ||
+        review.expiresAt.getTime() <= Date.now()) throw new DomainError("TRANSFER_REVIEW_STALE");
+
+    const reference = generateReference("AZ");
+    const [transfer] = await tx.insert(transfers).values({
+      senderId: current.senderId, recipientId: current.recipientId, amountCents, reference, idempotencyKey: reviewId,
+    }).returning({ id: transfers.id });
+    const source = { transferId: transfer.id, createdByUserId: userId };
+    await postLedgerEntries(tx, [
+      { ...source, accountId: current.senderId, entryType: "transfer_out", amountCents: -amountCents },
+      { ...source, accountId: current.recipientId, entryType: "transfer_in", amountCents },
+    ]);
+    await recordAudit(tx, { actorUserId: userId, action: "transfer.booked", entityType: "transfer",
+      entityId: transfer.id, metadata: { recipientCode, reference, amountCents }, ipAddress });
+    await tx.delete(transferReviews).where(eq(transferReviews.senderUserId, userId));
+    return { reference, receipt: { reference, amountCents, sender: current.senderContact, recipient: current.recipientContact } };
+  });
+}

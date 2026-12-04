@@ -5,24 +5,25 @@ import { segmentStyles } from "@/components/ui/segmented";
 import { cn } from "@/lib/cn";
 import type { AccountOverview } from "@/server/queries/investor";
 
-/** The switch between deposit and withdrawal and the balance they start from. */
+/** Money movement tabs share the same current and available balances. */
 export async function MoveMoneyHeader({
   active,
   overview,
 }: {
-  active: "deposit" | "withdraw";
+  active: "deposit" | "withdraw" | "transfer";
   overview: AccountOverview;
 }) {
   const { messages, format } = await getI18n();
   const tabs = [
     { key: "deposit", href: "/deposit", label: messages.deposits.switchLabel, icon: "arrowDownLeft" },
     { key: "withdraw", href: "/withdraw", label: messages.withdrawals.switchLabel, icon: "arrowUpRight" },
+    { key: "transfer", href: "/transfer", label: messages.transfers.tab, icon: "swap" },
   ] as const;
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="sr-only">{active === "deposit" ? messages.deposits.title : messages.withdrawals.title}</h1>
-      <nav aria-label={messages.nav.moveMoney} className="grid grid-cols-2 gap-2 lg:max-w-xl">
+      <h1 className="sr-only">{tabs.find(tab => tab.key === active)?.label}</h1>
+      <nav aria-label={messages.nav.moveMoney} className="grid grid-cols-3 gap-1 lg:max-w-xl">
         {tabs.map((tab) => {
           const isActive = tab.key === active;
           return (
@@ -30,9 +31,9 @@ export async function MoveMoneyHeader({
               key={tab.key}
               href={tab.href}
               aria-current={isActive ? "page" : undefined}
-              className={cn(segmentStyles(isActive, "lg"), "px-3")}
+              className={cn(segmentStyles(isActive, "lg"), "min-w-0 gap-1 px-1 sm:gap-2 sm:px-3")}
             >
-              <Icon name={tab.icon} className="size-5" />
+              <Icon name={tab.icon} className="hidden size-5 sm:block" />
               <span className="truncate">{tab.label}</span>
             </Link>
           );

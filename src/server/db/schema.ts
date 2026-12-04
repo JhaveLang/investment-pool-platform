@@ -378,6 +378,19 @@ export const referrals = pgTable("referrals", {
   partnerAccountId: uuid("partner_account_id").notNull().references(() => accounts.id),
 }, (table) => [check("referral_distinct", sql`${table.clientAccountId} <> ${table.partnerAccountId}`)]);
 
+// Only the latest unconfirmed review for each sender is retained.
+export const transferReviews = pgTable("transfer_reviews", {
+  senderUserId: uuid("sender_user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  reviewId: uuid("review_id").notNull(),
+  recipientAccountId: uuid("recipient_account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+  recipientCode: varchar("recipient_code", { length: 20 }).notNull(),
+  maskedName: text("masked_name").notNull(),
+  amountCents: cents("amount_cents").notNull(),
+  remainingCents: cents("remaining_cents").notNull(),
+  canEmailBoth: boolean("can_email_both").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
 export const transfers = pgTable("client_transfers", {
   id: uuid("id").primaryKey().defaultRandom(),
   senderId: uuid("sender_id").notNull().references(() => accounts.id),

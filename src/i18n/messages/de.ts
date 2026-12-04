@@ -326,6 +326,23 @@ export const de = {
     ...fixedIncomeEntries,
   } satisfies Record<LedgerEntryType, string>,
 
+  transfers: {
+    tab: "Umbuchen",
+    title: "Auf ein anderes Anlegerkonto umbuchen",
+    name: "Name des Empfängers",
+    amount: "Betrag (€)",
+    review: "Umbuchung prüfen",
+    reviewing: "Wird geprüft…",
+    remaining: "Verfügbares Guthaben nach der Umbuchung",
+    final: "Bitte prüfen Sie Empfänger und Betrag. Mit Ihrer Bestätigung wird die Umbuchung sofort und endgültig gebucht.",
+    receipts: "Beide Anleger erhalten einen Beleg per E-Mail.",
+    missingEmail: "Ein Beleg kann nur an Anleger mit hinterlegter E-Mail-Adresse gesendet werden.",
+    edit: "Angaben ändern",
+    booking: "Wird gebucht…",
+    another: "Weitere Umbuchung",
+    success: (reference: string) => `Umbuchung gebucht. Referenz: ${reference}`,
+  },
+
   investorOptions: {
     asset: "Coin und Netzwerk",
     otherChoice: "Anderer Coin – Support kontaktieren",
@@ -1200,6 +1217,7 @@ export const de = {
     POOL_LIMIT: "Der Betrag liegt außerhalb der Poolgrenzen.",
     PLAN_AMOUNT: "Bitte einen monatlichen Betrag in vollen Euro innerhalb der Auszahlungsgrenzen wählen.",
     INVALID_REFERRAL: "Geben Sie eine gültige Empfehlungs-ID eines aktiven Anlegers ein.",
+    TRANSFER_REVIEW_STALE: "Bitte prüfen Sie die Umbuchung erneut. Die Angaben haben sich geändert oder die Vorschau ist abgelaufen.",
     INVALID_RECIPIENT: "Bitte eine gültige ID eines anderen Anlegers eingeben.",
     PROMO_DEPOSIT_LIMIT: "Der Betrag liegt außerhalb der Einzahlungsgrenzen dieser Festzinsanlage.",
     PROMO_AMOUNT_INVALID: "Der Betrag muss innerhalb der Festzins-Grenzen liegen und ganze Euro enthalten.",

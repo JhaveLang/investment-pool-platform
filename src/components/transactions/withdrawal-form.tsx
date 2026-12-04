@@ -3,7 +3,6 @@
 import { useActionState, useState } from "react";
 import { withdrawalAction } from "@/actions/transactions";
 import { ActionStateAlert } from "@/components/ui/alert";
-import { FormField } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormatter, useLocale, useMessages } from "@/i18n/client";
@@ -15,7 +14,7 @@ import { PAYOUT_DEADLINE_DAYS } from "@/lib/returns";
 import { Select } from "@/components/ui/select";
 import { PayoutDestinationFields } from "./payout-destination-fields";
 import type { SavedPayoutDestination } from "@/server/queries/investor";
-import { MIN_PAYOUT, WEEKLY_PAYOUT_CAP, MONTHLY_SEPA_CAP, paymentLabel } from "@/lib/payment-rails";
+import { MIN_PAYOUT, WEEKLY_PAYOUT_CAP, MONTHLY_SEPA_CAP } from "@/lib/payment-rails";
 import { AmountField } from "./amount-field";
 import { Breakdown, ProjectedBalance } from "./breakdown";
 import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
@@ -32,7 +31,7 @@ type WithdrawalFormProps = {
 };
 
 export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, settings, savedDestinations }: WithdrawalFormProps) {
-  const { withdrawals: text, investorOptions: options, paymentMethods } = useMessages();
+  const { withdrawals: text, investorOptions: options } = useMessages();
   const [mode, setMode] = useState("once");
   const locale = useLocale();
   const format = useFormatter();
@@ -45,7 +44,7 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
   const amountCents = parseAmountToCents(amountText, locale);
   const feeCents = amountCents === null ? 0 : withdrawalFeeCents(amountCents, method);
   const debitCents = amountCents === null ? 0 : amountCents + feeCents;
-  const limits = { minCents: MIN_PAYOUT, maxCents: Math.min(settings.withdrawalMaxCents, method === "bank_transfer" && mode !== "transfer" ? MONTHLY_SEPA_CAP : WEEKLY_PAYOUT_CAP) };
+  const limits = { minCents: MIN_PAYOUT, maxCents: Math.min(settings.withdrawalMaxCents, method === "bank_transfer" ? MONTHLY_SEPA_CAP : WEEKLY_PAYOUT_CAP) };
   const maxPayoutCents = Math.min(maxWithdrawalPayoutCents(availableCents, method), limits.maxCents);
 
   return (
@@ -53,11 +52,11 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <ActionStateAlert state={state} />
       <label>{options.mode}<Select name="mode" value={mode} onChange={event => setMode(event.target.value)}>
-        {(["once", "fixed", "rewards", "reinvest", "transfer"] as const).map(key => <option key={key} value={key}>{options[key]}</option>)}
+        {(["once", "fixed", "rewards", "reinvest"] as const).map(key => <option key={key} value={key}>{options[key]}</option>)}
       </Select></label>
       <p className="text-sm text-muted">{options.limitHint}</p>
       {(mode === "fixed" || mode === "rewards") && <p className="text-sm text-muted">{options.monthlyHint}</p>}
-      {mode !== "transfer" && mode !== "reinvest" && <PaymentMethodPicker
+      {mode !== "reinvest" && <PaymentMethodPicker
         legend={text.method}
         value={method}
         onChange={setMethod}
@@ -77,14 +76,7 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
         hint={mode === "once" ? text.maxPayout(format.currency(maxPayoutCents)) : undefined}
         error={fieldErrors.amount ?? fieldErrors.idempotencyKey}
       />}
-      {mode === "transfer" && <>
-        <p className="text-sm text-muted">{paymentLabel(paymentMethods, "internal")}</p>
-        <FormField name="recipient" label={options.recipient} error={fieldErrors.recipient} required />
-        <FormField name="confirmRecipient" label={options.repeat} error={fieldErrors.confirmRecipient} required />
-        <label><input type="checkbox" name="confirmed" required /> {options.confirm}</label>
-        {fieldErrors.confirmed && <p className="text-loss">{fieldErrors.confirmed}</p>}
-      </>}
-      {mode !== "transfer" && mode !== "reinvest" && (
+      {mode !== "reinvest" && (
         <PayoutDestinationFields
           key={method}
           method={method}
@@ -105,7 +97,7 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
       {mode === "once" && <ProjectedBalance label={text.newBalance} value={format.currency(Math.max(0, balanceCents - debitCents))} />}</>}
       <SubmitButton size="lg" className="h-14 w-full text-base" pendingLabel={text.pending}>
         <Icon name="lock" className="size-5" />
-        {mode === "transfer" ? options.book : mode !== "once" ? options.save : amountCents !== null ? text.submitAmount(format.currency(amountCents)) : text.submit}
+        {mode !== "once" ? options.save : amountCents !== null ? text.submitAmount(format.currency(amountCents)) : text.submit}
       </SubmitButton>
       <p className="label-caps flex items-center justify-center gap-1.5 text-center text-subtle">
         <Icon name="shieldCheck" className="size-4" />

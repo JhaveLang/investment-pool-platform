@@ -15,7 +15,6 @@ import { getAccountOverview } from "@/server/queries/investor";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 import { createDeposit } from "@/server/services/deposits";
 import { setPayoutPlan } from "@/server/services/payout-plans";
-import { transferToInvestor } from "@/server/services/transfers";
 import { requestWithdrawal } from "@/server/services/withdrawals";
 
 /** The error for an amount outside the pool's limits, or null when it is within them. */
@@ -97,17 +96,8 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
   const mode = readFormText(formData, "mode") || "once";
   const ipAddress = await getClientIp();
   const option = messages.investorOptions;
-  const schemas = getSchemas(locale);
-  if (mode === "transfer" || mode === "reinvest") {
+  if (mode === "reinvest") {
     try {
-      if (mode === "transfer") {
-        const values = Object.fromEntries(["amount", "recipient", "confirmRecipient", "confirmed", "idempotencyKey"].map(key => [key, readFormText(formData, key)]));
-        const transfer = schemas.transferSchema.safeParse(values);
-        if (!transfer.success) return validationErrorState(transfer.error, messages.errors.validation, values);
-        const ref = await transferToInvestor({ ...transfer.data, userId: user.id, ipAddress });
-        revalidatePath("/", "layout");
-        return successState(`${option.booked} · ${ref}`);
-      }
       await setPayoutPlan(user.id, null, ipAddress);
       revalidatePath("/withdraw");
       return successState(option.saved);

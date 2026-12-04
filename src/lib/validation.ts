@@ -333,10 +333,7 @@ function createSchemas(locale: Locale) {
       { error: text.invalidPaymentMethod },
     ),
 
-    transferSchema: z.object({
-      amount: amountSchema, recipient: investorCodeSchema, confirmRecipient: investorCodeSchema,
-      confirmed: z.literal("on", { error: text.required }), idempotencyKey: idempotencyKeySchema,
-    }).refine(value => value.recipient === value.confirmRecipient, { path: ["confirmRecipient"], error: text.invalidInvestorCode }),
+    transferSchema: z.object({ amount: amountSchema, recipient: investorCodeSchema }),
 
     reviewSchema: z.object({
       recordId: z.uuid({ error: text.invalidRequest }),

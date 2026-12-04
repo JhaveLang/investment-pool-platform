@@ -179,3 +179,28 @@ export async function sendInvestorUpdateMail(auditLogId: number): Promise<void> 
     }));
   }
 }
+
+type ReceiptContact = { email: string | null; code: string };
+
+export async function sendTransferReceipts(receipt: {
+  sender: ReceiptContact; recipient: ReceiptContact; amountCents: number; reference: string;
+}): Promise<void> {
+  const transport = getMailTransport();
+  if (!transport) return;
+  const { sender, recipient, amountCents, reference } = receipt;
+  const details = [
+    `Betrag: ${getFormatter("de").currency(amountCents)}`,
+    `Von Anleger-ID: ${sender.code}`,
+    `An Anleger-ID: ${recipient.code}`,
+    `Referenz: ${reference}`,
+  ];
+  const copies = [
+    { to: sender.email, title: "Umbuchung gesendet", message: "Wir haben den Betrag von Ihrem Anlegerkonto abgebucht." },
+    { to: recipient.email, title: "Umbuchung erhalten", message: "Wir haben den Betrag Ihrem Anlegerkonto gutgeschrieben." },
+  ];
+  await Promise.all(copies.map(({ to, title, message }) => {
+    if (!to) return;
+    const body = [message, "", ...details, "", investorSignoff].join("\n");
+    return deliver(transport, [to], `${title} · ${reference}`, body, reference);
+  }));
+}

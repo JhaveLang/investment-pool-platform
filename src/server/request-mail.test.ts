@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getAdminNotification, listInvestorsForNotification } from "./queries/notifications";
-import { sendRegistrationMail, sendInvestorUpdateMail, sendRequestMail } from "./request-mail";
+import { sendRegistrationMail, sendInvestorUpdateMail, sendRequestMail, sendTransferReceipts } from "./request-mail";
 
 type TestMessage = { to: string[]; subject: string; text: string };
 const sendMail = vi.hoisted(() => vi.fn<(mail: TestMessage) => Promise<{ rejected: string[] }>>());
@@ -144,4 +144,32 @@ it.each([
   expect(text).toContain(`Anleger-ID: ${investor.investorCode}`);
   expect(text).toContain(nextStep);
   if (type !== "deposit.reconciled") expect(text).not.toContain("weiteres Kapital einzahlen");
+});
+
+const transferReceipt = {
+  reference: "AZ-EXAMPLE1", amountCents: 12550,
+  sender: { code: "INV-001", email: "sender@example.com" },
+  recipient: { code: "INV-002", email: "recipient@example.com" },
+};
+
+it("sends two private German receipts with the booked amount and shared reference", async () => {
+  await sendTransferReceipts(transferReceipt);
+  const messages = sendMail.mock.calls.map(([mail]) => mail);
+  expect(messages).toHaveLength(2);
+  for (const [index, title] of ["gesendet", "erhalten"].entries()) {
+    const message = messages[index];
+    expect(message.to).toEqual([index ? transferReceipt.recipient.email : transferReceipt.sender.email]);
+    expect(message.subject).toContain(title);
+    expect(message.subject).toContain(transferReceipt.reference);
+    expect(message.text).toContain(transferReceipt.reference);
+    expect(message.text).toMatch(/125,50\s*€/);
+    expect(message.text).toContain(index ? "INV-001" : "INV-002");
+    expect(message.text).not.toContain("@");
+  }
+});
+
+it("still sends the available receipt for an investor pair with one missing email", async () => {
+  await sendTransferReceipts({ ...transferReceipt, sender: { ...transferReceipt.sender, email: null } });
+  expect(sendMail).toHaveBeenCalledTimes(1);
+  expect(sendMail.mock.calls[0][0].to).toEqual([transferReceipt.recipient.email]);
 });
