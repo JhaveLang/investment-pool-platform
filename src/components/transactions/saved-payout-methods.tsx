@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import type { PaymentMethod } from "@/lib/fees";
 import { formatIban } from "@/lib/iban";
 import { paymentLabel } from "@/lib/payment-rails";
+import { maskIban, maskWalletAddress } from "@/lib/saved-payment-methods";
 import type { SavedPaymentMethod } from "@/server/services/payment-methods";
 
 const methodIcons: Record<PaymentMethod, IconName> = { bank_transfer: "bank", crypto: "wallet", exchange: "swap" };
@@ -40,10 +41,14 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
   }
   const destinationOf = (method: SavedPaymentMethod) =>
     method.iban ? [method.accountHolder, formatIban(method.iban)].filter(Boolean).join(" · ") : method.walletAddress ?? "";
+  // Cards show start and end (where two accounts at the same bank differ); the confirmation shows it in full.
+  const shortDestinationOf = (method: SavedPaymentMethod) =>
+    method.iban ? [method.accountHolder, maskIban(method.iban)].filter(Boolean).join(" · ") : maskWalletAddress(method.walletAddress ?? "");
 
   return (
     <>
-      <fieldset aria-describedby={errors.paymentMethodId ? "field-payment-method-error" : undefined}>
+      {/* min-w-0: a fieldset otherwise grows to its content and pushes long addresses past the card. */}
+      <fieldset className="min-w-0" aria-describedby={errors.paymentMethodId ? "field-payment-method-error" : undefined}>
         <legend className="label-caps mb-2 block text-muted">{text.choose}</legend>
         <div className="flex flex-col gap-2">
           {methods.map(method => {
@@ -59,7 +64,7 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-[15px] font-semibold">{paymentLabel(messages.paymentMethods, method.method, method.asset)}</span>
-                  <span className={cn("block truncate text-xs", !isSelected && "text-subtle")}>{destinationOf(method)}</span>
+                  <span className={cn("block truncate text-xs", !isSelected && "text-subtle")}>{shortDestinationOf(method)}</span>
                   <span className={cn("block text-xs", !isSelected && "text-subtle")}>{describe(method.method)}</span>
                 </span>
               </label>

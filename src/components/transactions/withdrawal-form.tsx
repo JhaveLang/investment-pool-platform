@@ -58,7 +58,7 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
       </Select></label>
       <p className="text-sm text-muted">{options.limitHint}</p>
       {(mode === "fixed" || mode === "rewards") && <p className="text-sm text-muted">{options.monthlyHint}</p>}
-      {mode !== "rewards" && mode !== "reinvest" && <AmountField
+      {mode !== "rewards" && mode !== "reinvest" && !needsMethod && <AmountField
         label={text.amount}
         value={amountText}
         onChange={setAmountText}
@@ -80,7 +80,7 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
             `${mode === "fixed" ? options.fixed : options.once} · ${format.currency(amountCents)}`}
         />
       )}
-      {(mode === "once" || mode === "fixed") && <><Breakdown
+      {(mode === "once" || mode === "fixed") && !needsMethod && <><Breakdown
         rows={[
           { label: text.feeLabel, value: feeCents > 0 ? format.currency(feeCents) : text.noFee },
           { label: text.debitLabel, value: format.currency(debitCents) },
@@ -88,15 +88,19 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
         ]}
       />
       {mode === "once" && <ProjectedBalance label={text.newBalance} value={format.currency(Math.max(0, balanceCents - debitCents))} />}</>}
-      <SubmitButton size="lg" className="h-14 w-full text-base" pendingLabel={text.pending} disabled={needsMethod}>
-        <Icon name="lock" className="size-5" />
-        {mode !== "once" ? options.save : amountCents !== null ? text.submitAmount(format.currency(amountCents)) : text.submit}
-      </SubmitButton>
-      <p className="label-caps flex items-center justify-center gap-1.5 text-center text-subtle">
-        <Icon name="shieldCheck" className="size-4" />
-        {text.ledgerNote}
-      </p>
-      {mode === "once" && <p className="text-[13px] leading-relaxed text-subtle">{text.info}</p>}
+      {/* Without a saved method only the hint above shows; reinvesting needs no method. */}
+      {!needsMethod && <>
+        {/* Grows instead of clipping when the amount wraps the label on narrow phones. */}
+        <SubmitButton size="lg" className="h-auto min-h-14 w-full py-2 text-base" pendingLabel={text.pending}>
+          <Icon name="lock" className="size-5" />
+          {mode !== "once" ? options.save : amountCents !== null ? text.submitAmount(format.currency(amountCents)) : text.submit}
+        </SubmitButton>
+        <p className="label-caps flex items-center justify-center gap-1.5 text-center text-subtle">
+          <Icon name="shieldCheck" className="size-4" />
+          {text.ledgerNote}
+        </p>
+        {mode === "once" && <p className="text-[13px] leading-relaxed text-subtle">{text.info}</p>}
+      </>}
     </form>
   );
 }

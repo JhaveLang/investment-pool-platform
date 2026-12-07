@@ -48,7 +48,7 @@ export async function PaymentMethodsCard({ accountId }: { accountId: string }) {
           </ul>
         )}
         <details className="border-t border-line pt-4" open={methods.length === 0}>
-          <summary className="cursor-pointer text-sm font-semibold text-accent-400">{text.add}</summary>
+          <summary className="cursor-pointer py-2 text-sm font-semibold text-accent-400">{text.add}</summary>
           <div className="mt-4">
             <AddPaymentMethodForm sepaFull={sepa >= PAYMENT_METHOD_LIMITS.sepa} walletFull={wallets >= PAYMENT_METHOD_LIMITS.wallet} />
           </div>
