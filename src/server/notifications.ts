@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { Client } from "pg";
 import type { AdminNotification, InvestorNotification } from "@/lib/notifications";
 import type { DbExecutor } from "@/server/db/client";
-import { getDatabaseUrl } from "@/server/env";
+import { databaseOptions } from "@/server/db/connection";
 import { getLiveEvent } from "@/server/queries/notifications";
 
 /**
@@ -85,7 +85,7 @@ async function ensureListening(): Promise<void> {
     return;
   }
   hub.connecting ??= (async () => {
-    const client = new Client({ connectionString: getDatabaseUrl() });
+    const client = new Client(databaseOptions());
     const drop = (reason: unknown) => {
       if (hub.client === client) {
         hub.client = null;

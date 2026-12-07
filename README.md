@@ -433,6 +433,20 @@ Conventions: descriptive camelCase names (single-letter identifiers are rejected
 
 ## Production deployment
 
+### Live AWS Amplify deployment in Ireland
+
+Pushing to `main` deploys to [the live production site](https://investment-pool-platform-h0kf1g.amplify.app) in `eu-west-1`. Treat registrations and transactions as real. The public pages open directly. Investor and admin areas require application sign-in. The custom domain `poolkonto.com` is still disconnected and the site requests no search indexing.
+
+- Amplify reads `amplify.jsonc` and applies the timestamped SQL in `migrations/`. Keep applied files byte-for-byte unchanged. Use new migrations for future schema changes and keep the local Drizzle history in sync. Do not run demo seeds, imports or Drizzle push against production.
+- The production branch uses Amplify PostgreSQL credentials and IAM-authenticated ElastiCache Valkey over TLS. Configure `VALKEY_HOST`, `VALKEY_CACHE_NAME` and `VALKEY_USER_ID` in Amplify. Preview uses a separate database and shares the cache. Production rate-limit keys have their own prefix. Local development still uses `DATABASE_URL` and `REDIS_URL`.
+- Before pushing, run `npm ci`, `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. After deployment, confirm the active AWS deployment matches the Git commit and run the read-only check below. It verifies public pages, private routes, PostgreSQL and Valkey without creating an account.
+
+```bash
+node scripts/test-ireland-url.mjs https://investment-pool-platform-h0kf1g.amplify.app
+```
+
+The following self-hosting instructions are for separate servers.
+
 ### Quickest: one command on an Ubuntu or Debian server (no domain needed)
 
 On a fresh server with at least 2 GB of memory (e.g. Hetzner CX22 or a DigitalOcean droplet), with ports 80 and 443 open:

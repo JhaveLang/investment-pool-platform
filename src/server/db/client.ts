@@ -1,6 +1,6 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { getDatabaseUrl } from "@/server/env";
+import { databaseOptions } from "@/server/db/connection";
 import * as schema from "./schema";
 
 export type Database = NodePgDatabase<typeof schema>;
@@ -17,7 +17,8 @@ const globalForDb = globalThis as typeof globalThis & {
 /** Lazily connects on first use so builds and tooling never open connections at import time. */
 export function getDb(): Database {
   if (!globalForDb.database) {
-    globalForDb.databasePool = new Pool({ connectionString: getDatabaseUrl(), max: 10 });
+    globalForDb.databasePool = new Pool(databaseOptions());
+    globalForDb.databasePool.on("error", () => console.error("[database] idle connection lost"));
     globalForDb.database = drizzle(globalForDb.databasePool, { schema });
   }
   return globalForDb.database;

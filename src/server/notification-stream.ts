@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 /** Comment lines keep proxies and load balancers from closing an idle stream. */
 const HEARTBEAT_MS = 25_000;
 /** The browser reconnects on its own after this, which checks the session again. */
-const STREAM_LIFETIME_MS = 4 * 60_000;
+const STREAM_LIFETIME_MS = process.env.AMPLIFY_BACKEND_BRANCH_ARN ? 45_000 : 4 * 60_000;
 const RECONNECT_DELAY_MS = 3_000;
 
 function parseEventId(value: string | null): number | null {

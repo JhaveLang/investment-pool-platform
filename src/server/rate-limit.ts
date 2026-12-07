@@ -1,5 +1,5 @@
 import "server-only";
-import { getRedis } from "@/server/redis";
+import { incrementWindow } from "@/server/redis";
 
 export type RateLimitRule = {
   limit: number;
@@ -25,21 +25,13 @@ export type RateLimitResult =
 export async function consumeRateLimit(key: string, rule: RateLimitRule): Promise<RateLimitResult> {
   const redisKey = `rate-limit:${key}`;
   try {
-    const results = await getRedis()
-      .multi()
-      .incr(redisKey)
-      .expire(redisKey, rule.windowSeconds, "NX")
-      .ttl(redisKey)
-      .exec();
-
-    const requestCount = Number(results?.[0]?.[1] ?? 0);
+    const { count: requestCount, ttl: secondsUntilReset } = await incrementWindow(redisKey, rule.windowSeconds);
     if (requestCount <= rule.limit) {
       return { allowed: true };
     }
-    const secondsUntilReset = Number(results?.[2]?.[1] ?? rule.windowSeconds);
     return { allowed: false, retryAfterSeconds: Math.max(secondsUntilReset, 1) };
-  } catch (error) {
-    console.error("[rate-limit] Redis unavailable, allowing request", error);
+  } catch {
+    console.error("[rate-limit] Redis unavailable, allowing request");
     return { allowed: true };
   }
 }
