@@ -263,6 +263,7 @@ export const de = {
     minimumTermPill: (days: number) => `Mindestlaufzeit ${days} Tage`,
     netDeposits: "Einzahlungen netto",
     returnsBookedSuffix: "Rendite verbucht",
+    sinceLastSignIn: (date: string) => `seit Ihrer vorherigen Anmeldung am ${date}`,
     nextDepositUnlock: (date: string) => `Die nächste Einzahlung wird am ${date} frei.`,
     nothingLocked: "Nichts gebunden",
     payoutWithin: (days: number) => `Auszahlung binnen ${days} Tagen`,

@@ -253,6 +253,7 @@ export const en: Messages = {
     minimumTermPill: (days: number) => `${days}-day minimum term`,
     netDeposits: "Net deposits",
     returnsBookedSuffix: "in returns booked",
+    sinceLastSignIn: (date: string) => `since your previous sign-in on ${date}`,
     nextDepositUnlock: (date: string) => `Next deposit unlocks on ${date}.`,
     nothingLocked: "Nothing locked",
     payoutWithin: (days: number) => `Paid out within ${days} days`,

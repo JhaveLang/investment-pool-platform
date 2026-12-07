@@ -66,6 +66,29 @@
       transform: translateY(12px) scale(0.94);
     }
   }
+
+  /* A toast arriving from the screen edge; toasts only appear when something real happened. */
+  --animate-toast-in: toast-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateX(24px) scale(0.96);
+    }
+  }
+
+  /* A balance trend revealed from left to right as the page opens. `backwards` only: once it has played, nothing
+     clips the line's overflow (the stroke and dot reach past the chart's edges). */
+  --animate-draw-in: draw-in 900ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
+
+  @keyframes draw-in {
+    from {
+      clip-path: inset(-25% 100% -25% -25%);
+    }
+    to {
+      clip-path: inset(-25% -25% -25% -25%);
+    }
+  }
 }
 
 /* Uppercase micro-label for metric names, table heads and states. */

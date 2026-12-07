@@ -3,21 +3,25 @@ import { Sparkline } from "@/components/charts/sparkline";
 import type { DatedValue } from "@/components/charts/geometry";
 import { buttonStyles } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { cn } from "@/lib/cn";
 import { getI18n } from "@/i18n/server";
 import type { AccountOverview } from "@/server/queries/investor";
+import { LiveBalance } from "./live-balance";
 
 type BalanceHeroProps = {
   overview: AccountOverview;
   /** End-of-day balances for the sparkline, oldest first. */
   trend: DatedValue[];
   latestRate: { month: string; ratePpm: number } | null;
+  /** Net change booked since the previous sign-in; nothing is shown for `null` or no change. */
+  changeSinceSignIn?: { cents: number; since: Date } | null;
 };
 
 /**
  * The balance in one component for both layouts: a full-width hero card with the
  * available/locked split and the two actions on phones, the first key-figure card on desktop.
  */
-export async function BalanceHero({ overview, trend, latestRate }: BalanceHeroProps) {
+export async function BalanceHero({ overview, trend, latestRate, changeSinceSignIn }: BalanceHeroProps) {
   const { messages, format } = await getI18n();
   const text = messages.dashboard;
 
@@ -39,12 +43,20 @@ export async function BalanceHero({ overview, trend, latestRate }: BalanceHeroPr
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="label-caps text-muted">{text.balance}</h2>
-          <p
+          <LiveBalance
+            cents={overview.balanceCents}
+            formatted={format.currency(overview.balanceCents)}
             className="mt-0.5 font-display text-[32px] leading-10 font-bold tracking-tight whitespace-nowrap text-fg lg:mt-1 lg:text-[length:clamp(1.125rem,11cqi,1.5rem)] lg:leading-tight"
-            data-testid="account-balance"
-          >
-            {format.currency(overview.balanceCents)}
-          </p>
+          />
+          {/* Green for money in; a decrease (usually a payout the investor asked for) stays neutral, not loss red. */}
+          {changeSinceSignIn?.cents ? (
+            <p className="mt-1 text-xs motion-safe:animate-pop-in">
+              <span className={cn("amount font-medium", changeSinceSignIn.cents > 0 ? "text-gain" : "text-fg")}>
+                {format.signedCurrency(changeSinceSignIn.cents)}
+              </span>{" "}
+              <span className="text-muted">{text.sinceLastSignIn(format.date(changeSinceSignIn.since))}</span>
+            </p>
+          ) : null}
           {overview.pendingDepositCents > 0 || overview.reservedCents > 0 ? (
             <p className="amount mt-1 flex flex-col text-xs text-muted">
               {overview.pendingDepositCents > 0 ? (

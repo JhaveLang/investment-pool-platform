@@ -9,6 +9,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputStyles } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
+import { LiveSearchInput } from "@/components/ui/live-search-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { getI18n, pageMetadata } from "@/i18n/server";
@@ -115,20 +116,23 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
             </Form>
             <InvestorCodeSaveBar />
           </div>
-          <Form action="/admin/investors" prefetch={false} role="search" className="flex gap-2">
+          {/* Results follow as you type (replacing the history entry, keeping the scroll position); Enter searches at once. */}
+          <Form action="/admin/investors" prefetch={false} replace scroll={false} role="search" className="flex gap-2">
             {explicitStatus ? <input type="hidden" name="status" value={status} /> : null}
             {monthQuery && <input type="hidden" name="month" value={monthQuery} />}
-            <input
-              type="search"
+            <LiveSearchInput
               name="q"
+              resultsPath="/admin/investors"
               defaultValue={search}
               aria-label={text.searchLabel}
               placeholder={text.searchPlaceholder}
               className={cn(inputStyles, "w-56")}
             />
-            <button type="submit" className={buttonStyles({ variant: "secondary" })}>
-              {text.searchButton}
-            </button>
+            <noscript>
+              <button type="submit" className={buttonStyles({ variant: "secondary" })}>
+                {text.searchButton}
+              </button>
+            </noscript>
           </Form>
         </div>
         <p className="mb-3 text-xs text-subtle">{upcoming ? text.statementPeriod.upcoming : text.statementPeriod.hint}</p>

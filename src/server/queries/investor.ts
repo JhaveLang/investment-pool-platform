@@ -1,9 +1,9 @@
 import "server-only";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
 import { getDb } from "@/server/db/client";
-import { accounts, deposits, ledgerEntries, withdrawals } from "@/server/db/schema";
+import { accounts, auditLogs, deposits, ledgerEntries, withdrawals } from "@/server/db/schema";
 import { loadActivePromoStandardReserveCents, loadLockedCapital, loadReservedPayoutCents, loadReservedPromoBookingCents } from "./accrual";
 
 export type AccountOverview = {
@@ -183,3 +183,24 @@ export async function listRecentWithdrawals(userId: string, limit = RECENT_REQUE
 export type RecentWithdrawal = Awaited<ReturnType<typeof listRecentWithdrawals>>[number];
 
 /** Latest holder for each IBAN, and wallet addresses scoped to their asset and payout method. */
+
+/**
+ * Net balance change booked since the investor's previous sign-in (the one before this session's), for "+120,00 € since
+ * your previous sign-in on 1 Dec 2026" on the dashboard. `null` when there is no previous sign-in to compare with.
+ */
+export async function getChangeSinceLastSignIn(userId: string, accountId: string): Promise<{ cents: number; since: Date } | null> {
+  const db = getDb();
+  const [previous] = await db
+    .select({ at: auditLogs.createdAt })
+    .from(auditLogs)
+    .where(and(eq(auditLogs.actorUserId, userId), eq(auditLogs.action, "auth.login")))
+    .orderBy(desc(auditLogs.createdAt))
+    .offset(1)
+    .limit(1);
+  if (!previous) return null;
+  const [movement] = await db
+    .select({ cents: sql<number>`coalesce(sum(${ledgerEntries.amountCents}), 0)`.mapWith(Number) })
+    .from(ledgerEntries)
+    .where(and(eq(ledgerEntries.accountId, accountId), gt(ledgerEntries.createdAt, previous.at)));
+  return { cents: movement.cents, since: previous.at };
+}

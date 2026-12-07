@@ -167,6 +167,9 @@ export function InvestorCodeEditor({ children }: { children: ReactNode }) {
         return;
       }
       event.preventDefault();
+      // Next's <Form> navigates on its own unless it has an onSubmit prop, ignoring preventDefault; stopping the event
+      // here (capture phase, above React's root) keeps a GET form such as the live search from leaving anyway.
+      event.stopPropagation();
       const { submitter } = event;
       ask(
         () => form.requestSubmit(submitter),

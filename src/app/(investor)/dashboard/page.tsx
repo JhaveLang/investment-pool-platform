@@ -23,7 +23,7 @@ import { firstParam } from "@/lib/pagination";
 import { MINIMUM_TERM_DAYS, minimumTermEnd, PAYOUT_DEADLINE_DAYS } from "@/lib/returns";
 import { requireInvestor } from "@/server/auth/guards";
 import { getLatestReturnRate, listMonthlyReturns, loadBalanceHistory } from "@/server/queries/charts";
-import { getAccountOverview, listRecentDeposits, listRecentWithdrawals } from "@/server/queries/investor";
+import { getAccountOverview, getChangeSinceLastSignIn, listRecentDeposits, listRecentWithdrawals } from "@/server/queries/investor";
 import { countLedgerGroups, listLedgerEntries } from "@/server/queries/ledger";
 
 const RECENT_ENTRY_COUNT = 6;
@@ -35,7 +35,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const { messages, format } = await getI18n();
   const text = messages.dashboard;
   const overview = await getAccountOverview(user.id);
-  const [recentEntries, groupCounts, history, monthlyReturns, latestRate, recentDeposits, recentWithdrawals] =
+  const [recentEntries, groupCounts, history, monthlyReturns, latestRate, recentDeposits, recentWithdrawals, changeSinceSignIn] =
     await Promise.all([
       listLedgerEntries({ accountId: overview.accountId, page: 1, pageSize: RECENT_ENTRY_COUNT }),
       countLedgerGroups(overview.accountId),
@@ -44,6 +44,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       getLatestReturnRate(),
       listRecentDeposits(user.id),
       listRecentWithdrawals(user.id),
+      getChangeSinceLastSignIn(user.id, overview.accountId),
     ]);
   // The welcome popup after signing up: only while no deposit has been started, so it never shows twice by mistake.
   const showWelcome = firstParam((await searchParams)[WELCOME_PARAM]) === "1" && recentDeposits.length === 0;
@@ -143,7 +144,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         <div className="grid min-w-0 lg:col-start-2 lg:row-start-1">
           <AvailabilityDonut overview={overview} />
         </div>
-        <BalanceHero overview={overview} trend={trend} latestRate={latestRate} />
+        <BalanceHero overview={overview} trend={trend} latestRate={latestRate} changeSinceSignIn={changeSinceSignIn} />
       </section>
 
       <PublishedStatements accountId={overview.accountId} className="mb-4 lg:mb-6" />

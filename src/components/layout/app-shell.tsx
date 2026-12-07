@@ -1,4 +1,3 @@
-import Form from "next/form";
 import Link from "@/components/ui/navigation-link";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/actions/auth";
@@ -9,6 +8,7 @@ import { getI18n } from "@/i18n/server";
 import { profilePathForRole } from "@/server/auth/guards";
 import type { SessionUser } from "@/server/auth/session";
 import { AccountMenu } from "./account-menu";
+import { AdminSearch } from "./admin-search";
 import { Brand, BrandMark } from "./brand";
 import { LocaleSwitcher } from "./locale-switcher";
 import { MobileDock } from "./mobile-dock";
@@ -67,18 +67,7 @@ export async function AppShell({ user, navItems, homeHref, topBarActions, childr
         {/* Desktop top bar */}
         <header className="sticky top-0 z-30 hidden h-16 items-center justify-between gap-4 bg-canvas/80 px-8 shadow-[0_1px_8px_rgba(29,22,33,0.05)] backdrop-blur-xl lg:flex">
           {isAdmin ? (
-            <Form action="/admin/investors" role="search" className="w-full max-w-md">
-              <label className="flex items-center gap-2 rounded-lg bg-surface px-4 py-2 text-muted focus-within:ring-2 focus-within:ring-accent-400">
-                <Icon name="search" className="size-[18px]" />
-                <input
-                  type="search"
-                  name="q"
-                  aria-label={messages.admin.searchLabel}
-                  placeholder={messages.admin.searchPlaceholder}
-                  className="w-full bg-transparent text-[13px] text-fg placeholder:text-subtle focus:outline-none"
-                />
-              </label>
-            </Form>
+            <AdminSearch label={messages.admin.searchLabel} placeholder={messages.admin.searchPlaceholder} />
           ) : (
             <span />
           )}
