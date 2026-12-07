@@ -11,6 +11,8 @@ export const rateLimitRules = {
   loginPerIp: { limit: 20, windowSeconds: 15 * 60 },
   loginPerEmail: { limit: 5, windowSeconds: 15 * 60 },
   passwordChangePerUser: { limit: 5, windowSeconds: 15 * 60 },
+  /** Each payout-method change re-checks the password; room for setting up all 8 methods plus a few mistakes. */
+  paymentMethodChangesPerUser: { limit: 10, windowSeconds: 15 * 60 },
   moneyMovementPerUser: { limit: 10, windowSeconds: 60 },
 } satisfies Record<string, RateLimitRule>;
 

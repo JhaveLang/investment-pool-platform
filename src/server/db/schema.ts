@@ -68,11 +68,14 @@ export type AuditAction =
   | "transfer.booked"
   | "partner.assigned"
   | "payout.plan_changed"
+  | "payment_method.added"
+  | "payment_method.removed"
   | "payout.plan_skipped"
   | "report.exported"
   | "auth.password_changed"
   | "auth.password_change_failed"
   | "user.updated"
+  | "user.starter_accessed"
   | "user.password_reset"
   | "user.created"
   | "user.deactivated"
@@ -128,6 +131,12 @@ export const users = pgTable(
     check("users_only_investors_deactivated", sql`${table.role} = 'investor' OR ${table.deactivatedAt} IS NULL`),
   ],
 );
+
+/** Encrypted admin-issued passwords only, retired by a database trigger on use or replacement. */
+export const investorStarters = pgTable("investor_starters", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  ciphertext: text("ciphertext").notNull(),
+});
 
 export const sessions = pgTable(
   "sessions",
@@ -417,6 +426,30 @@ export const payoutPlans = pgTable("payout_plans", {
 }, (table) => [
   check("plan_amount", sql`(${table.mode} = 'fixed' and ${table.amountCents} is not null and ${table.amountCents} >= 10000 and ${table.amountCents} % 100 = 0) or (${table.mode} = 'rewards' and ${table.amountCents} is null)`),
   check("plan_destination", sql`num_nonnulls(${table.iban}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.iban} is not null)`),
+]);
+
+/**
+ * Payout accounts an investor saved on their profile (at most 3 SEPA accounts and 5 wallet or exchange addresses,
+ * enforced by the service). Withdrawals and monthly instructions may only use these; each request still stores its
+ * own copy of the destination, so removing a method never changes history. The account holder is required for new
+ * SEPA entries; entries carried over from earlier payouts may lack it.
+ */
+export const paymentMethods = pgTable("payment_methods", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+  method: paymentMethodEnum("method").notNull(),
+  asset: varchar("asset", { length: 24 }),
+  iban: varchar("iban", { length: 34 }),
+  accountHolder: varchar("account_holder", { length: 120 }),
+  walletAddress: varchar("wallet_address", { length: 128 }),
+  createdAt: createdAt(),
+}, (table) => [
+  check(
+    "payment_methods_destination",
+    sql`num_nonnulls(${table.iban}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.iban} is not null) and (${table.method} = 'bank_transfer') = (${table.asset} is null)`,
+  ),
+  uniqueIndex("payment_methods_account_iban_idx").on(table.accountId, table.iban),
+  uniqueIndex("payment_methods_account_wallet_idx").on(table.accountId, table.method, table.asset, table.walletAddress),
 ]);
 
 /**

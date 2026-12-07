@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { createInvestorPasswordAction, setInvestorPasswordAction } from "@/actions/account";
+import { hasInvestorStarter, readInvestorStarter } from "@/actions/investor-handoff";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -17,7 +18,7 @@ type RowProps = Pick<InvestorRow, "id" | "investorCode" | "fullName" | "email" |
   children: ReactNode;
 };
 
-/** Only a password saved during this opening can be revealed. Popup unmounts this panel on close. */
+/** Mounting checks availability only. Never load the whole list of credentials. */
 function LoginCredentials({ userId, investorCode, hasPassword }: { userId: string; investorCode: string; hasPassword: boolean }) {
   const messages = useMessages();
   const text = messages.admin.investorDetail;
@@ -30,6 +31,69 @@ function LoginCredentials({ userId, investorCode, hasPassword }: { userId: strin
   const [saving, setSaving] = useState(false);
   const toggleLabel = visible ? messages.common.hidePassword : messages.common.showPassword;
 
+  const [available, setAvailable] = useState(false);
+  const [temporary, setTemporary] = useState<string | null>(null);
+  const [loading, setLoading] = useState(hasPassword);
+  const [reading, setReading] = useState(false);
+
+  useEffect(() => {
+    if (!hasPassword) return;
+    let cancelled = false;
+    void hasInvestorStarter(userId, investorCode)
+      .then(found => { if (!cancelled) setAvailable(found); })
+      .catch(() => { if (!cancelled) setError(messages.errors.generic); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [userId, investorCode, hasPassword, messages.errors.generic]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const hide = () => { setVisible(false); setPassword(null); };
+    const timer = window.setTimeout(hide, 30_000);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [visible]);
+
+  function remember(value: string, stored?: boolean) {
+    setTemporary(stored ? null : value);
+    setAvailable(true);
+    setConfirming(false);
+    setVisible(false);
+    setPassword(null);
+  }
+
+  async function access(purpose: "show" | "copy") {
+    setError(null);
+    const value = temporary ?? await readInvestorStarter(userId, investorCode, purpose);
+    if (!value) {
+      setPassword(null);
+      setVisible(false);
+      setAvailable(false);
+      setError(text.starterUnavailable);
+    }
+    return value;
+  }
+
+  async function toggle() {
+    if (visible) {
+      setPassword(null);
+      setVisible(false);
+      return;
+    }
+    setReading(true);
+    try {
+      const value = await access("show");
+      if (value) { setPassword(value); setVisible(true); }
+    } catch {
+      setError(messages.errors.generic);
+    } finally {
+      setReading(false);
+    }
+  }
+
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(null), 2000);
@@ -40,7 +104,7 @@ function LoginCredentials({ userId, investorCode, hasPassword }: { userId: strin
     setError(null);
     try {
       const result = await createInvestorPasswordAction(userId);
-      if (result.status === "success") setPassword(result.password);
+      if (result.status === "success") remember(result.password, result.stored);
       else setError(result.message);
     } catch {
       setError(messages.errors.generic);
@@ -48,51 +112,70 @@ function LoginCredentials({ userId, investorCode, hasPassword }: { userId: strin
   });
 
   const copy = async (which: "password" | "both") => {
-    if (!password) return;
-    setError(null);
+    setReading(true);
+    let received = false;
     try {
-      await navigator.clipboard.writeText(which === "both" ? text.signInDetails(investorCode, password) : password);
+      const content = access("copy").then(value => {
+        if (!value) throw new Error("Unavailable");
+        received = true;
+        return which === "both" ? text.signInDetails(investorCode, value) : value;
+      });
+      // Start the clipboard request inside the click handler, including on Safari.
+      if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+        const blob = content.then(value => new Blob([value], { type: "text/plain" }));
+        await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+      } else {
+        const value = await content;
+        await navigator.clipboard.writeText(value);
+      }
       setCopied(which);
     } catch {
       setCopied(null);
-      setError(text.copyFailed);
+      setError(current => current ?? (received ? text.copyFailed : messages.errors.generic));
+    } finally {
+      setReading(false);
     }
   };
 
   return (
     <section className="mt-4">
       <h3 className="label-caps text-muted">{messages.auth.password}</h3>
-      <div className="mt-1.5 flex min-h-12 items-center gap-1 rounded-lg border border-line-strong bg-well py-1 pr-1 pl-3.5">
-        <span className="min-w-0 flex-1 font-mono text-base font-semibold whitespace-pre-wrap wrap-anywhere select-all">
-          {visible && password ? password : password || hasPassword ? "••••••••••••" : text.passwordMissing}
-        </span>
-        <Button variant="ghost" size="icon" disabled={!password} aria-label={toggleLabel} title={toggleLabel}
-          onClick={() => setVisible(!visible)}>
-          <Icon name={visible ? "eyeOff" : "eye"} />
-        </Button>
-        {password && (
-          <Button variant="ghost" size="icon" aria-label={text.copyPassword} title={text.copyPassword} onClick={() => copy("password")}>
-            <Icon name={copied === "password" ? "check" : "copy"} />
+      {loading ? <p role="status" className="mt-2 text-sm text-muted">{text.checkingPassword}</p> : available ? (
+        <>
+          <div className="mt-1.5 flex min-h-12 items-center gap-1 rounded-lg border border-line-strong bg-well py-1 pr-1 pl-3.5">
+            <span className="min-w-0 flex-1 font-mono text-base font-semibold whitespace-pre-wrap wrap-anywhere select-all">
+              {visible ? password : "••••••••••••"}
+            </span>
+            <Button variant="ghost" size="icon" aria-label={toggleLabel} title={toggleLabel} disabled={reading} onClick={toggle}>
+              <Icon name={visible ? "eyeOff" : "eye"} />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label={text.copyPassword} title={text.copyPassword} disabled={reading} onClick={() => copy("password")}>
+              <Icon name={copied === "password" ? "check" : "copy"} />
+            </Button>
+          </div>
+          <p className="mt-2 text-[13px] leading-5 text-muted" role="status">
+            {temporary ? text.generatedPasswordHint : text.starterHint}
+          </p>
+          <Button className="mt-3 w-full" disabled={reading} onClick={() => copy("both")} aria-live="polite">
+            <Icon name={copied === "both" ? "check" : "copy"} className="size-4" />
+            {copied === "both" ? text.copied : text.copySignIn}
           </Button>
-        )}
-      </div>
-      <p className="mt-2 text-[13px] leading-5 text-muted" role="status">
-        {password ? text.generatedPasswordHint : hasPassword ? text.savedPasswordHint : messages.auth.pendingSetup}
-      </p>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-sm leading-5 text-muted">{hasPassword ? text.savedPasswordHint : messages.auth.pendingSetup}</p>
+          {!confirming && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button disabled={pending || saving}
+                onClick={() => hasPassword ? setConfirming(true) : create()}>
+                {pending ? text.creatingPassword : hasPassword ? text.createNewPassword : text.createPassword}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
       {error && <p role="alert" className="mt-2 text-sm text-loss">{error}</p>}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button className="flex-1 basis-52" disabled={!password} onClick={() => copy("both")} aria-live="polite">
-          <Icon name={copied === "both" ? "check" : "copy"} className="size-4" />
-          {copied === "both" ? text.copied : text.copySignIn}
-        </Button>
-        {!password && !confirming && (
-          <Button disabled={pending || saving} onClick={() => hasPassword ? setConfirming(true) : create()}
-            className="grow sm:grow-0">
-            {pending ? text.creatingPassword : hasPassword ? text.createNewPassword : text.createPassword}
-          </Button>
-        )}
-      </div>
-      {!password && (confirming ? (
+      {!loading && !available && (confirming ? (
         <div className="mt-3 rounded-lg border border-warn/30 bg-warn/5 p-3">
           <p className="text-sm text-muted">{text.replacePasswordWarning}</p>
           <div className="mt-3 flex flex-wrap justify-end gap-2">
@@ -114,7 +197,7 @@ function LoginCredentials({ userId, investorCode, hasPassword }: { userId: strin
             try {
               const result = await setInvestorPasswordAction(userId, previous, data);
               const entered = data.get("newPassword");
-              if (result.status === "success" && typeof entered === "string") setPassword(entered);
+              if (result.status === "success" && typeof entered === "string") remember(entered, result.stored);
               return result;
             } finally {
               setSaving(false);
@@ -168,7 +251,7 @@ export function InvestorDetailsRow({ id, investorCode, fullName, email, loginRea
                 {inactive ? (
                   <div className="mt-4"><Badge>{messages.investorStatus.deactivated}</Badge></div>
                 ) : (
-                  <LoginCredentials userId={id} investorCode={investorCode} hasPassword={loginReady} />
+                  <LoginCredentials key={id + investorCode} userId={id} investorCode={investorCode} hasPassword={loginReady} />
                 )}
               </div>
             )}

@@ -7,6 +7,7 @@ import type { SessionUser } from "@/server/auth/session";
 import { getDb, type DbTransaction } from "@/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
 import { accounts, referrals, users, waitingListApplications } from "@/server/db/schema";
+import { saveStarter } from "./investor-starters";
 import { recordAudit } from "./audit";
 
 type CreateInvestorInput = {
@@ -103,7 +104,9 @@ export async function createInvestor(input: CreateInvestorInput, generateCode = 
     const referrer = input.referralCode
       ? await findReferrer(tx, eq(users.investorCode, input.referralCode), isNull(users.deactivatedAt))
       : null;
-    return provisionInvestor(tx, { ...input, passwordHash }, referrer, input.ipAddress, input.createdByAdminId, generateCode);
+    const investor = await provisionInvestor(tx, { ...input, passwordHash }, referrer, input.ipAddress, input.createdByAdminId, generateCode);
+    if (input.createdByAdminId) await saveStarter(tx, investor.id, passwordHash, input.password);
+    return investor;
   });
 }
 

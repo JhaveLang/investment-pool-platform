@@ -311,6 +311,26 @@ function createSchemas(locale: Locale) {
       promoOfferId: z.string().optional().transform((value) => value || undefined).pipe(z.uuid().optional()),
     }).refine(value => value.method === "bank_transfer" || DEPOSIT_COINS.some(coin => coin === value.asset), { path: ["asset"], error: text.invalidPaymentMethod }),
 
+    /** A payout account saved on the profile: holder and IBAN for SEPA, coin and address for wallets and exchanges. */
+    paymentMethodSchema: z.discriminatedUnion(
+      "method",
+      [
+        z.object({
+          method: z.literal("bank_transfer"),
+          accountHolder: z.string({ error: text.required }).trim().min(1, { error: text.required }).max(120, { error: text.nameTooLong }),
+          iban: ibanSchema,
+          currentPassword: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
+        }),
+        z.object({
+          method: z.literal(["crypto", "exchange"]),
+          asset: z.enum(PAYOUT_COINS, { error: text.invalidPaymentMethod }),
+          walletAddress: walletAddressSchema,
+          currentPassword: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
+        }),
+      ],
+      { error: text.invalidPaymentMethod },
+    ),
+
     /** Bank payouts need an IBAN, crypto and exchange payouts a wallet address. */
     withdrawalSchema: z.discriminatedUnion(
       "method",

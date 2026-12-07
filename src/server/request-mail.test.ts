@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getAdminNotification, listInvestorsForNotification } from "./queries/notifications";
-import { sendRegistrationMail, sendInvestorUpdateMail, sendRequestMail, sendTransferReceipts } from "./request-mail";
+import { sendPaymentMethodMail, sendRegistrationMail, sendInvestorUpdateMail, sendRequestMail, sendTransferReceipts } from "./request-mail";
 
 type TestMessage = { to: string[]; subject: string; text: string };
 const sendMail = vi.hoisted(() => vi.fn<(mail: TestMessage) => Promise<{ rejected: string[] }>>());
@@ -172,4 +172,29 @@ it("still sends the available receipt for an investor pair with one missing emai
   await sendTransferReceipts({ ...transferReceipt, sender: { ...transferReceipt.sender, email: null } });
   expect(sendMail).toHaveBeenCalledTimes(1);
   expect(sendMail.mock.calls[0][0].to).toEqual([transferReceipt.recipient.email]);
+});
+
+it("alerts the investor in German, with the destination masked, when a payout method is added", async () => {
+  await sendPaymentMethodMail({
+    kind: "added",
+    investor: { email: "first@example.com", fullName: "First Investor", investorCode: "I-321" },
+    method: { method: "bank_transfer", asset: null, destination: "DE89 •••• 3000" },
+  });
+  expect(sendMail).toHaveBeenCalledTimes(1);
+  const [{ to, subject, text }] = sendMail.mock.calls[0];
+  expect(to).toEqual(["first@example.com"]);
+  expect(subject).toBe("Neue Auszahlungsmethode gespeichert");
+  expect(text).toContain("Konto: DE89 •••• 3000");
+  expect(text).toContain("Anleger-ID: I-321");
+  expect(text).toContain("nicht selbst vorgenommen");
+  expect(text).not.toMatch(/DE89370400440532013000/);
+});
+
+it("sends no payout-method alert to an investor without an email address", async () => {
+  await sendPaymentMethodMail({
+    kind: "removed",
+    investor: { email: null, fullName: "No Mail", investorCode: "01SK04" },
+    method: { method: "crypto", asset: "BTC", destination: "bc1qxy…0wlh" },
+  });
+  expect(sendMail).not.toHaveBeenCalled();
 });

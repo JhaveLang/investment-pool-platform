@@ -1,6 +1,7 @@
 import "server-only";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { DomainError } from "@/lib/errors";
+import { saveStarter } from "./investor-starters";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { getDb } from "@/server/db/client";
 import { INVESTOR_CODE_CONSTRAINT, isUniqueViolation } from "@/server/db/errors";
@@ -239,13 +240,13 @@ type SetInvestorPasswordInput = {
 };
 
 /** Admin password reset: sets the new password and signs the investor out everywhere. */
-export async function setInvestorPassword(input: SetInvestorPasswordInput): Promise<void> {
+export async function setInvestorPassword(input: SetInvestorPasswordInput) {
   const passwordHash = await hashPassword(input.newPassword);
-  await getDb().transaction(async (tx) => {
+  return getDb().transaction(async (tx) => {
     const [investor] = await tx
       .select({ fullName: users.fullName, investorCode: users.investorCode })
       .from(users)
-      .where(and(eq(users.id, input.userId), eq(users.role, "investor")))
+      .where(and(eq(users.id, input.userId), eq(users.role, "investor"), isNull(users.deactivatedAt)))
       .for("update")
       .limit(1);
     if (!investor) {
@@ -262,6 +263,7 @@ export async function setInvestorPassword(input: SetInvestorPasswordInput): Prom
       metadata: { investorName: investor.fullName, investorCode: investor.investorCode },
       ipAddress: input.ipAddress,
     });
+    return saveStarter(tx, input.userId, passwordHash, input.newPassword);
   });
 }
 

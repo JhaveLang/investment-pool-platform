@@ -1,0 +1,86 @@
+"use client";
+
+import Link from "next/link";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { buttonStyles } from "@/components/ui/button";
+import { useMessages } from "@/i18n/client";
+import type { FieldErrors } from "@/lib/action-state";
+import { cn } from "@/lib/cn";
+import type { PaymentMethod } from "@/lib/fees";
+import { formatIban } from "@/lib/iban";
+import { paymentLabel } from "@/lib/payment-rails";
+import type { SavedPaymentMethod } from "@/server/services/payment-methods";
+
+const methodIcons: Record<PaymentMethod, IconName> = { bank_transfer: "bank", crypto: "wallet", exchange: "swap" };
+
+type Props = {
+  methods: SavedPaymentMethod[];
+  value: string;
+  onChange: (id: string) => void;
+  /** Short fee note per route, e.g. "Gebühr 2 %". */
+  describe: (method: PaymentMethod) => string;
+  /** "Einmalige Auszahlung · 500,00 €" once an amount is entered; the confirmation appears then. */
+  payout: string;
+  errors: FieldErrors;
+};
+
+/** Payouts go only to a saved method: pick one (submitted as `paymentMethodId`), then confirm the destination. */
+export function SavedPayoutMethods({ methods, value, onChange, describe, payout, errors }: Props) {
+  const messages = useMessages();
+  const text = messages.savedMethods;
+  const selected = methods.find(method => method.id === value);
+
+  if (methods.length === 0) {
+    return (
+      <div className="rounded-lg bg-well p-4 text-sm">
+        <p>{text.noneYet}</p>
+        <Link href="/profile#payment-methods" className={cn(buttonStyles({ size: "sm" }), "mt-3")}>{text.manage}</Link>
+      </div>
+    );
+  }
+  const destinationOf = (method: SavedPaymentMethod) =>
+    method.iban ? [method.accountHolder, formatIban(method.iban)].filter(Boolean).join(" · ") : method.walletAddress ?? "";
+
+  return (
+    <>
+      <fieldset aria-describedby={errors.paymentMethodId ? "field-payment-method-error" : undefined}>
+        <legend className="label-caps mb-2 block text-muted">{text.choose}</legend>
+        <div className="flex flex-col gap-2">
+          {methods.map(method => {
+            const isSelected = method.id === value;
+            return (
+              <label key={method.id} className={cn(
+                "flex cursor-pointer items-center gap-3 rounded-lg p-3 ring-1 transition-colors ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-400",
+                isSelected ? "bg-accent-400 text-accent-ink ring-accent-400" : "bg-raised text-fg ring-transparent hover:bg-overlay",
+              )}>
+                <input type="radio" name="paymentMethodId" value={method.id} checked={isSelected} onChange={() => onChange(method.id)} className="sr-only" />
+                <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", isSelected ? "bg-white/15" : "bg-overlay text-muted")}>
+                  <Icon name={methodIcons[method.method]} className="size-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-[15px] font-semibold">{paymentLabel(messages.paymentMethods, method.method, method.asset)}</span>
+                  <span className={cn("block truncate text-xs", !isSelected && "text-subtle")}>{destinationOf(method)}</span>
+                  <span className={cn("block text-xs", !isSelected && "text-subtle")}>{describe(method.method)}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        {errors.paymentMethodId ? <p id="field-payment-method-error" role="alert" className="mt-2 text-sm text-loss">{errors.paymentMethodId}</p> : null}
+        <Link href="/profile#payment-methods" className="mt-2 inline-block text-sm text-accent-400 underline">{text.manage}</Link>
+      </fieldset>
+      {selected && payout ? (
+        <div className="rounded-lg bg-well p-3 text-sm">
+          <p className="font-semibold">{payout}</p>
+          <p className="break-all">{[paymentLabel(messages.paymentMethods, selected.method, selected.asset), destinationOf(selected)].join(" · ")}</p>
+          <label className="mt-3 flex items-start gap-2">
+            <input key={`${payout}-${selected.id}`} type="checkbox" name="destinationConfirmed" required className="mt-1"
+              aria-invalid={Boolean(errors.destinationConfirmed)} />
+            {messages.withdrawals.confirmDestination}
+          </label>
+        </div>
+      ) : null}
+      {errors.destinationConfirmed ? <p role="alert" className="text-sm text-loss">{errors.destinationConfirmed}</p> : null}
+    </>
+  );
+}

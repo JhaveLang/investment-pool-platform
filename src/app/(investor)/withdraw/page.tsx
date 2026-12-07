@@ -7,7 +7,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getI18n, pageMetadata } from "@/i18n/server";
 import { poolNotice } from "@/lib/pool-settings";
 import { requireInvestor } from "@/server/auth/guards";
-import { getAvailableBalance, listPayoutDestinations, listRecentWithdrawals } from "@/server/queries/investor";
+import { getAvailableBalance, listRecentWithdrawals } from "@/server/queries/investor";
+import { listPaymentMethods } from "@/server/services/payment-methods";
 import { getPayoutPlan } from "@/server/queries/investor-options";
 import { paymentLabel } from "@/lib/payment-rails";
 import { formatPayoutDestination } from "@/lib/iban";
@@ -24,7 +25,7 @@ export default async function WithdrawPage() {
     listRecentWithdrawals(user.id),
     getPoolSettings(),
   ]);
-  const [plan, history] = await Promise.all([getPayoutPlan(overview.accountId), listPayoutDestinations(overview.accountId)]);
+  const [plan, paymentMethods] = await Promise.all([getPayoutPlan(overview.accountId), listPaymentMethods(overview.accountId)]);
   const options = messages.investorOptions;
   const notice = poolNotice(settings, locale);
 
@@ -44,7 +45,7 @@ export default async function WithdrawPage() {
             <p className="text-sm text-muted">{options.current} · {plan ? <>{options[plan.mode]} {plan.amountCents ? format.currency(plan.amountCents) : ""} · {paymentLabel(messages.paymentMethods, plan.method, plan.asset)} · {formatPayoutDestination(plan)} · {options.start} {format.calendarDate(plan.startsOn)}</> : options.none}</p>
             {plan?.method === "bank_transfer" && !plan.accountHolder && <Alert tone="info">{text.legacyHolderHint}</Alert>}
             <WithdrawalForm
-              savedDestinations={plan ? [{ method: plan.method, asset: plan.asset, iban: plan.iban, accountHolder: plan.accountHolder, walletAddress: plan.walletAddress }, ...history] : history}
+              paymentMethods={paymentMethods}
               idempotencyKey={randomUUID()}
               balanceCents={overview.balanceCents}
               availableCents={overview.availableCents}

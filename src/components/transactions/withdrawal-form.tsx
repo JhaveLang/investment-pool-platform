@@ -12,12 +12,11 @@ import { parseAmountToCents } from "@/lib/money";
 import type { PoolSettings } from "@/lib/pool-settings";
 import { PAYOUT_DEADLINE_DAYS } from "@/lib/returns";
 import { Select } from "@/components/ui/select";
-import { PayoutDestinationFields } from "./payout-destination-fields";
-import type { SavedPayoutDestination } from "@/server/queries/investor";
+import type { SavedPaymentMethod } from "@/server/services/payment-methods";
+import { SavedPayoutMethods } from "./saved-payout-methods";
 import { MIN_PAYOUT, WEEKLY_PAYOUT_CAP, MONTHLY_SEPA_CAP } from "@/lib/payment-rails";
 import { AmountField } from "./amount-field";
 import { Breakdown, ProjectedBalance } from "./breakdown";
-import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
 
 const QUICK_ADDS = [50_000, 100_000, 500_000];
 
@@ -26,11 +25,12 @@ type WithdrawalFormProps = {
   balanceCents: number;
   /** Balance minus capital in the minimum term; payout plus fee must fit into it. */
   availableCents: number;
-  savedDestinations: SavedPayoutDestination[];
+  /** The investor's saved payout methods; payouts can only go to one of these. */
+  paymentMethods: SavedPaymentMethod[];
   settings: Pick<PoolSettings, "withdrawalMinCents" | "withdrawalMaxCents">;
 };
 
-export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, settings, savedDestinations }: WithdrawalFormProps) {
+export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, settings, paymentMethods }: WithdrawalFormProps) {
   const { withdrawals: text, investorOptions: options } = useMessages();
   const [mode, setMode] = useState("once");
   const locale = useLocale();
@@ -38,7 +38,9 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
   const [state, formAction] = useActionState(withdrawalAction, idleActionState);
   const fieldErrors = fieldErrorsOf(state);
   const values = submittedValuesOf(state);
-  const [method, setMethod] = useState(() => initialPaymentMethod(values.method));
+  const [methodId, setMethodId] = useState(() => paymentMethods.find(saved => saved.id === values.paymentMethodId)?.id ?? paymentMethods[0]?.id ?? "");
+  const method = paymentMethods.find(saved => saved.id === methodId)?.method ?? "bank_transfer";
+  const needsMethod = mode !== "reinvest" && paymentMethods.length === 0;
   const [amountText, setAmountText] = useState(values.amount ?? "");
 
   const amountCents = parseAmountToCents(amountText, locale);
@@ -56,15 +58,6 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
       </Select></label>
       <p className="text-sm text-muted">{options.limitHint}</p>
       {(mode === "fixed" || mode === "rewards") && <p className="text-sm text-muted">{options.monthlyHint}</p>}
-      {mode !== "reinvest" && <PaymentMethodPicker
-        legend={text.method}
-        value={method}
-        onChange={setMethod}
-        describe={(option) =>
-          FEE_PERCENT[option] === 0 ? text.noFee : text.feeShare(format.percent(FEE_PERCENT[option]))
-        }
-        error={fieldErrors.method}
-      />}
       {mode !== "rewards" && mode !== "reinvest" && <AmountField
         label={text.amount}
         value={amountText}
@@ -77,11 +70,11 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
         error={fieldErrors.amount ?? fieldErrors.idempotencyKey}
       />}
       {mode !== "reinvest" && (
-        <PayoutDestinationFields
-          key={method}
-          method={method}
-          saved={savedDestinations}
-          values={values}
+        <SavedPayoutMethods
+          methods={paymentMethods}
+          value={methodId}
+          onChange={setMethodId}
+          describe={(option) => FEE_PERCENT[option] === 0 ? text.noFee : text.feeShare(format.percent(FEE_PERCENT[option]))}
           errors={fieldErrors}
           payout={mode === "rewards" ? options.rewards : amountCents === null ? "" :
             `${mode === "fixed" ? options.fixed : options.once} · ${format.currency(amountCents)}`}
@@ -95,7 +88,7 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
         ]}
       />
       {mode === "once" && <ProjectedBalance label={text.newBalance} value={format.currency(Math.max(0, balanceCents - debitCents))} />}</>}
-      <SubmitButton size="lg" className="h-14 w-full text-base" pendingLabel={text.pending}>
+      <SubmitButton size="lg" className="h-14 w-full text-base" pendingLabel={text.pending} disabled={needsMethod}>
         <Icon name="lock" className="size-5" />
         {mode !== "once" ? options.save : amountCents !== null ? text.submitAmount(format.currency(amountCents)) : text.submit}
       </SubmitButton>

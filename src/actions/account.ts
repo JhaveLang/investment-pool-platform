@@ -228,7 +228,7 @@ export async function setInvestorPasswordAction(
   userId: string,
   _previousState: ActionState,
   formData: FormData,
-): Promise<ActionState> {
+): Promise<ActionState & { stored?: boolean }> {
   const admin = await requireAdmin();
   const { locale, messages } = await getI18n();
   const parsed = getSchemas(locale).adminSetPasswordSchema.safeParse({
@@ -240,8 +240,9 @@ export async function setInvestorPasswordAction(
     return validationErrorState(parsed.error, messages.errors.validation);
   }
 
+  let stored;
   try {
-    await setInvestorPassword({
+    stored = await setInvestorPassword({
       adminId: admin.id,
       userId: parsed.data.userId,
       newPassword: parsed.data.newPassword,
@@ -251,17 +252,16 @@ export async function setInvestorPasswordAction(
     return toErrorState(error, messages);
   }
   revalidatePath("/admin/investors", "layout");
-  return successState(messages.admin.investorDetail.passwordSet);
+  return { ...successState(messages.admin.investorDetail.passwordSet), stored };
 }
 
-export type GeneratedPasswordResult = { status: "success"; password: string } | { status: "error"; message: string };
+export type GeneratedPasswordResult = { status: "success"; password: string; stored: boolean } | { status: "error"; message: string };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Admin creates a random starting password for an investor (e.g. to hand out sign-in details). Like a typed reset it
- * replaces any current password and signs the investor out everywhere. The plain password is returned only in this
- * response, for the admin to copy once; it is stored as a hash and never logged.
+ * replaces any current password and signs the investor out everywhere. Only the encrypted starter survives closing the popup until sign-in.
  */
 export async function createInvestorPasswordAction(userId: string): Promise<GeneratedPasswordResult> {
   const admin = await requireAdmin();
@@ -270,14 +270,15 @@ export async function createInvestorPasswordAction(userId: string): Promise<Gene
     return { status: "error", message: messages.errors.validation };
   }
   const password = generatePassword();
+  let stored;
   try {
-    await setInvestorPassword({ adminId: admin.id, userId, newPassword: password, ipAddress: await getClientIp() });
+    stored = await setInvestorPassword({ adminId: admin.id, userId, newPassword: password, ipAddress: await getClientIp() });
   } catch (error) {
     const failure = toErrorState(error, messages);
     return { status: "error", message: failure.status === "error" ? failure.message : messages.errors.generic };
   }
   revalidatePath("/admin/investors", "layout");
-  return { status: "success", password };
+  return { status: "success", password, stored };
 }
 
 /** Admin deactivates an investor (no sign-in, signed out everywhere) or activates them again. */

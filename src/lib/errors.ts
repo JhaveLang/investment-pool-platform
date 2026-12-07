@@ -29,7 +29,11 @@ export type DomainErrorCode =
   | "PROMO_NOT_BOOKABLE"
   | "PROMO_DEPOSIT_LIMIT"
   | "PROMO_AMOUNT_INVALID"
-  | "PROMO_INSUFFICIENT_STANDARD_BALANCE";
+  | "PROMO_INSUFFICIENT_STANDARD_BALANCE"
+  | "PAYMENT_METHOD_LIMIT"
+  | "PAYMENT_METHOD_DUPLICATE"
+  | "PAYMENT_METHOD_IN_USE"
+  | "PAYMENT_METHOD_REQUIRED";
 
 /**
  * An expected business rule violation. Server actions translate the code into a

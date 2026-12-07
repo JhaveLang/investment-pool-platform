@@ -5,7 +5,7 @@ export const GENERATED_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkm
 
 /**
  * A random starting password the admin hands to an investor, e.g. `Kx7m-Pq3t-Wz9r`: three groups of four characters
- * (about 69 bits of entropy) from a cryptographically secure source. It is shown once and stored only as a hash.
+ * (about 69 bits of entropy) from a cryptographically secure source. An issued password is available to admins until sign-in.
  */
 export function generatePassword(groups = 3, groupLength = 4): string {
   return Array.from({ length: groups }, () =>

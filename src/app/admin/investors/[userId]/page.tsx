@@ -1,3 +1,4 @@
+import { SavedMethodLine } from "@/components/account/payment-methods-card";
 import { PublishedStatements } from "@/components/account/published-statements";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -27,6 +28,7 @@ import { getAccountOverview, listRecentDeposits, listRecentWithdrawals } from "@
 import { listReferredClients } from "@/server/queries/investor-options";
 import { listLedgerEntries } from "@/server/queries/ledger";
 import { loadStatementData } from "@/server/queries/statements";
+import { listPaymentMethods } from "@/server/services/payment-methods";
 
 /** Deposits and withdrawals show the newest entries; the ledger and the activity log page through everything. */
 const SECTION_LIMIT = 50;
@@ -130,6 +132,8 @@ export default async function AdminInvestorViewPage({ params, searchParams }: Pa
             <PartnerList clients={partners} emptyText={messages.investorOptions.noDirectClients} />
           </CardContent>
         </Card>
+
+        <SavedPaymentMethodsCard accountId={investor.accountId} />
 
         <PublishedStatements accountId={investor.accountId} />
 
@@ -249,5 +253,22 @@ export default async function AdminInvestorViewPage({ params, searchParams }: Pa
         </Card>
       </div>
     </>
+  );
+}
+
+/** Read-only list of the investor's saved payout methods; investors add and remove them on their profile. */
+async function SavedPaymentMethodsCard({ accountId }: { accountId: string }) {
+  const [{ messages }, methods] = await Promise.all([getI18n(), listPaymentMethods(accountId)]);
+  return (
+    <Card>
+      <CardHeader title={messages.savedMethods.title} icon="wallet" />
+      <CardContent>
+        {methods.length === 0 ? <p className="text-sm text-muted">{messages.savedMethods.adminEmpty}</p> : (
+          <ul className="divide-y divide-line">
+            {methods.map(method => <li key={method.id} className="py-2"><SavedMethodLine method={method} names={messages.paymentMethods} /></li>)}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }

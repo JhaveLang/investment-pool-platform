@@ -183,6 +183,20 @@
       "when": 1796355714625,
       "tag": "0025_transfer_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796637668601,
+      "tag": "0026_payment_methods",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796638282766,
+      "tag": "0027_investor_starters",
+      "breakpoints": true
     }
   ]
 }

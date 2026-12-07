@@ -1,3 +1,4 @@
+import { PaymentMethodsCard } from "@/components/account/payment-methods-card";
 import { ProfileView } from "@/components/account/profile-view";
 import { PageHeader } from "@/components/ui/page-header";
 import { getI18n, pageMetadata } from "@/i18n/server";
@@ -16,6 +17,7 @@ export default async function InvestorProfilePage() {
     <>
       <PageHeader title={messages.profile.title} />
       <ProfileView profile={profile} />
+      {profile.accountId ? <div className="mt-4 lg:mt-6"><PaymentMethodsCard accountId={profile.accountId} /></div> : null}
     </>
   );
 }

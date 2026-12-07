@@ -183,18 +183,3 @@ export async function listRecentWithdrawals(userId: string, limit = RECENT_REQUE
 export type RecentWithdrawal = Awaited<ReturnType<typeof listRecentWithdrawals>>[number];
 
 /** Latest holder for each IBAN, and wallet addresses scoped to their asset and payout method. */
-export async function listPayoutDestinations(accountId: string) {
-  const { method, asset, iban, accountHolder, walletAddress, createdAt } = withdrawals;
-  const keys = [method, asset, iban, walletAddress];
-  const latest = getDb().selectDistinctOn(keys, { method, asset, iban, accountHolder, walletAddress, createdAt })
-    .from(withdrawals)
-    .where(and(eq(withdrawals.accountId, accountId), sql`${withdrawals.status} <> 'rejected'`))
-    .orderBy(...keys, desc(createdAt), desc(withdrawals.id))
-    .as("latest_destinations");
-  return getDb().select({
-    method: latest.method, asset: latest.asset, iban: latest.iban,
-    accountHolder: latest.accountHolder, walletAddress: latest.walletAddress,
-  }).from(latest).orderBy(desc(latest.createdAt));
-}
-
-export type SavedPayoutDestination = Awaited<ReturnType<typeof listPayoutDestinations>>[number];

@@ -204,3 +204,35 @@ export async function sendTransferReceipts(receipt: {
     return deliver(transport, [to], `${title} · ${reference}`, body, reference);
   }));
 }
+
+/**
+ * Security alert after an investor added or removed a payout method: German, like every automated email, with the
+ * destination masked. Sent only when an email address is on file.
+ */
+export async function sendPaymentMethodMail(change: {
+  kind: "added" | "removed";
+  investor: { email: string | null; fullName: string; investorCode: string | null };
+  method: { method: "bank_transfer" | "crypto" | "exchange"; asset: string | null; destination: string };
+}): Promise<void> {
+  const transport = getMailTransport();
+  if (!transport || !change.investor.email) return;
+  const added = change.kind === "added";
+  const title = added ? "Neue Auszahlungsmethode gespeichert" : "Auszahlungsmethode entfernt";
+  const body = [
+    `Guten Tag ${change.investor.fullName},`,
+    "",
+    added
+      ? "in Ihrem Anlegerkonto wurde eine neue Auszahlungsmethode gespeichert. Auszahlungen können ab sofort auch an dieses Konto gehen."
+      : "in Ihrem Anlegerkonto wurde eine Auszahlungsmethode entfernt.",
+    "",
+    `${de.profile.investorCode}: ${change.investor.investorCode ?? "—"}`,
+    `Zahlungsweg: ${paymentLabel(de.paymentMethods, change.method.method, change.method.asset)}`,
+    `Konto: ${change.method.destination}`,
+    `Zeitpunkt: ${getFormatter("de").dateTime(new Date())} (Berlin)`,
+    "",
+    "Falls Sie diese Änderung nicht selbst vorgenommen haben, ändern Sie bitte sofort Ihr Passwort und kontaktieren Sie uns.",
+    "",
+    investorSignoff,
+  ];
+  await deliver(transport, [change.investor.email], title, body.join("\n"), `payment-method:${change.kind}`);
+}

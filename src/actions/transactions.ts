@@ -11,6 +11,7 @@ import { requireInvestor } from "@/server/auth/guards";
 import { consumeRateLimit, rateLimitRules } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
 import { sendRequestMail } from "@/server/request-mail";
+import { findPaymentMethodForUser } from "@/server/services/payment-methods";
 import { getAccountOverview } from "@/server/queries/investor";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 import { createDeposit } from "@/server/services/deposits";
@@ -104,13 +105,26 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
     } catch (error) { return toErrorState(error, messages); }
   }
   if (!["once", "fixed", "rewards"].includes(mode)) return errorState(messages.errors.validation);
+  // Payouts and monthly instructions go only to a payout method saved on the profile: the destination is taken from
+  // the investor's own saved record, never from the submitted form.
+  const amountText = mode === "rewards" ? "100" : readFormText(formData, "amount");
+  const saved = await findPaymentMethodForUser(user.id, readFormText(formData, "paymentMethodId"));
+  if (!saved) {
+    const required = messages.domainErrors.PAYMENT_METHOD_REQUIRED;
+    return errorState(required, { fieldErrors: { paymentMethodId: required }, values: { amount: amountText } });
+  }
+  if (saved.method === "bank_transfer" && !saved.accountHolder) {
+    const missing = messages.savedMethods.holderMissing;
+    return errorState(missing, { fieldErrors: { paymentMethodId: missing }, values: { amount: amountText, paymentMethodId: saved.id } });
+  }
   const values = {
-    amount: mode === "rewards" ? "100" : readFormText(formData, "amount"),
-    method: readFormText(formData, "method"),
-    asset: readFormText(formData, "asset"),
-    iban: readFormText(formData, "iban"),
-    accountHolder: readFormText(formData, "accountHolder"),
-    walletAddress: readFormText(formData, "walletAddress"),
+    amount: amountText,
+    paymentMethodId: saved.id,
+    method: saved.method,
+    asset: saved.asset ?? "",
+    iban: saved.iban ?? "",
+    accountHolder: saved.accountHolder ?? "",
+    walletAddress: saved.walletAddress ?? "",
   };
   const parsed = getSchemas(locale).withdrawalSchema.safeParse({
     ...values,
