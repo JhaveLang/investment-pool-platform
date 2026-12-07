@@ -15,6 +15,7 @@ import {
 import { DomainError } from "@/lib/errors";
 import { getSchemas } from "@/lib/validation";
 import { rateLimitedState, toErrorState } from "@/server/action-errors";
+import { generatePassword } from "@/server/auth/generated-password";
 import { requireAdmin, requireUser } from "@/server/auth/guards";
 import { getCurrentSessionId } from "@/server/auth/session";
 import { consumeRateLimits, rateLimitRules } from "@/server/rate-limit";
@@ -249,7 +250,34 @@ export async function setInvestorPasswordAction(
   } catch (error) {
     return toErrorState(error, messages);
   }
+  revalidatePath("/admin/investors", "layout");
   return successState(messages.admin.investorDetail.passwordSet);
+}
+
+export type GeneratedPasswordResult = { status: "success"; password: string } | { status: "error"; message: string };
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Admin creates a random starting password for an investor (e.g. to hand out sign-in details). Like a typed reset it
+ * replaces any current password and signs the investor out everywhere. The plain password is returned only in this
+ * response, for the admin to copy once; it is stored as a hash and never logged.
+ */
+export async function createInvestorPasswordAction(userId: string): Promise<GeneratedPasswordResult> {
+  const admin = await requireAdmin();
+  const { messages } = await getI18n();
+  if (!UUID_PATTERN.test(userId)) {
+    return { status: "error", message: messages.errors.validation };
+  }
+  const password = generatePassword();
+  try {
+    await setInvestorPassword({ adminId: admin.id, userId, newPassword: password, ipAddress: await getClientIp() });
+  } catch (error) {
+    const failure = toErrorState(error, messages);
+    return { status: "error", message: failure.status === "error" ? failure.message : messages.errors.generic };
+  }
+  revalidatePath("/admin/investors", "layout");
+  return { status: "success", password };
 }
 
 /** Admin deactivates an investor (no sign-in, signed out everywhere) or activates them again. */

@@ -1,0 +1,14 @@
+import { randomInt } from "node:crypto";
+
+/** Letters and digits that can't be mixed up when read out or copied by hand: no 0/O, 1/l/I. */
+export const GENERATED_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+
+/**
+ * A random starting password the admin hands to an investor, e.g. `Kx7m-Pq3t-Wz9r`: three groups of four characters
+ * (about 69 bits of entropy) from a cryptographically secure source. It is shown once and stored only as a hash.
+ */
+export function generatePassword(groups = 3, groupLength = 4): string {
+  return Array.from({ length: groups }, () =>
+    Array.from({ length: groupLength }, () => GENERATED_PASSWORD_ALPHABET[randomInt(GENERATED_PASSWORD_ALPHABET.length)]).join(""),
+  ).join("-");
+}

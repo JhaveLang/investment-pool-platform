@@ -211,6 +211,7 @@ export async function listWithdrawalsForReview(
 }
 
 export type InvestorRow = {
+  loginReady: boolean;
   id: string;
   accountId: string;
   investorCode: string;
@@ -224,6 +225,7 @@ export type InvestorRow = {
 };
 
 const investorRowColumns = {
+  loginReady: sql<boolean>`${users.passwordHash} is not null`,
   id: users.id,
   accountId: accounts.id,
   investorCode: sql<string>`${users.investorCode}`,
@@ -301,7 +303,6 @@ export async function listInvestorsForExport(filter: InvestorListFilter): Promis
 }
 
 export type InvestorDetail = InvestorRow & {
-  loginReady: boolean;
   /** Deposits awaiting reconciliation plus withdrawals under review. */
   openRequestCount: number;
 };
@@ -317,7 +318,6 @@ export async function getInvestorDetail(userId: string): Promise<InvestorDetail 
   const [row] = await getDb()
     .select({
       ...investorRowColumns,
-      loginReady: sql<boolean>`${users.passwordHash} is not null`,
       openRequestCount: sql<number>`${pendingDeposits} + ${pendingWithdrawals}`.mapWith(Number),
     })
     .from(users)

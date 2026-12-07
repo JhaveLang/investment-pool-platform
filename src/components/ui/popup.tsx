@@ -59,7 +59,7 @@ export function Popup({
 }: PopupProps) {
   const messages = useMessages();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [openDialog, setOpenDialog] = useState<HTMLDialogElement | null>(null);
+  const [openDialog, setOpenDialog] = useState<{ dialog: HTMLDialogElement; version: number } | null>(null);
   const lazy = typeof children === "function";
   const titleId = useId();
   const close = () => dialogRef.current?.close();
@@ -67,7 +67,8 @@ export function Popup({
     const dialog = dialogRef.current;
     if (!dialog || dialog.open) return;
     dialog.showModal();
-    if (lazy) setOpenDialog(dialog);
+    // A fast reopen can precede the native close event. Always remount one-time content.
+    if (lazy) setOpenDialog(previous => ({ dialog, version: (previous?.version ?? 0) + 1 }));
   }, [lazy]);
   useEffect(() => {
     if (initiallyOpen) open();
@@ -118,7 +119,9 @@ export function Popup({
             <Icon name="close" className="size-4" />
           </button>
         </div>
-        <div className="px-5 pb-5">{lazy ? (openDialog && children(() => openDialog.close())) : children}</div>
+        <div key={openDialog?.version} className="px-5 pb-5">
+          {lazy ? (openDialog && children(() => openDialog.dialog.close())) : children}
+        </div>
       </dialog>
     </>
   );

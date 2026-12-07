@@ -1,6 +1,6 @@
 import Link from "@/components/ui/navigation-link";
 import { setInvestorStatusAction } from "@/actions/account";
-import { Badge } from "@/components/ui/badge";
+import { InvestorDetailsRow } from "./investor-row";
 import { buttonStyles } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
@@ -60,20 +60,22 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
         {investors.map((investor) => {
           const statement = statements[investor.accountId];
           return (
-            <tr key={investor.id}>
-              <TableCell className="whitespace-nowrap">
+            <InvestorDetailsRow
+              key={investor.id}
+              id={investor.id}
+              investorCode={investor.investorCode}
+              fullName={investor.fullName}
+              email={investor.email}
+              loginReady={investor.loginReady}
+              inactive={investor.deactivatedAt !== null}
+              codeEditor={
                 <EditableInvestorCode
                   userId={investor.id}
                   code={investor.investorCode}
                   investorName={investor.fullName}
                 />
-              </TableCell>
-              <TableCell className="font-medium text-fg">
-                <span className="flex flex-wrap items-center gap-2">
-                  {investor.fullName}
-                  {investor.deactivatedAt ? <Badge>{messages.investorStatus.deactivated}</Badge> : null}
-                </span>
-              </TableCell>
+              }
+            >
               <TableCell className="amount text-right font-medium whitespace-nowrap text-fg">
                 {format.currency(investor.balanceCents)}
               </TableCell>
@@ -131,7 +133,7 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
                   />
                 </div>
               </TableCell>
-            </tr>
+            </InvestorDetailsRow>
           );
         })}
       </TableBody>
