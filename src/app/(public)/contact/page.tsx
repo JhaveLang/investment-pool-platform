@@ -43,7 +43,7 @@ export default async function ContactPage() {
         </div>
         <div className="mt-8 flex flex-col gap-4 rounded-2xl bg-raised p-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted">{text.investorHint}</p>
-          <Link href={account.href} className={buttonStyles({ className: "shrink-0" })}>
+          <Link prefetch={account.href === "/login" ? true : null} href={account.href} className={buttonStyles({ className: "shrink-0" })}>
             <Icon name="lock" className="size-4" />
             {account.label}
           </Link>

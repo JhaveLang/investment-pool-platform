@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { setInvestorStatusAction } from "@/actions/account";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
@@ -98,7 +98,7 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
                     investorCode={investor.investorCode}
                     clients={clientsByReferrer.get(investor.accountId) ?? []}
                   />
-                  <Link
+                  <Link prefetch={false}
                     href={`/admin/investors/${investor.id}`}
                     aria-label={actions.viewInvestor(investor.fullName)}
                     title={actions.view}
@@ -106,7 +106,7 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
                   >
                     <Icon name="eye" className="size-4" />
                   </Link>
-                  <Link
+                  <Link prefetch={false}
                     href={`/admin/investors/${investor.id}/edit`}
                     aria-label={actions.editInvestor(investor.fullName)}
                     title={actions.edit}

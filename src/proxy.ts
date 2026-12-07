@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest, type ProxyConfig } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/server/auth/constants";
 
 const privateRoutes = /^\/(dashboard|transactions|deposit|withdraw|transfer|promos|profile|admin)(\/|$)/;
@@ -15,4 +15,11 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/:path*"] };
+// Only missing-cookie redirects need a proxy invocation. The server always validates
+// the session and role. Next requires literal matcher values at build time.
+export const config: ProxyConfig = {
+  matcher: [{
+    source: "/:section(dashboard|transactions|deposit|withdraw|transfer|promos|profile|admin)/:path*",
+    missing: [{ type: "cookie", key: "pool_session" }],
+  }],
+};

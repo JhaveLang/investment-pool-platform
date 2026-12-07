@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
 import { isNavItemActive, type NavItem } from "@/config/navigation";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
 import type { PaginatedResult } from "@/lib/pagination";
@@ -65,7 +65,7 @@ export async function Pagination({ result, ...hrefOptions }: PaginationProps) {
       <p>{messages.common.showingRange(firstShown, lastShown, totalCount)}</p>
       <div className="flex flex-wrap items-center gap-1.5">
         {page > 1 ? (
-          <Link
+          <Link prefetch={false}
             href={buildPageHref(hrefOptions, page - 1)}
             className={stepStyles}
             aria-label={messages.common.previous}
@@ -83,7 +83,7 @@ export async function Pagination({ result, ...hrefOptions }: PaginationProps) {
               …
             </span>
           ) : (
-            <Link
+            <Link prefetch={false}
               key={candidate}
               href={buildPageHref(hrefOptions, candidate)}
               aria-current={candidate === page ? "page" : undefined}
@@ -94,7 +94,7 @@ export async function Pagination({ result, ...hrefOptions }: PaginationProps) {
           ),
         )}
         {page < totalPages ? (
-          <Link href={buildPageHref(hrefOptions, page + 1)} className={stepStyles} aria-label={messages.common.next}>
+          <Link prefetch={false} href={buildPageHref(hrefOptions, page + 1)} className={stepStyles} aria-label={messages.common.next}>
             <Icon name="chevronRight" className="size-4" />
           </Link>
         ) : (

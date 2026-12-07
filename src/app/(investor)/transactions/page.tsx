@@ -1,5 +1,5 @@
 import { PublishedStatements } from "@/components/account/published-statements";
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { GroupFilter } from "@/components/transactions/group-filter";
 import { TransactionTable } from "@/components/transactions/transaction-table";
 import { Card } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { getI18n, pageMetadata } from "@/i18n/server";
 import { ENTRY_GROUPS, type EntryGroup } from "@/lib/ledger-groups";
 import { firstParam, parseChoiceParam, parsePageParam } from "@/lib/pagination";
 import { requireInvestor } from "@/server/auth/guards";
-import { getAccountOverview } from "@/server/queries/investor";
+import { getAccountBalance } from "@/server/queries/investor";
 import { countLedgerGroups, listLedgerEntries, type SortOrder } from "@/server/queries/ledger";
 
 const SORT_ORDERS: readonly SortOrder[] = ["desc", "asc"];
@@ -28,7 +28,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
   const group: EntryGroup | undefined = ENTRY_GROUPS.find((candidate) => candidate === groupParam);
   const page = parsePageParam(params.page);
 
-  const overview = await getAccountOverview(user.id);
+  const overview = await getAccountBalance(user.id);
   const [ledger, counts] = await Promise.all([
     listLedgerEntries({ accountId: overview.accountId, group, page, order }),
     countLedgerGroups(overview.accountId),

@@ -60,15 +60,15 @@ export default async function HomePage() {
             </div>
             <p className="max-w-prose text-base leading-relaxed text-pretty text-muted">{text.heroText}</p>
             <div className="flex flex-wrap gap-3">
-              <Link href={account.href} className={buttonStyles({ size: "lg" })}>
+              <Link prefetch={account.href === "/login" ? true : null} href={account.href} className={buttonStyles({ size: "lg" })}>
                 <Icon name="lock" className="size-4" />
                 {account.label}
               </Link>
               <div className="flex max-w-full flex-wrap gap-3">
-                <Link href="/news" className={buttonStyles({ variant: "secondary", size: "lg" })}>
+                <Link prefetch href="/news" className={buttonStyles({ variant: "secondary", size: "lg" })}>
                   {text.allNews}
                 </Link>
-                <Link href="/investor-guide" className={buttonStyles({ variant: "secondary", size: "lg" })}>
+                <Link prefetch href="/investor-guide" className={buttonStyles({ variant: "secondary", size: "lg" })}>
                   {messages.investorOptions.guide}
                 </Link>
               </div>
@@ -151,7 +151,7 @@ export default async function HomePage() {
             </ul>
           </div>
           <div className="flex flex-col gap-4">
-            <Link href={account.href} className={buttonStyles({ size: "lg", className: "w-full" })}>
+            <Link prefetch={account.href === "/login" ? true : null} href={account.href} className={buttonStyles({ size: "lg", className: "w-full" })}>
               {account.label}
             </Link>
             {SITE.closedToNewInvestorsSince ? (

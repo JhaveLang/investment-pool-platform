@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { useActionState } from "react";
 import { buttonStyles } from "@/components/ui/button";
 import { ConfirmDialog, useConfirmation } from "@/components/ui/confirm-dialog";
@@ -31,7 +31,7 @@ export function NewsRowActions({ newsId, visible, summary, toggleAction, deleteA
     <div className="flex flex-col items-end gap-1">
       {/* Stacked on phones, where the pinned column must stay narrow. */}
       <div className="flex flex-col items-stretch gap-1.5 sm:flex-row sm:items-center">
-        <Link href={`/admin/news/${newsId}/edit`} className={buttonStyles({ variant: "secondary", size: "sm" })}>
+        <Link prefetch={false} href={`/admin/news/${newsId}/edit`} className={buttonStyles({ variant: "secondary", size: "sm" })}>
           <Icon name="pencil" className="size-3.5" />
           {text.edit}
         </Link>

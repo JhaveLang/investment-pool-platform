@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { InvestorCodeEditor, InvestorCodeSaveBar } from "@/components/admin/investor-code-editor";
 import { InvestorTable } from "@/components/admin/investor-table";
@@ -104,17 +105,17 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
                 label: filter === "all" ? text.statusFilter.all : messages.investorStatus[filter],
               }))}
             />
-            <form method="get" className="border-s border-line-strong ps-2">
+            <Form action="/admin/investors" prefetch={false} className="border-s border-line-strong ps-2">
               {explicitStatus && <input type="hidden" name="status" value={status} />}
               {search && <input type="hidden" name="q" value={search} />}
               <AutoSubmitSelect key={month} name="month" defaultValue={month} aria-label={text.investorMonth.label} variant="button">
                 {months.map((choice) => <option key={choice} value={choice}>{format.month(choice)}</option>)}
               </AutoSubmitSelect>
               <noscript><button type="submit" className={buttonStyles({ size: "sm" })}>{text.searchButton}</button></noscript>
-            </form>
+            </Form>
             <InvestorCodeSaveBar />
           </div>
-          <form method="get" role="search" className="flex gap-2">
+          <Form action="/admin/investors" prefetch={false} role="search" className="flex gap-2">
             {explicitStatus ? <input type="hidden" name="status" value={status} /> : null}
             {monthQuery && <input type="hidden" name="month" value={monthQuery} />}
             <input
@@ -128,7 +129,7 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
             <button type="submit" className={buttonStyles({ variant: "secondary" })}>
               {text.searchButton}
             </button>
-          </form>
+          </Form>
         </div>
         <p className="mb-3 text-xs text-subtle">{upcoming ? text.statementPeriod.upcoming : text.statementPeriod.hint}</p>
         <Card>

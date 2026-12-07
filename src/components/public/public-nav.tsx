@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { MouseEvent, ReactNode } from "react";
+import Link from "@/components/ui/navigation-link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type MouseEvent, type ReactNode } from "react";
 import { menuToggleStyles } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
@@ -24,6 +24,7 @@ export function PublicNav({ items, label }: { items: PublicNavItem[]; label: str
           <Link
             key={item.href}
             href={item.href}
+            prefetch
             aria-current={active ? "page" : undefined}
             className={cn(
               "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
@@ -51,6 +52,18 @@ type PublicMobileMenuProps = {
  */
 export function PublicMobileMenu({ items, label, children }: PublicMobileMenuProps) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  // Closed <details> links are outside the viewport. Warm just the public menu
+  // on phones after hydration, respecting browsers that request reduced data.
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData || !window.matchMedia("(width < 64rem)").matches) return;
+    for (const { href } of items) {
+      if (href !== window.location.pathname) router.prefetch(href);
+    }
+  }, [items, router]);
+
   const closeMenu = (event: MouseEvent<HTMLElement>) => {
     if ((event.target as HTMLElement).closest("a")) {
       event.currentTarget.closest("details")?.removeAttribute("open");
@@ -77,6 +90,7 @@ export function PublicMobileMenu({ items, label, children }: PublicMobileMenuPro
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "rounded-lg px-3 py-3 text-[15px] font-medium",

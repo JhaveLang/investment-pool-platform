@@ -30,7 +30,8 @@ export type AccountOverview = {
   availableCents: number;
 };
 
-export async function getAccountOverview(userId: string): Promise<AccountOverview> {
+/** A fresh account lookup for pages that only display the posted balance. */
+export async function getAccountBalance(userId: string) {
   const db = getDb();
   const [account] = await db
     .select({ id: accounts.id, balanceCents: accounts.balanceCents })
@@ -41,7 +42,37 @@ export async function getAccountOverview(userId: string): Promise<AccountOvervie
     throw new DomainError("ACCOUNT_MISSING");
   }
 
-  const [[ledgerTotals], [pendingTotals], [pendingDeposits], reservedCents, lockedCapital, pendingPromoCents, promoStandardReserve] = await Promise.all([
+  return { accountId: account.id, balanceCents: account.balanceCents };
+}
+
+async function withAvailability(account: Awaited<ReturnType<typeof getAccountBalance>>) {
+  const db = getDb();
+  const [reservedCents, lockedCapital, pendingPromoCents, promoStandardReserve] = await Promise.all([
+    loadReservedPayoutCents(db, account.accountId),
+    loadLockedCapital(db, account.accountId, todayIsoDate()),
+    loadReservedPromoBookingCents(db, account.accountId),
+    loadActivePromoStandardReserveCents(db, account.accountId),
+  ]);
+
+  return {
+    ...account,
+    pendingPromoCents,
+    reservedCents,
+    lockedCents: lockedCapital.lockedCents,
+    nextUnlockOn: lockedCapital.nextUnlockOn,
+    availableCents: Math.max(0, account.balanceCents - lockedCapital.lockedCents - reservedCents - pendingPromoCents - promoStandardReserve),
+  };
+}
+
+/** Money movement needs the holds, but no historic ledger or request totals. */
+export async function getAvailableBalance(userId: string) {
+  return withAvailability(await getAccountBalance(userId));
+}
+
+export async function getAccountOverview(userId: string): Promise<AccountOverview> {
+  const db = getDb();
+  const account = await getAccountBalance(userId);
+  const [[ledgerTotals], [pendingTotals], [pendingDeposits], availability] = await Promise.all([
     db
       .select({
         depositedCents:
@@ -58,7 +89,7 @@ export async function getAccountOverview(userId: string): Promise<AccountOvervie
           ),
       })
       .from(ledgerEntries)
-      .where(eq(ledgerEntries.accountId, account.id)),
+      .where(eq(ledgerEntries.accountId, account.accountId)),
     db
       .select({
         pendingCents: sql<number>`coalesce(sum(${withdrawals.amountCents} + ${withdrawals.feeCents}), 0)`.mapWith(
@@ -66,32 +97,23 @@ export async function getAccountOverview(userId: string): Promise<AccountOvervie
         ),
       })
       .from(withdrawals)
-      .where(and(eq(withdrawals.accountId, account.id), eq(withdrawals.status, "pending"))),
+      .where(and(eq(withdrawals.accountId, account.accountId), eq(withdrawals.status, "pending"))),
     db
       .select({
         pendingCents: sql<number>`coalesce(sum(${deposits.amountCents} - ${deposits.feeCents}), 0)`.mapWith(Number),
       })
       .from(deposits)
-      .where(and(eq(deposits.accountId, account.id), eq(deposits.status, "pending"), isNull(deposits.creditedAt))),
-    loadReservedPayoutCents(db, account.id),
-    loadLockedCapital(db, account.id, todayIsoDate()),
-    loadReservedPromoBookingCents(db, account.id),
-    loadActivePromoStandardReserveCents(db, account.id),
+      .where(and(eq(deposits.accountId, account.accountId), eq(deposits.status, "pending"), isNull(deposits.creditedAt))),
+    withAvailability(account),
   ]);
 
   return {
-    accountId: account.id,
-    balanceCents: account.balanceCents,
+    ...availability,
     totalDepositedCents: ledgerTotals.depositedCents,
     totalWithdrawnCents: ledgerTotals.withdrawnCents,
     totalReturnsCents: ledgerTotals.returnsCents,
     pendingWithdrawalCents: pendingTotals.pendingCents,
-    pendingPromoCents,
-    reservedCents,
     pendingDepositCents: pendingDeposits.pendingCents,
-    lockedCents: lockedCapital.lockedCents,
-    nextUnlockOn: lockedCapital.nextUnlockOn,
-    availableCents: Math.max(0, account.balanceCents - lockedCapital.lockedCents - reservedCents - pendingPromoCents - promoStandardReserve),
   };
 }
 

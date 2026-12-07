@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { Brand } from "@/components/layout/brand";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { buttonStyles } from "@/components/ui/button";
@@ -31,7 +31,7 @@ export async function SiteHeader() {
   ];
   if (account.href === "/login") items.push({ href: "/register", label: messages.auth.registerLink });
   const accountButton = (className?: string) => (
-    <Link href={account.href} className={buttonStyles({ size: "sm", className })}>
+    <Link href={account.href} prefetch={account.href === "/login" ? true : null} className={buttonStyles({ size: "sm", className })}>
       <Icon name="lock" className="size-4" />
       {account.label}
     </Link>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { segmentGroupStyles, segmentStyles } from "@/components/ui/segmented";
 import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";

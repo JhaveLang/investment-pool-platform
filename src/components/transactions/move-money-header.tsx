@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { Icon } from "@/components/ui/icon";
 import { getI18n } from "@/i18n/server";
 import { segmentStyles } from "@/components/ui/segmented";
@@ -11,7 +11,7 @@ export async function MoveMoneyHeader({
   overview,
 }: {
   active: "deposit" | "withdraw" | "transfer";
-  overview: AccountOverview;
+  overview: Pick<AccountOverview, "balanceCents" | "availableCents">;
 }) {
   const { messages, format } = await getI18n();
   const tabs = [

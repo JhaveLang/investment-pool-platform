@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getI18n, pageMetadata } from "@/i18n/server";
 import { depositLimits, poolNotice } from "@/lib/pool-settings";
 import { requireInvestor } from "@/server/auth/guards";
-import { getAccountOverview, listRecentDeposits } from "@/server/queries/investor";
+import { getAvailableBalance, listRecentDeposits } from "@/server/queries/investor";
 import { getDb } from "@/server/db/client";
 import { isExistingInvestor } from "@/server/services/payment-limits";
 import { getPoolSettings } from "@/server/queries/pool-settings";
@@ -19,7 +19,7 @@ export default async function DepositPage() {
   const { messages, locale } = await getI18n();
   const text = messages.deposits;
   const [overview, recentDeposits, settings] = await Promise.all([
-    getAccountOverview(user.id),
+    getAvailableBalance(user.id),
     listRecentDeposits(user.id),
     getPoolSettings(),
   ]);

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getI18n, pageMetadata } from "@/i18n/server";
 import { poolNotice } from "@/lib/pool-settings";
 import { requireInvestor } from "@/server/auth/guards";
-import { getAccountOverview, listPayoutDestinations, listRecentWithdrawals } from "@/server/queries/investor";
+import { getAvailableBalance, listPayoutDestinations, listRecentWithdrawals } from "@/server/queries/investor";
 import { getPayoutPlan } from "@/server/queries/investor-options";
 import { paymentLabel } from "@/lib/payment-rails";
 import { formatPayoutDestination } from "@/lib/iban";
@@ -20,7 +20,7 @@ export default async function WithdrawPage() {
   const { messages, format, locale } = await getI18n();
   const text = messages.withdrawals;
   const [overview, recentWithdrawals, settings] = await Promise.all([
-    getAccountOverview(user.id),
+    getAvailableBalance(user.id),
     listRecentWithdrawals(user.id),
     getPoolSettings(),
   ]);
