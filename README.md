@@ -50,7 +50,21 @@ Run `npm run db:migrate` when updating an existing database outside Compose. Mig
 
 Roster accounts can receive direct referrals and commissions as soon as they are imported. An investor without a password has no sign-in access (the admin view shows “Sign-in pending”). Once a password is set, for example in **Admin → Investors → Edit**, the investor signs in at `/login` with their investor ID; an email address is optional. Without an address on file, deposit and withdrawal receipts and account-update emails are skipped, while the admin team’s alerts are still sent (they say “keine E-Mail-Adresse hinterlegt”). Add the investor’s real email on the edit page to enable those emails and email sign-in.
 
-Apply the database migrations first. Prepare a private JSON array with one row per investor. Each row contains `investorCode`, `fullName`, and `referredBy` (the direct referrer’s ID, or `null` for a root). Include each referrer in the same file. Run the preview against the intended database with an existing admin email.
+#### AWS production import on 7 December 2026
+
+The nine roster pages contained **202 distinct investor IDs**. Of those, 75 already existed and 127 were new. The import added 119 direct referral links. A follow-up check found all 202 IDs and no duplicate additions. At that point, production held **204 investors and 177 direct referral links**, including two investors outside this roster.
+
+All 127 new accounts started with a zero balance and sign-in disabled. The import recorded a unique, legible email address for 112 of them. It left existing accounts, balances, transactions and published statements unchanged and sent no emails.
+
+**Admin follow-up.** Use the private review list to look up each ID under **Admin → Investors → Edit**. Keep the photos and review list outside the repository.
+
+- Verify the 15 new accounts without an email address. If two IDs share an address, keep the accounts separate and confirm a unique address for each. Existing investors’ email fields were left unchanged.
+- Confirm the nine proposed referral links before using **Save partner**. Six involve existing accounts and three follow the divider on the last page.
+- Replace the one ID used as a temporary display name once the investor’s name is confirmed.
+
+#### Standard roster import for local development
+
+Apply the database migrations first. Prepare a private JSON array with one row per investor. The script accepts exactly three fields per row, `investorCode`, `fullName` and `referredBy` (the direct referrer’s ID, or `null` for a root). Include each referrer in the same file. The script does not import email addresses or passwords. Preview the changes with an existing local admin email.
 
 ```sh
 npx tsx --conditions=react-server scripts/import-referral-roster.ts /path/to/private-roster.json admin@example.com
