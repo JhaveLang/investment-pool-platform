@@ -4,8 +4,7 @@ Date: 2026-11-24 · Status: proposed
 
 ## Intent
 
-The user asked: "if investor deposit or withdraw, right now i send notif to the admin in the system and make it also
-send to email bitcoin-magazin-pool-team1@online.ms".
+Send deposit and withdrawal notifications to the team at bitcoin-magazin-pool@online.ms.
 
 The admin bell already announces every new deposit and withdrawal request live. The team should also get each one by
 email, so they hear about it without having the admin page open.

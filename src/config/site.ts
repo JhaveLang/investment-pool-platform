@@ -4,9 +4,9 @@ import type { IsoDate, IsoMonth } from "@/lib/calendar";
 export const SITE = {
   trustpilotUrl: "https://www.trustpilot.com/review/bitcoin-magazin-pool.com",
   /** General enquiries; answered by the team. */
-  contactEmail: "bitcoin-magazin-pool-team1@online.ms",
+  contactEmail: "bitcoin-magazin-pool@online.ms",
   /** Sends the account statements. */
-  billingEmail: "bitcoin-magazin-pool-team1@online.ms",
+  billingEmail: "bitcoin-magazin-pool@online.ms",
   foundedMonth: "2022-08" satisfies IsoMonth,
   /** Since when the pool takes no new investors; `null` while it is open. */
   closedToNewInvestorsSince: null as IsoDate | null,
