@@ -36,7 +36,6 @@ type Guide = {
   topics: Record<(typeof topicIds)[number], GuideTopic>;
 };
 
-const riskSource = "https://www.esma.europa.eu/sites/default/files/2025-10/Joint_ESAs_revised_warning_on_crypto-assets.pdf";
 
 export const payoutGuide = {
   en: [
@@ -73,8 +72,8 @@ export const investorGuide: Record<Locale, Guide> = {
         link: "Investments and risk",
         questions: [
           { question: "What does the pool invest in?", answer: "The pool has described activities including crypto trading, staking and decentralized finance, as well as earlier lending to local businesses. For the current holdings and the share allocated to each activity, contact the pool team." },
-          { question: "What risks should I understand?", answer: "Crypto-asset prices can rise or fall sharply. You can lose part or all of the money you invest. A monthly result shown in your account records a past outcome.", source: { label: "Read the European financial regulators’ risk warning (PDF)", href: riskSource } },
-          { question: "Who can I ask about referring someone?", answer: "Contact the pool team about introductions and current admission terms before referring someone." },
+          { question: "What risks should I understand?", answer: "Crypto-asset prices can rise or fall sharply. You can lose part or all of the money you invest. A monthly result shown in your account records a past outcome." },
+          { question: "How do I refer someone?", answer: "Copy your referral link under Profile in your account and send it to the person, or give them your investor ID to enter as “Referring investor’s ID” when they register. Once registered, they appear in your profile under “Investors you referred”. The pool team is happy to help with any questions." },
         ],
       },
       returns: {
@@ -122,8 +121,8 @@ export const investorGuide: Record<Locale, Guide> = {
         link: "Anlagen und Risiken",
         questions: [
           { question: "Worin investiert der Pool?", answer: "Der Pool hat unter anderem Kryptohandel, Staking und dezentrale Finanzanwendungen sowie frühere Darlehen an lokale Unternehmen beschrieben. Die aktuelle Zusammensetzung und Gewichtung der Anlagen erfahren Sie beim Pool-Team." },
-          { question: "Welche Risiken bestehen?", answer: "Die Preise von Kryptowerten können stark schwanken. Ein teilweiser oder vollständiger Verlust des eingesetzten Kapitals ist möglich. Ein verbuchtes Monatsergebnis zeigt die Entwicklung des jeweiligen vergangenen Monats.", source: { label: "Risikohinweis der europäischen Finanzaufsichtsbehörden lesen (PDF, Englisch)", href: riskSource } },
-          { question: "An wen wende ich mich bei einer Empfehlung?", answer: "Wenn Sie jemanden empfehlen möchten, erkundigen Sie sich zuvor beim Pool-Team nach den aktuellen Aufnahmebedingungen." },
+          { question: "Welche Risiken bestehen?", answer: "Die Preise von Kryptowerten können stark schwanken. Ein teilweiser oder vollständiger Verlust des eingesetzten Kapitals ist möglich. Ein verbuchtes Monatsergebnis zeigt die Entwicklung des jeweiligen vergangenen Monats." },
+          { question: "Wie empfehle ich jemanden weiter?", answer: "Kopieren Sie in Ihrem Konto unter Profil Ihren Empfehlungslink und senden Sie ihn der Person, oder nennen Sie ihr Ihre Anleger-ID, die sie bei der Registrierung als „ID des werbenden Anlegers“ einträgt. Nach der Registrierung erscheint sie in Ihrem Profil unter „Von Ihnen geworbene Anleger“. Bei Fragen hilft Ihnen das Pool-Team gerne weiter." },
         ],
       },
       returns: {
