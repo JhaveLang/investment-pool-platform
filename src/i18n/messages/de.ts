@@ -4,6 +4,8 @@ import type { WalletType } from "@/lib/payment-rails";
 import type { PoolSettings } from "@/lib/pool-settings";
 import type { AdminNotificationType, InvestorNotificationType } from "@/lib/notifications";
 
+const returnTiming = "Tagesgenau berechnet, monatlich gutgeschrieben";
+
 const fixedIncomeEntries = {
     transfer_in: "Eingehende Umbuchung",
     transfer_out: "Ausgehende Umbuchung",
@@ -53,11 +55,11 @@ export const de = {
     heroImageAlt: "Ein Mitglied des Bitcoin-Magazin-Pool-Teams am Telefon",
     poolLedger: "Buchungsjournal",
     ledgerAccess: "24/7-Zugriff",
-    dailyReturns: "Tägliche Renditen",
-    dailyCalculation: "Tagesgenau berechnet",
+    monthlyReturns: "Monatliche Renditen",
+    returnTiming,
     ledgerLabel: "Transparente Buchführung",
     ledgerTitle: "Jede Buchung mit Zeitstempel",
-    ledgerText: "Verfolgen Sie Ihr Kapital, Ihre täglichen Renditen und Auszahlungen im Journal. Nach jeder Buchung sehen Sie den neuen Kontostand.",
+    ledgerText: "Verfolgen Sie Ihr Kapital, Ihre monatlichen Renditen und Auszahlungen im Journal. Nach jeder Buchung sehen Sie den neuen Kontostand.",
     exploreAccrual: "Renditetage im Verlauf ansehen",
     accrualCurve: "Renditetage im Beispiel",
     chooseAccrualDay: "Tag nach Zahlungseingang wählen",
@@ -166,8 +168,8 @@ export const de = {
     heroTitle: "Ihr Kapital, jede Buchung im Blick.",
     factTermTitle: (days: number) => `${days} Tage Mindestlaufzeit`,
     factTermDetail: "Danach frei auszahlbar, Renditen jederzeit.",
-    factAccrualTitle: (day: number) => `Rendite ab Tag ${day}`,
-    factAccrualDetail: "Nach Zahlungseingang, tagesgenau berechnet.",
+    factAccrualTitle: (day: number) => `Rendite ab Tag ${day} nach Zahlungseingang`,
+    factAccrualDetail: returnTiming,
     factPayoutTitle: (days: number) => `Auszahlung binnen ${days} Tagen`,
     factPayoutDetail: "Auf Ihr Bankkonto, Ihre Wallet oder Börse.",
     factLedgerTitle: "Unveränderliches Journal",

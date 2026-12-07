@@ -1,5 +1,7 @@
 import type { Messages } from "./de";
 
+const returnTiming = "Calculated daily, credited monthly";
+
 const fixedIncomeEntries = {
     transfer_in: "Incoming investor transfer",
     transfer_out: "Outgoing investor transfer",
@@ -45,12 +47,12 @@ export const en: Messages = {
     heroImageAlt: "A member of the Bitcoin Magazin Pool team on the phone",
     poolLedger: "Pool ledger",
     ledgerAccess: "24/7 access",
-    dailyReturns: "Daily Returns",
-    dailyCalculation: "Calculated to the day",
+    monthlyReturns: "Monthly Returns",
+    returnTiming,
     ledgerLabel: "Transparent accounting",
     ledgerTitle: "Every booking, timestamped",
-    ledgerText: "Track your capital, daily returns and payouts in a ledger that records the balance after every booking.",
-    exploreAccrual: "Explore the daily accrual timeline",
+    ledgerText: "Track your capital, monthly returns and payouts in a ledger that records the balance after every booking.",
+    exploreAccrual: "Explore the accrual timeline",
     accrualCurve: "Example earning days",
     chooseAccrualDay: "Select a day after payment",
     selectedDay: (day: number) => `Day ${day}`,
@@ -157,8 +159,8 @@ export const en: Messages = {
     heroTitle: "Your capital, every booking in view.",
     factTermTitle: (days: number) => `${days}-day minimum term`,
     factTermDetail: "Withdrawable afterwards; returns at any time.",
-    factAccrualTitle: (day: number) => `Returns from day ${day}`,
-    factAccrualDetail: "After your payment arrives, calculated to the day.",
+    factAccrualTitle: (day: number) => `Returns from day ${day} after payment arrives`,
+    factAccrualDetail: returnTiming,
     factPayoutTitle: (days: number) => `Payout within ${days} days`,
     factPayoutDetail: "To your bank account, wallet or exchange.",
     factLedgerTitle: "Immutable ledger",

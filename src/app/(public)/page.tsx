@@ -102,10 +102,11 @@ export default async function HomePage() {
                 </span>
                 <span className="font-mono text-xs font-medium text-accent-300">{text.ledgerAccess}</span>
               </div>
-              <a href="#accrual-curve" aria-label={text.exploreAccrual} className="group flex items-end justify-between gap-4 rounded">
+              <a href="#accrual-curve" className="group flex items-end justify-between gap-4 rounded max-[360px]:[&>svg]:hidden">
                 <div>
-                  <p className="text-base leading-6 font-semibold text-accent-300 group-hover:underline">{text.dailyReturns}</p>
-                  <p className="text-sm leading-5 text-muted">{text.dailyCalculation}</p>
+                  <p className="text-base leading-6 font-semibold text-accent-300 group-hover:underline">{text.monthlyReturns}</p>
+                  <p className="text-sm leading-5 text-muted">{text.returnTiming}</p>
+                  <span className="sr-only">{text.exploreAccrual}</span>
                 </div>
                 <AccrualPlot days={days} compact />
               </a>

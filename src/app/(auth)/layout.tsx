@@ -80,7 +80,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
                 </span>
                 <span className="min-w-0">
                   <span className="block text-[13px] font-semibold text-fg">{fact.title}</span>
-                  <span className="block truncate text-xs text-muted">{fact.detail}</span>
+                  <span className="block text-xs text-muted">{fact.detail}</span>
                 </span>
               </li>
             ))}
