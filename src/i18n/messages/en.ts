@@ -271,9 +271,9 @@ export const en: Messages = {
     ledgerTitle: "Bookings & running balance",
     ledgerSubtitle: "Every account movement with timestamp and resulting balance.",
     moveMoneyTitle: "Move money",
-    creditedInstantly: "Credited once reconciled",
+    creditedInstantly: "Credited once confirmed",
     reserved: "Reserved for withdrawals",
-    pendingDeposits: (amount: string) => `+${amount} awaiting reconciliation`,
+    pendingDeposits: (amount: string) => `+${amount} awaiting confirmation`,
     reservedPayouts: (amount: string) => `${amount} reserved for withdrawals`,
     paymentRoutes: "Payment routes",
     openRequestsTitle: "Open requests",
@@ -361,7 +361,7 @@ export const en: Messages = {
     existingSepa: "SEPA for existing investors: €100–€1,000.",
     cap: "Outstanding principal limit: €80,000 per investor.",
     partner: "Direct referral partner ID",
-    partnerHint: "The direct partner receives 15% of positive rewards. Clear the ID to remove the assignment.",
+    partnerHint: "The direct partner receives 15% of positive standard-pool returns and 10% of Fixed Incomes returns. Clear the ID to remove the assignment.",
     partnerSaved: "Referral partner updated.",
     partners: "Partners",
     partnersFor: (name: string) => `Partners referred by ${name}`,
@@ -399,7 +399,7 @@ export const en: Messages = {
     pending: "Booking …",
     info: "The amount minus the fee is credited to your account as soon as our team has matched it against the payment receipt. Returns start on the 7th day after the payment is received (received on the 1st → from the 8th). Deposited capital is locked for 60 days; returns can be withdrawn at any time.",
     success: (reference: string) =>
-      `Deposit recorded. It will be credited once the payment has been reconciled. Reference: ${reference}`,
+      `Deposit recorded. It will be credited once the payment has been confirmed. Reference: ${reference}`,
     credited: (amount: string) => `${amount} after fee`,
     receivedOn: (date: string) => `Received on ${date}`,
     promoMatures: (date: string) => `Fixed income offer matures on ${date}`,
@@ -411,7 +411,7 @@ export const en: Messages = {
         : first
           ? `Deposit dates: from ${first}.`
           : `Deposit dates: until ${last}.`,
-    closed: "The pool is not taking new deposits at the moment. Deposits already submitted are still reconciled, and withdrawals are always possible.",
+    closed: "The pool is not taking new deposits at the moment. Deposits already submitted are still confirmed, and withdrawals are always possible.",
     switchLabel: "Deposit",
     noFee: "No fee",
     feeLabel: "Fee",
@@ -422,7 +422,7 @@ export const en: Messages = {
     termValue: (days: number) => `${days} days from receipt`,
     newBalance: "Standard pool total after deposit",
     submitAmount: (amount: string) => `Book deposit (${amount})`,
-    ledgerNote: "Recorded permanently in the ledger once reconciled",
+    ledgerNote: "Recorded permanently in the ledger once confirmed",
   },
 
   withdrawals: {
@@ -466,8 +466,8 @@ export const en: Messages = {
   },
 
   depositStatus: {
-    pending: "Awaiting reconciliation",
-    reconciled: "Reconciled",
+    pending: "Awaiting confirmation",
+    reconciled: "Confirmed",
     rejected: "Cancelled",
   },
 
@@ -620,7 +620,7 @@ export const en: Messages = {
     poolVolume: "Pool volume",
     investorCount: "Investors",
     pendingWithdrawals: "Open withdrawals",
-    unreconciledDeposits: "Unreconciled deposits",
+    unreconciledDeposits: "Unconfirmed deposits",
     latestEntries: "Latest pool transactions",
     reviewNow: "Review now",
     returnsReminder: (month: string) => `The return for ${month} has not been booked yet.`,
@@ -630,9 +630,9 @@ export const en: Messages = {
     payoutDeadlineDays: (elapsed: number, total: number) => `Day ${elapsed} of ${total}`,
     overdue: "Overdue",
 
-    depositsTitle: "Reconcile deposits",
+    depositsTitle: "Confirm deposits",
     depositsSubtitle:
-      "Match deposits against bank receipts. Only reconciling credits the investor's balance; cancelled deposits are never credited.",
+      "Check deposits against bank receipts. Only confirming credits the investor's balance; cancelled deposits are never credited.",
     depositsEmpty: "No deposits in this view.",
 
     withdrawalsTitle: "Review withdrawals",
@@ -707,7 +707,7 @@ export const en: Messages = {
       },
       deposits: {
         title: "Deposits",
-        description: "Deposits including payment method, fee, receipt date and reconciliation status.",
+        description: "Deposits including payment method, fee, receipt date and confirmation status.",
         fileName: "deposits",
       },
       withdrawals: {
@@ -735,7 +735,7 @@ export const en: Messages = {
     },
 
     review: {
-      reconcile: "Reconcile",
+      reconcile: "Confirm",
       approve: "Approve",
       reject: "Reject",
       cancelDeposit: "Cancel",
@@ -743,7 +743,7 @@ export const en: Messages = {
       noteLabel: "Note",
       receivedOnLabel: "Payment received on",
       processing: "Processing …",
-      depositReconciled: "Deposit reconciled and credited.",
+      depositReconciled: "Deposit confirmed and credited.",
       depositRejected: "Deposit cancelled.",
       withdrawalApproved: "Withdrawal approved and debited.",
       withdrawalRejected: "Withdrawal rejected; the reserved amount is free again.",
@@ -932,7 +932,7 @@ export const en: Messages = {
       lastChanged: (date: string) => `Last changed: ${date}`,
       depositsOpenLabel: "Pool takes deposits",
       depositsOpenHint:
-        "While the pool is closed, investors can't book new deposits. Open deposits can still be reconciled, and withdrawals are always possible.",
+        "While the pool is closed, investors can't book new deposits. Open deposits can still be confirmed, and withdrawals are always possible.",
       depositLimits: "Deposits (EUR)",
       withdrawalLimits: "Withdrawals (EUR)",
       minimum: "Minimum",
@@ -1046,7 +1046,7 @@ export const en: Messages = {
       "returns.booked": "Monthly return booked",
     },
     depositReconciled: (amount: string, reference: string) =>
-      `Your deposit ${reference} has been reconciled: ${amount} credited.`,
+      `Your deposit ${reference} has been confirmed: ${amount} credited.`,
     depositRejected: (reference: string) => `Your deposit ${reference} was cancelled.`,
     withdrawalApproved: (amount: string, reference: string) =>
       `Your withdrawal ${reference} of ${amount} was approved and is being transferred.`,
@@ -1087,7 +1087,7 @@ export const en: Messages = {
       "auth.login_failed": "Failed sign-in",
       "auth.logout": "Sign-out",
       "deposit.created": "Deposit booked",
-      "deposit.reconciled": "Deposit reconciled",
+      "deposit.reconciled": "Deposit confirmed",
       "deposit.rejected": "Deposit cancelled",
       "withdrawal.requested": "Withdrawal requested",
       "withdrawal.approved": "Withdrawal approved",
@@ -1243,7 +1243,7 @@ export const en: Messages = {
     PERIOD_ALREADY_BOOKED: "The return for this month has already been booked.",
     PERIOD_OUT_OF_ORDER: "Months are booked in order without gaps. Please choose the next open month.",
     UNRECONCILED_DEPOSITS:
-      "Unreconciled deposits could earn returns in this month. Please reconcile or cancel them first.",
+      "Unconfirmed deposits could earn returns in this month. Please confirm or cancel them first.",
     PREVIEW_OUTDATED: "The data has changed since the preview. Please calculate the preview again.",
     WRONG_PASSWORD: "The current password is incorrect.",
     ACCOUNT_DEACTIVATED: "This account has been deactivated. Please contact the pool administrator.",

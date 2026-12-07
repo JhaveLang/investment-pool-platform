@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { DomainError } from "@/lib/errors";
+import { partnerCommissionCents } from "@/lib/partner-commission";
 import type { DbTransaction } from "@/server/db/client";
 import { accounts, ledgerEntries, referrals, type Account, type LedgerEntryType } from "@/server/db/schema";
 
@@ -31,13 +32,13 @@ type LedgerPosting = {
  * posting that would overdraw one, appends the immutable ledger entries with the resulting
  * balances and updates the running balances, all within the caller's transaction, so
  * concurrent requests are serialised per account. Postings to the same account apply in the
- * given order. Positive reward entries may also credit a direct referral partner.
+ * given order. Positive reward entries may also credit a direct referral partner (see `partnerCommissionCents`).
  */
 export async function postLedgerEntries(tx: DbTransaction, postings: readonly LedgerPosting[]): Promise<void> {
   if (postings.length === 0) {
     return;
   }
-  const rewards = postings.filter(posting => posting.amountCents > 0 && (posting.entryType === "monthly_return" || posting.entryType === "promo_return"));
+  const rewards = postings.filter(posting => partnerCommissionCents(posting.entryType, posting.amountCents) > 0);
   const partners = rewards.length ? await tx.select().from(referrals)
     .where(inArray(referrals.clientAccountId, rewards.map(posting => posting.accountId))) : [];
   const partnerByClient = new Map(partners.map(referral => [referral.clientAccountId, referral.partnerAccountId]));
@@ -78,8 +79,8 @@ export async function postLedgerEntries(tx: DbTransaction, postings: readonly Le
   // A commission points to the original reward. It cannot generate a commission of its own.
   const commissions = posted.flatMap(reward => {
     const accountId = partnerByClient.get(reward.accountId);
-    const cents = Math.floor(reward.amountCents * 15 / 100);
-    if (!accountId || cents <= 0 || (reward.entryType !== "monthly_return" && reward.entryType !== "promo_return")) return [];
+    const cents = partnerCommissionCents(reward.entryType, reward.amountCents);
+    if (!accountId || cents <= 0) return [];
     const balanceAfterCents = balances.get(accountId)! + cents;
     balances.set(accountId, balanceAfterCents);
     return [{ accountId, entryType: "partner_commission" as const, amountCents: cents, balanceAfterCents,

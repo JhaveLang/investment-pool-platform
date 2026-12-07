@@ -235,7 +235,7 @@ export const de = {
       steps: [
         "Einzahlung anlegen: Betrag und Zahlungsweg wählen – Banküberweisung, Krypto oder Börse.",
         "Den Betrag mit der angezeigten Referenz überweisen.",
-        "Sobald unser Team den Zahlungseingang abgeglichen hat, wird der Betrag nach Gebühr Ihrem Konto gutgeschrieben.",
+        "Sobald unser Team den Zahlungseingang bestätigt hat, wird der Betrag nach Gebühr Ihrem Konto gutgeschrieben.",
       ],
       terms: (termDays: number, payoutDays: number) =>
         `Eingezahltes Kapital ist ${termDays} Tage gebunden; Auszahlungen werden binnen ${payoutDays} Tagen bearbeitet.`,
@@ -281,9 +281,9 @@ export const de = {
     ledgerTitle: "Buchungen & laufender Saldo",
     ledgerSubtitle: "Jede Kontobewegung mit Zeitstempel und resultierendem Saldo.",
     moveMoneyTitle: "Geld bewegen",
-    creditedInstantly: "Gutschrift nach Abgleich",
+    creditedInstantly: "Gutschrift nach Bestätigung",
     reserved: "Für Auszahlungen reserviert",
-    pendingDeposits: (amount: string) => `+${amount} warten auf Abgleich`,
+    pendingDeposits: (amount: string) => `+${amount} warten auf Bestätigung`,
     reservedPayouts: (amount: string) => `${amount} für Auszahlungen reserviert`,
     paymentRoutes: "Zahlungswege",
     openRequestsTitle: "Offene Vorgänge",
@@ -371,7 +371,7 @@ export const de = {
     existingSepa: "SEPA für bestehende Anleger: 100–1.000 €.",
     cap: "Maximal 80.000 € ausstehendes Anlagekapital pro Anleger.",
     partner: "Direkte Partner-ID",
-    partnerHint: "Der direkte Partner erhält 15 % der positiven Erträge. Zum Aufheben die ID leeren.",
+    partnerHint: "Der direkte Partner erhält 15 % der positiven Erträge im Standard-Pool und 10 % der Erträge aus Fixed Incomes. Zum Aufheben die ID leeren.",
     partnerSaved: "Partnerzuordnung aktualisiert.",
     partners: "Partner",
     partnersFor: (name: string) => `Von ${name} vermittelte Partner`,
@@ -407,9 +407,9 @@ export const de = {
     creditShare: (share: string) => `${share} Gutschrift`,
     submit: "Einzahlung buchen",
     pending: "Wird gebucht …",
-    info: "Der Betrag abzüglich Gebühr wird Ihrem Konto gutgeschrieben, sobald unser Team die Zahlung mit dem Zahlungseingang abgeglichen hat. Rendite erhalten Sie ab dem 7. Tag nach Zahlungseingang (Eingang am 1. → ab dem 8.). Eingezahltes Kapital ist 60 Tage gebunden; Renditen sind jederzeit auszahlbar.",
+    info: "Der Betrag abzüglich Gebühr wird Ihrem Konto gutgeschrieben, sobald unser Team den Zahlungseingang bestätigt hat. Rendite erhalten Sie ab dem 7. Tag nach Zahlungseingang (Eingang am 1. → ab dem 8.). Eingezahltes Kapital ist 60 Tage gebunden; Renditen sind jederzeit auszahlbar.",
     success: (reference: string) =>
-      `Einzahlung erfasst. Sie wird gutgeschrieben, sobald die Zahlung abgeglichen ist. Referenz: ${reference}`,
+      `Einzahlung erfasst. Sie wird gutgeschrieben, sobald die Zahlung bestätigt ist. Referenz: ${reference}`,
     credited: (amount: string) => `${amount} nach Gebühr`,
     receivedOn: (date: string) => `Eingang am ${date}`,
     promoMatures: (date: string) => `Festzinsanlage fällig am ${date}`,
@@ -421,7 +421,7 @@ export const de = {
         : first
           ? `Zeitraum für Einzahlungen: ab ${first}.`
           : `Zeitraum für Einzahlungen: bis ${last}.`,
-    closed: "Der Pool nimmt derzeit keine neuen Einzahlungen an. Bereits übermittelte Einzahlungen werden weiter abgeglichen, Auszahlungen sind jederzeit möglich.",
+    closed: "Der Pool nimmt derzeit keine neuen Einzahlungen an. Bereits übermittelte Einzahlungen werden weiterhin bestätigt, Auszahlungen sind jederzeit möglich.",
     switchLabel: "Einzahlen",
     noFee: "Keine Gebühr",
     feeLabel: "Gebühr",
@@ -432,7 +432,7 @@ export const de = {
     termValue: (days: number) => `${days} Tage ab Eingang`,
     newBalance: "Guthaben im Standard-Pool nach Einzahlung",
     submitAmount: (amount: string) => `Einzahlung buchen (${amount})`,
-    ledgerNote: "Nach dem Abgleich unveränderlich im Journal gebucht",
+    ledgerNote: "Nach der Bestätigung unveränderlich im Journal gebucht",
   },
 
   withdrawals: {
@@ -476,8 +476,8 @@ export const de = {
   },
 
   depositStatus: {
-    pending: "Abgleich ausstehend",
-    reconciled: "Abgeglichen",
+    pending: "Bestätigung ausstehend",
+    reconciled: "Bestätigt",
     rejected: "Storniert",
   } satisfies Record<DepositStatus, string>,
 
@@ -630,7 +630,7 @@ export const de = {
     poolVolume: "Poolvolumen",
     investorCount: "Anleger",
     pendingWithdrawals: "Offene Auszahlungen",
-    unreconciledDeposits: "Nicht abgeglichene Einzahlungen",
+    unreconciledDeposits: "Nicht bestätigte Einzahlungen",
     latestEntries: "Neueste Buchungen im Pool",
     reviewNow: "Jetzt bearbeiten",
     returnsReminder: (month: string) => `Die Rendite für ${month} ist noch nicht verbucht.`,
@@ -640,9 +640,9 @@ export const de = {
     payoutDeadlineDays: (elapsed: number, total: number) => `Tag ${elapsed} von ${total}`,
     overdue: "Überfällig",
 
-    depositsTitle: "Einzahlungen abgleichen",
+    depositsTitle: "Einzahlungen bestätigen",
     depositsSubtitle:
-      "Gleichen Sie Einzahlungen mit den Bankeingängen ab. Erst der Abgleich schreibt den Betrag dem Anleger gut; stornierte Einzahlungen werden nie gutgeschrieben.",
+      "Prüfen Sie Einzahlungen anhand der Bankeingänge. Erst die Bestätigung schreibt den Betrag dem Anleger gut; stornierte Einzahlungen werden nie gutgeschrieben.",
     depositsEmpty: "Keine Einzahlungen in dieser Ansicht.",
 
     withdrawalsTitle: "Auszahlungen prüfen",
@@ -718,7 +718,7 @@ export const de = {
       },
       deposits: {
         title: "Einzahlungen",
-        description: "Einzahlungen inklusive Zahlungsweg, Gebühr, Zahlungseingang und Abgleichstatus.",
+        description: "Einzahlungen inklusive Zahlungsweg, Gebühr, Zahlungseingang und Bestätigungsstatus.",
         fileName: "einzahlungen",
       },
       withdrawals: {
@@ -746,7 +746,7 @@ export const de = {
     },
 
     review: {
-      reconcile: "Abgleichen",
+      reconcile: "Bestätigen",
       approve: "Genehmigen",
       reject: "Ablehnen",
       cancelDeposit: "Stornieren",
@@ -754,7 +754,7 @@ export const de = {
       noteLabel: "Notiz",
       receivedOnLabel: "Zahlungseingang am",
       processing: "Wird verarbeitet …",
-      depositReconciled: "Einzahlung abgeglichen und gutgeschrieben.",
+      depositReconciled: "Einzahlung bestätigt und gutgeschrieben.",
       depositRejected: "Einzahlung storniert.",
       withdrawalApproved: "Auszahlung genehmigt und abgebucht.",
       withdrawalRejected: "Auszahlung abgelehnt, der reservierte Betrag ist wieder frei.",
@@ -945,7 +945,7 @@ export const de = {
       lastChanged: (date: string) => `Zuletzt geändert: ${date}`,
       depositsOpenLabel: "Pool nimmt Einzahlungen an",
       depositsOpenHint:
-        "Ist der Pool geschlossen, können Anleger keine neuen Einzahlungen buchen. Offene Einzahlungen lassen sich weiter abgleichen, Auszahlungen sind immer möglich.",
+        "Ist der Pool geschlossen, können Anleger keine neuen Einzahlungen buchen. Offene Einzahlungen lassen sich weiterhin bestätigen, Auszahlungen sind immer möglich.",
       depositLimits: "Einzahlungen (EUR)",
       withdrawalLimits: "Auszahlungen (EUR)",
       minimum: "Mindestbetrag",
@@ -1061,7 +1061,7 @@ export const de = {
       "returns.booked": "Monatsrendite verbucht",
     } satisfies Record<InvestorNotificationType, string>,
     depositReconciled: (amount: string, reference: string) =>
-      `Ihre Einzahlung ${reference} ist abgeglichen: ${amount} gutgeschrieben.`,
+      `Ihre Einzahlung ${reference} ist bestätigt: ${amount} gutgeschrieben.`,
     depositRejected: (reference: string) => `Ihre Einzahlung ${reference} wurde storniert.`,
     withdrawalApproved: (amount: string, reference: string) =>
       `Ihre Auszahlung ${reference} über ${amount} wurde genehmigt und wird überwiesen.`,
@@ -1102,7 +1102,7 @@ export const de = {
       "auth.login_failed": "Fehlgeschlagene Anmeldung",
       "auth.logout": "Abmeldung",
       "deposit.created": "Einzahlung gebucht",
-      "deposit.reconciled": "Einzahlung abgeglichen",
+      "deposit.reconciled": "Einzahlung bestätigt",
       "deposit.rejected": "Einzahlung storniert",
       "withdrawal.requested": "Auszahlung beantragt",
       "withdrawal.approved": "Auszahlung genehmigt",
@@ -1259,7 +1259,7 @@ export const de = {
     PERIOD_OUT_OF_ORDER:
       "Monate werden lückenlos der Reihe nach verbucht. Bitte wählen Sie den nächsten offenen Monat.",
     UNRECONCILED_DEPOSITS:
-      "Noch nicht abgeglichene Einzahlungen könnten in diesem Monat Rendite erhalten. Bitte gleichen Sie diese zuerst ab oder stornieren Sie sie.",
+      "Noch nicht bestätigte Einzahlungen könnten in diesem Monat Rendite erhalten. Bitte bestätigen oder stornieren Sie diese zuerst.",
     PREVIEW_OUTDATED: "Die Daten haben sich seit der Vorschau geändert. Bitte berechnen Sie die Vorschau neu.",
     WRONG_PASSWORD: "Das aktuelle Passwort ist nicht korrekt.",
     ACCOUNT_DEACTIVATED: "Dieses Konto wurde deaktiviert. Bitte wenden Sie sich an die Pool-Verwaltung.",

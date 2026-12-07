@@ -1,11 +1,11 @@
 # Bitcoin Magazin Pool – Investment Pool Platform
 
-A full-stack investment-pool platform. Registration is open to new investors with an optional referral ID. Investors can sign in, deposit funds, request withdrawals and follow every money movement with a running balance. Admins manage investor accounts (create, edit, deactivate / activate), reconcile deposits, approve withdrawals, export CSV reports, manage the notices on the public News page and review an immutable activity log. **The user interface is German by default, with an English option** (DE | EN switch in the header and on the login page). A small public website (start page, news, contact, Impressum, privacy policy) sits in front of the sign-in.
+A full-stack investment-pool platform. Registration is open to new investors with an optional referral ID. Investors can sign in, deposit funds, request withdrawals and follow every money movement with a running balance. Admins manage investor accounts (create, edit, deactivate / activate), confirm deposits, approve withdrawals, export CSV reports, manage the notices on the public News page and review an immutable activity log. **The user interface is German by default, with an English option** (DE | EN switch in the header and on the login page). A small public website (start page, news, contact, Impressum, privacy policy) sits in front of the sign-in.
 
 | Investor | Admin |
 | --- | --- |
 | Register at `/register` for immediate access, or sign in to an existing account at `/login` with the email address or the investor ID (e.g. `01SK04`, any letter case). The welcome popup leads to the first deposit. | Pool overview (volume, open items) with the approval queue: one card per investor, newest request first; several requests show as one card with their count, opening all of them in a grid |
-| Dashboard with live balance, returns and withdrawable amount | Reconcile deposits with their receipt date, or cancel them |
+| Dashboard with live balance, returns and withdrawable amount | Confirm deposits with their receipt date, or cancel them |
 | Deposits by bank transfer, crypto or exchange (`1.234,56` in German, `1,234.56` in English) | Approve or reject withdrawals (with 7-day payout deadline) |
 | Withdrawals to an IBAN, a wallet or an exchange, with live fee preview | Book the monthly result for every investor, with preview |
 | [Fixed Incomes](#fixed-incomes) offers, transfer requests and booking status | Create and edit offers, manage visibility, process transfers and credit maturity payouts |
@@ -22,7 +22,7 @@ A full-stack investment-pool platform. Registration is open to new investors wit
 
 Transaction codes identify how money moved. **B** means a bank transfer (SEPA), **C** a crypto wallet, **E** an exchange, and **I** an internal pool booking, including investor transfers, rewards and partner commissions. Fees and reversals carry the original payment code. Investor and admin histories show the code alongside the method name. Monthly statements and their CSV exports show the code next to each itemized amount.
 
-SEPA deposits range from €800 to €1,000 for a new investor and €100 to €1,000 after the first reconciled deposit or incoming client transfer. The table lists the supported destinations and assets.
+SEPA deposits range from €800 to €1,000 for a new investor and €100 to €1,000 after the first confirmed deposit or incoming client transfer. The table lists the supported destinations and assets.
 
 | Method | Deposit | Payout |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ After migration `0023`, preview a reviewed private statement file with `npx tsx 
 
 ### Partner commissions
 
-The assignment takes effect when the next positive standard or fixed-pool reward is posted. Earlier rewards stay as booked. On a €100 reward, the investor keeps €100 and the direct partner receives a separate €15 ledger credit. The system rounds the commission down to the cent and links it to the reward. Returning principal and paying a commission do not trigger another commission.
+The assignment takes effect when the next positive standard or fixed-pool reward is posted. Earlier rewards stay as booked. The direct partner receives **15 %** of a standard-pool monthly return and **10 %** of a Fixed Incomes (FIX) return, which is booked when the FIX term matures. On a €100 monthly return, the investor keeps €100 and the direct partner receives a separate €15 ledger credit; on €1,000 of FIX returns, the partner receives €100. The rates are set in `src/lib/partner-commission.ts`. The system rounds the commission down to the cent and links it to the reward. Returning principal and paying a commission do not trigger another commission.
 
 #### How clients gain partners
 
@@ -225,8 +225,8 @@ Signing in shows the popup again until the investor has started a first deposit.
 
 ## Approval queue on the admin overview
 
-Open withdrawals and unreconciled deposits appear as **one card per investor**, the investor with the newest request first (at most 8 cards).
-- **One request:** its card keeps its own controls: reconcile with the receipt date, approve, reject or cancel.
+Open withdrawals and unconfirmed deposits appear as **one card per investor**, the investor with the newest request first (at most 8 cards).
+- **One request:** its card keeps its own controls: confirm with the receipt date, approve, reject or cancel.
 - **Several requests:** they show as one card with a count badge, the deposit and withdrawal totals, the most urgent payout deadline and "Alle N anzeigen". A click opens a popup that fades and scales in, with all of the investor's requests popping into a grid one after another (3 columns on wide screens, 1 on phones), each with its own controls.
 - **Deciding requests in the popup:** the popup stays open and the count updates. When only one request is left, the investor's card turns back into a normal card.
 - The overview loads up to 200 open requests of each kind for this, so the counts are complete in practice. Without motion (reduced-motion setting) the popup simply appears.
@@ -237,8 +237,8 @@ All balances are derived from an **append-only ledger**. Every movement is one i
 
 | Action | Ledger effect | Status |
 | --- | --- | --- |
-| Investor submits a deposit | none – shown as "awaiting reconciliation" | `pending` |
-| Admin reconciles the deposit, entering the receipt date | `+amount` (deposit) and `−fee` (deposit_fee) | `reconciled` |
+| Investor submits a deposit | none – shown as "awaiting confirmation" | `pending` |
+| Admin confirms the deposit, entering the receipt date | `+amount` (deposit) and `−fee` (deposit_fee) | `reconciled` |
 | Admin cancels the deposit (funds never arrived) | none | `rejected` |
 | Investor requests a withdrawal | none – payout + fee are **reserved** (no longer available) | `pending` |
 | Admin approves the withdrawal (payout sent) | `−payout` (withdrawal) and `−fee` (withdrawal_fee) | `approved` |
@@ -251,6 +251,8 @@ All balances are derived from an **append-only ledger**. Every movement is one i
 | Investor confirms a transfer to another client ID | Debit the sender (`transfer_out`) and credit the recipient (`transfer_in`) in one transaction | Booked immediately |
 | A linked investor earns a positive reward | Credit the direct partner (`partner_commission`) and reference the original reward | Booked with the reward when the commission reaches one cent |
 
+The interface calls this step **Confirm** (German: **Bestätigen**). The status column shows the stored database values, so a confirmed deposit is still saved as `reconciled` and its activity entry as `deposit.reconciled`.
+
 Fee entries are only written when the fee is above zero (crypto is free). Investors see open deposits and withdrawals under "Offene Vorgänge" and on the dashboard. The available withdrawal balance deducts locked capital, pending withdrawal amounts and fees, pending Fixed Incomes transfers, and any active €1,000 standard-pool reserve.
 
 **Items from before the approval rule.** Before migration `0005` (2026-11-23), deposits and withdrawals were booked on submission. The migration records those postings in `deposits.credited_at` and `withdrawals.debited_at` so approval cannot post them twice. Rejection posts the reversal (`deposit_reversal`, `−(amount − fee)`) or refund (`withdrawal_reversal`, `+(payout + fee)`). An admin can reverse an older credited deposit only if the remaining balance covers pending withdrawals, pending Fixed Incomes transfers and any active standard-pool reserve.
@@ -260,7 +262,7 @@ Guarantees:
 - **Atomic posting.** `postLedgerEntries()` in `src/server/services/ledger.ts` locks the affected accounts, writes the ledger entries and updates the balances in one transaction. Withdrawal requests check earlier reservations under the same account lock so concurrent requests cannot reserve the same funds twice.
 - **Immutable history.** PostgreSQL triggers block `UPDATE`, `DELETE` and `TRUNCATE` on `ledger_entries` and `audit_logs`. Corrections are always new reversal entries.
 - **No double bookings.** Each form carries an idempotency key, so a double click or a retried request books only once.
-- **Database constraints as a safety net.** Each ledger entry references exactly one deposit, withdrawal, booked month, Fixed Incomes booking, client transfer or source reward. Balances cannot be negative, transaction amounts must be positive, and each account receives at most one standard-pool return per month. A reconciled deposit is always credited and an approved withdrawal always debited.
+- **Database constraints as a safety net.** Each ledger entry references exactly one deposit, withdrawal, booked month, Fixed Incomes booking, client transfer or source reward. Balances cannot be negative, transaction amounts must be positive, and each account receives at most one standard-pool return per month. A confirmed deposit is always credited and an approved withdrawal always debited.
 - **Consistency check.** The query below should always return `true`:
 
   ```sql
@@ -268,7 +270,7 @@ Guarantees:
   FROM accounts a;
   ```
 
-> Deposits are credited when the admin reconciles them and withdrawals debited when the admin approves them; the investor's open dashboard shows the new balance within about a second of that decision (live update, see below), and every later page load shows it too. Returns and the minimum term are driven by the receipt date the admin enters when reconciling, and a withdrawal stops earning on the day it is requested, even though it is debited later.
+> Deposits are credited when the admin confirms them and withdrawals debited when the admin approves them; the investor's open dashboard shows the new balance within about a second of that decision (live update, see below), and every later page load shows it too. Returns and the minimum term are driven by the receipt date the admin enters when confirming, and a withdrawal stops earning on the day it is requested, even though it is debited later.
 
 ## Balance rules
 
@@ -286,7 +288,7 @@ Fees are always rounded **down** to the cent, which reproduces the reference fig
 
 ### Minimum term
 
-A standard-pool deposit’s credited amount unlocks **60 days after its receipt date**. For an older deposit credited before reconciliation, the app uses its booking date until the receipt date is recorded. Withdrawals and Fixed Incomes transfers can use unlocked funds after outstanding reservations are deducted. A withdrawal and its fee must both fit within the available balance.
+A standard-pool deposit’s credited amount unlocks **60 days after its receipt date**. For an older deposit credited before confirmation, the app uses its booking date until the receipt date is recorded. Withdrawals and Fixed Incomes transfers can use unlocked funds after outstanding reservations are deducted. A withdrawal and its fee must both fit within the available balance.
 
 ### Monthly returns
 
@@ -304,7 +306,7 @@ Each account receives `result × Σ(earning capital per day) ÷ days in month`, 
 Safeguards when booking:
 
 - Months are booked once, in order and without gaps, and only after they have ended. The very first booking may pick any ended month since the first deposit.
-- A month can't be booked while an unreconciled deposit could still earn in it (booked at least 7 days before month end).
+- A month can't be booked while an unconfirmed deposit could still earn in it (booked at least 7 days before month end).
 - Withdrawals still awaiting a decision count as paid out; the preview warns about them. A withdrawal rejected only after its month was booked doesn't change that month (booked entries are immutable), so decide open withdrawals before booking where possible.
 - Booking recalculates under lock and stops if the total differs from the confirmed preview.
 - Deactivated investors earn and lose nothing from the day of deactivation up to the day before they are activated again (deactivated on the 10th, activated on the 20th → no result for the 10th–19th). The periods come from the activity log's deactivation/activation entries; the preview marks affected investors with the number of days.
@@ -363,7 +365,7 @@ Admins manage investors on **Anleger / Investors** (`/admin/investors`). They ca
 - **Investor ID, name and email** can only be changed by the admin on the investor edit page (`/admin/investors/<id>/edit`, reached from the Investors list or the view page). Investors who need a change contact the admin; there is no request workflow. A change does not sign the investor out.
 - **Forgotten password:** the app sends no email. The admin sets a new password on the investor edit page; it replaces the old one at once, signs the investor out everywhere and stays valid until the investor changes it on their profile.
 - **Creating investors:** admins can create an account directly with "Neuer Anleger" on the Investors list. Enter a name, email, optional investor ID, optional referring investor’s ID and a starting password (at least 10 characters). The investor gets the investor ID (random if left empty) and a zero-balance account, and the admin passes the email and starting password on. Logged as `user.created`.
-- **Deactivate / activate:** in the Investors list or on the investor edit page (there with an optional note for the activity log). A deactivated investor is signed out everywhere and cannot sign in (with the right password they see "account deactivated", with a wrong one the usual generic error). The balance stays, but it **earns no return and takes no loss** from the day of deactivation until the day the investor is activated again (see Monthly returns); open deposits and withdrawals can still be reconciled, approved or rejected, and the investor can withdraw again once activated. Activating restores sign-in with the existing password and returns from that day. The Investors list shows all investors by default (tabs: All / Active / Deactivated); searches, such as from the top bar, cover all unless a tab is chosen. The admin overview counts active investors only; the balances CSV has a status column. Admin accounts can never be deactivated (database check).
+- **Deactivate / activate:** in the Investors list or on the investor edit page (there with an optional note for the activity log). A deactivated investor is signed out everywhere and cannot sign in (with the right password they see "account deactivated", with a wrong one the usual generic error). The balance stays, but it **earns no return and takes no loss** from the day of deactivation until the day the investor is activated again (see Monthly returns); open deposits and withdrawals can still be confirmed, approved or rejected, and the investor can withdraw again once activated. Activating restores sign-in with the existing password and returns from that day. The Investors list shows all investors by default (tabs: All / Active / Deactivated); searches, such as from the top bar, cover all unless a tab is chosen. The admin overview counts active investors only; the balances CSV has a status column. Admin accounts can never be deactivated (database check).
 - The admin's own email and name are not editable in the UI. The seed never changes an existing admin's password, so `ADMIN_PASSWORD` does not conflict with a password changed on `/admin/profile`.
 - **Updating an existing installation:** run `npm run db:migrate` immediately after updating the code. Until it has run, sign-in and the admin pages fail with `column "investor_code" does not exist` or `column "deactivated_at" does not exist`. Compose runs it through the `migrate` service. Migration `0003` adds `users.investor_code` and assigns a code to every existing investor; `0004` adds `users.deactivated_at` (every existing investor stays active); `0005` adds `deposits.credited_at` and `withdrawals.debited_at` for approval-only booking (all existing items count as already booked). `0006` widens `users.investor_code` to 20 characters and replaces the `01GR01` format check with the free-form rule (existing IDs are kept). Until it has run, saving an ID longer than 6 characters or outside the old shape fails with a database error. `0007` creates `news_entries` with the 49 existing notices; until it has run, the start page and `/news` fail with `relation "news_entries" does not exist`.
 
@@ -392,7 +394,7 @@ If another admin saves the same page while you are editing, the app rejects your
 
 ## Real-time notifications and live balances
 
-- **Investors:** as soon as the admin reconciles or cancels one of their deposits, approves or rejects a withdrawal, or books a monthly return, the investor's open dashboard and ledger reload their data by themselves and a toast says what happened ("Ihre Einzahlung … ist abgeglichen: 980,00 € gutgeschrieben"). The balance therefore changes on screen within about a second of the admin's decision, without a refresh. Each investor receives only events about their own account; a booked month only reaches investors who received a return, with their own amount. Deposit and withdrawal pages show the toast but don't reload, so an open form keeps its state (and its idempotency key). The dashboard's 30-second refresh stays as a fallback.
+- **Investors:** as soon as the admin confirms or cancels one of their deposits, approves or rejects a withdrawal, or books a monthly return, the investor's open dashboard and ledger reload their data by themselves and a toast says what happened ("Ihre Einzahlung … ist bestätigt: 980,00 € gutgeschrieben"). The balance therefore changes on screen within about a second of the admin's decision, without a refresh. Each investor receives only events about their own account; a booked month only reaches investors who received a return, with their own amount. Deposit and withdrawal pages show the toast but don't reload, so an open form keeps its state (and its idempotency key). The dashboard's 30-second refresh stays as a fallback.
 - **Admins:** The bell uses the admin’s selected website language. For an independent signup it displays **No referrer** in English or **Ohne Empfehlung** in German. Select a registration alert to open the new investor’s profile. Every new public investor registration, withdrawal request and deposit appears at once in the admin area. A toast pops up, the bell in the top bar counts unread events, and its panel lists the latest ones with a link to the queue or the investor. On the overview, the queues and the investor list, the page data also reloads, so a new request appears at the top of the approval queue without a manual refresh. Pages with forms (new investor, monthly result) are not reloaded.
 - **How:** writing the activity-log entry for one of these events also sends a PostgreSQL `NOTIFY` inside the same transaction, so a booking that fails or a repeated form submit never notifies. Each server process keeps one `LISTEN` connection and passes events to the open pages through Server-Sent Events: `GET /api/admin/notifications` (admins only) and `GET /api/investor/notifications` (the signed-in investor only; the recipient is resolved on the server from the deposit, withdrawal or return booking, never from the request). The browser reconnects on its own (the server ends each stream after 4 minutes, so the session is checked again) and missed events are replayed from the activity log. The bell's read marker is stored per browser.
 - **Fallback:** if the stream can't connect, the panel shows "Getrennt" and the overview keeps refreshing every 30 seconds as before.
@@ -543,7 +545,7 @@ docker compose run --rm migrate npm run db:seed:demo   # Docker
 ```
 
 It adds six demo investors (`anna.becker@example.com` … `felix.neumann@example.com`). Their password is `DEMO_PASSWORD` from the environment, or `demo-investor-2026` if not set. The data covers:
-- four months of reconciled deposits and two paid-out withdrawals;
+- four months of confirmed deposits and two paid-out withdrawals;
 - four booked months, one of them a loss;
 - open requests for the approval queue, with one investor having three so the queue groups them;
 - a deactivated investor;

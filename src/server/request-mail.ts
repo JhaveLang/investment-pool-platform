@@ -125,7 +125,7 @@ export async function sendRequestMail(
     `Betrag: ${format.currency(amountCents)}`,
     `Zahlungsweg: ${paymentLabel(de.paymentMethods, method, request.asset)}`,
     `Gebühr: ${format.currency(feeCents)}`,
-    deposit ? `Gutschrift nach Abgleich: ${format.currency(amountCents - feeCents)}`
+    deposit ? `Gutschrift nach Bestätigung: ${format.currency(amountCents - feeCents)}`
       : `Gesamtbelastung bei Freigabe: ${format.currency(amountCents + feeCents)}`,
   ];
   const lines = [title, `Anleger: ${investor.fullName} (${investor.email ?? "keine E-Mail-Adresse hinterlegt"})`, ...details];
@@ -139,7 +139,7 @@ export async function sendRequestMail(
     `Guten Tag ${investor.fullName},`,
     "",
     deposit
-      ? "Ihre Einzahlungsanfrage ist bei uns eingegangen. Wir gleichen sie mit dem Zahlungseingang ab und informieren Sie per E-Mail über das Ergebnis."
+      ? "Ihre Einzahlungsanfrage ist bei uns eingegangen. Wir bestätigen sie nach Prüfung des Zahlungseingangs und informieren Sie per E-Mail über das Ergebnis."
       : "Wir haben Ihren Auszahlungsantrag erhalten. Der Auszahlungsbetrag und die anfallende Gebühr sind auf Ihrem Konto reserviert. Sobald wir den Antrag geprüft haben, erhalten Sie eine E-Mail.",
     "",
     ...details,
