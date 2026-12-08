@@ -1,5 +1,5 @@
 import { PoolSettingsForm } from "@/components/admin/pool-settings-form";
-import { AddDepositAccountButton, DepositAccountsManager } from "@/components/admin/deposit-accounts-manager";
+import { DepositAccountsManager } from "@/components/admin/deposit-accounts-manager";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -35,7 +35,7 @@ export default async function AdminPoolPage() {
         </CardContent>
       </Card>
       <Card className="mt-6 w-full min-w-0">
-        <CardHeader title={messages.receiving.title} description={messages.receiving.description} icon="wallet" action={<AddDepositAccountButton />} />
+        <CardHeader title={messages.receiving.title} description={messages.receiving.description} icon="wallet" />
         <CardContent>
           <DepositAccountsManager accounts={depositAccounts} usedIds={[...usedIds]} />
         </CardContent>

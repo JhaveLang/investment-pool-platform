@@ -6,9 +6,9 @@ import { depositAccounts, deposits } from "@/server/db/schema";
 
 /** The pool's deposit accounts in display order; investors only ever get the active ones. */
 export async function listDepositAccounts(options: { activeOnly?: boolean } = {}): Promise<DepositAccount[]> {
-  const { id, kind, label, accountHolder, iban, accountNumber, bic, bankName, asset, walletAddress, memo, note, active, sortOrder } = depositAccounts;
+  const { id, kind, label, accountHolder, iban, accountNumber, bic, bankName, asset, walletAddress, memo, note, logo, active, sortOrder } = depositAccounts;
   return getDb()
-    .select({ id, kind, label, accountHolder, iban, accountNumber, bic, bankName, asset, walletAddress, memo, note, active, sortOrder })
+    .select({ id, kind, label, accountHolder, iban, accountNumber, bic, bankName, asset, walletAddress, memo, note, logo, active, sortOrder })
     .from(depositAccounts)
     .where(options.activeOnly ? eq(depositAccounts.active, true) : undefined)
     .orderBy(asc(depositAccounts.kind), asc(depositAccounts.sortOrder), asc(depositAccounts.label), asc(depositAccounts.createdAt));

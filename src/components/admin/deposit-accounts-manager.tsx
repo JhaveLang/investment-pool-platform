@@ -15,7 +15,8 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useMessages } from "@/i18n/client";
 import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-state";
-import type { DepositAccount } from "@/lib/deposit-accounts";
+import { LOGO_TYPES, type DepositAccount } from "@/lib/deposit-accounts";
+import { AccountLogo } from "@/components/transactions/account-logo";
 import { formatIban } from "@/lib/iban";
 import { coinLabel, DEPOSIT_COINS } from "@/lib/payment-rails";
 
@@ -76,6 +77,19 @@ function DepositAccountForm({ account, onSaved }: { account?: DepositAccount; on
             required={bankFormat === "account"} autoComplete="off" spellCheck={false} defaultValue={value("bic")} error={errors.bic} />
           <FormField name="bankName" id={`deposit-bank-${id}`} label={bankFormat === "iban" ? text.bankName : messages.savedMethods.bankName} maxLength={120}
             required={bankFormat === "account"} autoComplete="off" defaultValue={value("bankName")} error={errors.bankName} />
+          <div>
+            <label htmlFor={`deposit-logo-${id}`} className={labelStyles}>{text.logo}</label>
+            <div className="flex items-center gap-3">
+              {account?.logo ? <AccountLogo account={account} className="size-10" /> : null}
+              <input id={`deposit-logo-${id}`} name="logo" type="file" accept={LOGO_TYPES.join(",")}
+                aria-describedby={`deposit-logo-${id}-hint`} className="min-w-0 text-sm text-muted file:mr-3 file:rounded-xs file:border-0 file:bg-accent-400 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-accent-ink" />
+            </div>
+            <p id={`deposit-logo-${id}-hint`} className="mt-1 text-xs text-subtle">{text.logoHint}</p>
+            {account?.logo ? (
+              <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" name="removeLogo" />{text.logoRemove}</label>
+            ) : null}
+            {errors.logo ? <p role="alert" className="mt-1 text-sm text-loss">{errors.logo}</p> : null}
+          </div>
         </>
       ) : (
         <>
@@ -145,15 +159,18 @@ export function DepositAccountsManager({ accounts, usedIds }: { accounts: Deposi
   const used = new Set(usedIds);
   return (
     <div className="space-y-5">
-      <p className="text-sm text-muted">{text.securityNote}</p>
+      {/* The add button sits beside the note on adding and changing accounts. */}
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-sm text-muted">{text.securityNote}</p>
+        <div className="shrink-0"><AddDepositAccountButton /></div>
+      </div>
       {accounts.length === 0 ? <p className="rounded-lg bg-well p-4 text-sm text-muted">{text.empty}</p> : (
         <ul className="divide-y divide-line rounded-lg ring-1 ring-line">
           {accounts.map((account) => (
             <li key={account.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
-              <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", account.active ? "bg-accent-400/10 text-accent-400" : "bg-overlay text-subtle")}>
-                <Icon name={account.kind === "bank" ? "bank" : "wallet"} className="size-5" />
-              </span>
-              <div className="min-w-0 flex-1">
+              <AccountLogo account={account} muted={!account.active} className={cn("size-10", !account.active && "opacity-60")} />
+              {/* At least 12rem for the name and details, so on phones the buttons wrap below instead of squeezing them. */}
+              <div className="min-w-48 flex-1">
                 <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
                   {account.label}
                   <Badge tone={account.active ? "success" : "neutral"}>{account.active ? text.statusActive : text.statusInactive}</Badge>

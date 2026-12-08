@@ -5,6 +5,7 @@ import { SITE } from "@/config/site";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
 import { useMessages } from "@/i18n/client";
+import { AccountLogo } from "./account-logo";
 import type { DepositAccount } from "@/lib/deposit-accounts";
 import { formatIban } from "@/lib/iban";
 import { coinLabel } from "@/lib/payment-rails";
@@ -47,7 +48,7 @@ export function DepositAccountBox({ account, reference }: DepositAccountBoxProps
   return (
     <section aria-label={text.payTitle} className="rounded-lg bg-well p-4">
       <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-fg">
-        <Icon name={account.kind === "bank" ? "bank" : "wallet"} className="size-4 text-accent-400" />
+        <AccountLogo account={account} className="size-6" />
         {text.payTitle}
       </p>
       <p className="mt-1 text-sm text-muted">{text.toAccount(account.label)}{reference ? ` · ${text.payAfterSubmit}` : ""}</p>

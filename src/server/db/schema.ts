@@ -247,6 +247,8 @@ export const depositAccounts = pgTable("deposit_accounts", {
   memo: varchar("memo", { length: 64 }),
   /** Optional hint for investors, e.g. "max. 1.100 € pro Monat". */
   note: varchar("note", { length: 300 }),
+  /** The bank's logo uploaded by the admin, as a data URL (PNG, JPEG, WebP or SVG, at most 64 KB); wallets use the coin's logo. */
+  logo: text("logo"),
   active: boolean("active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: createdAt(),

@@ -19,6 +19,7 @@ import { CoinField } from "./coin-field";
 import { AmountField } from "./amount-field";
 import { Breakdown, ProjectedBalance } from "./breakdown";
 import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
+import { AccountLogo } from "./account-logo";
 import { DepositAccountBox } from "./deposit-account-box";
 
 const QUICK_ADDS = [100_000, 500_000, 1_000_000];
@@ -99,8 +100,8 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
                   isSelected ? "bg-accent-400 text-accent-ink ring-accent-400" : "bg-raised text-fg ring-transparent hover:bg-overlay",
                 )}>
                   <input type="radio" name="depositAccountId" value={option.id} checked={isSelected} onChange={() => setChosenId(option.id)} className="sr-only" />
-                  <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", isSelected ? "bg-white/15" : "bg-overlay text-muted")}>
-                    <Icon name={option.kind === "bank" ? "bank" : "wallet"} className="size-5" />
+                  <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", isSelected ? "bg-white/90" : "bg-overlay")}>
+                    <AccountLogo account={option} className="size-9" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-display text-[15px] font-semibold">{option.label}</span>

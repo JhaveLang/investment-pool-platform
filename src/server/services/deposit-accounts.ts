@@ -7,9 +7,13 @@ import { depositAccounts, deposits } from "@/server/db/schema";
 import { recordAudit } from "./audit";
 
 /** What the admin enters, normalised by `depositAccountSchema`. */
-export type DepositAccountInput =
+export type DepositAccountInput = (
   | { kind: "bank"; label: string; note: string | null; accountHolder: string; iban: string | null; accountNumber: string | null; bic: string | null; bankName: string | null }
-  | { kind: "wallet"; label: string; note: string | null; asset: string; walletAddress: string; memo: string | null };
+  | { kind: "wallet"; label: string; note: string | null; asset: string; walletAddress: string; memo: string | null }
+) & {
+  /** A new bank logo (data URL), `null` to remove it, `undefined` to keep the current one. Wallets never keep one. */
+  logo?: string | null;
+};
 
 export type DepositAccountChange = { action: "added" | "updated" | "activated" | "deactivated" | "deleted"; account: string; previous?: string };
 
@@ -17,9 +21,10 @@ type Actor = { adminId: string; ipAddress: string | null };
 
 function columns(input: DepositAccountInput) {
   const empty = { accountHolder: null, iban: null, accountNumber: null, bic: null, bankName: null, asset: null, walletAddress: null, memo: null };
-  return input.kind === "bank"
+  const logo = input.kind === "wallet" ? { logo: null } : input.logo === undefined ? {} : { logo: input.logo };
+  return { ...logo, ...(input.kind === "bank"
     ? { ...empty, kind: input.kind, label: input.label, note: input.note, accountHolder: input.accountHolder, iban: input.iban, accountNumber: input.accountNumber, bic: input.bic, bankName: input.bankName }
-    : { ...empty, kind: input.kind, label: input.label, note: input.note, asset: input.asset, walletAddress: input.walletAddress, memo: input.memo };
+    : { ...empty, kind: input.kind, label: input.label, note: input.note, asset: input.asset, walletAddress: input.walletAddress, memo: input.memo }) };
 }
 
 /** Adds an account at the end of its kind's list. */

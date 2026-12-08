@@ -16,9 +16,15 @@ export type DepositAccount = {
   walletAddress: string | null;
   memo: string | null;
   note: string | null;
+  /** Uploaded bank logo (data URL); wallets show the coin's logo. */
+  logo: string | null;
   active: boolean;
   sortOrder: number;
 };
+
+/** Bank logos the admin may upload: small images only, stored with the account. */
+export const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"] as const;
+export const MAX_LOGO_BYTES = 64 * 1024;
 
 /** SWIFT/BIC: bank (4 letters), country (2), location (2), optional branch (3), e.g. COBADEFFXXX. */
 export const BIC_PATTERN = /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/;

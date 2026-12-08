@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { CoinLogo, hasCoinLogo } from "@/components/ui/coin-logo";
 import { buttonStyles } from "@/components/ui/button";
 import { useMessages } from "@/i18n/client";
 import type { FieldErrors } from "@/lib/action-state";
@@ -60,7 +61,9 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
               )}>
                 <input type="radio" name="paymentMethodId" value={method.id} checked={isSelected} onChange={() => onChange(method.id)} className="sr-only" />
                 <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", isSelected ? "bg-white/15" : "bg-overlay text-muted")}>
-                  <Icon name={methodIcons[method.method]} className="size-5" />
+                  {method.method !== "bank_transfer" && hasCoinLogo(method.asset)
+                    ? <CoinLogo asset={method.asset} className="size-8" />
+                    : <Icon name={methodIcons[method.method]} className="size-5" />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-[15px] font-semibold">{payoutLabel(messages.paymentMethods, text.internationalBank, method)}</span>
