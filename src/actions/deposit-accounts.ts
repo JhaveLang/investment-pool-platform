@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getI18n } from "@/i18n/server";
 import { errorState, readFormText, successState, validationErrorState, type ActionState } from "@/lib/action-state";
-import { LOGO_TYPES, logoBytesMatch, MAX_LOGO_BYTES } from "@/lib/deposit-accounts";
+import { LOGO_TYPES, logoBytesMatch, MAX_LOGO_BYTES, parseAmountRange } from "@/lib/deposit-accounts";
+import { parseAmountToCents } from "@/lib/money";
 import { getSchemas } from "@/lib/validation";
 import { rateLimitedState, toErrorState } from "@/server/action-errors";
 import { requireAdmin } from "@/server/auth/guards";
@@ -20,7 +21,7 @@ import {
   type DepositAccountChange, type DepositAccountInput,
 } from "@/server/services/deposit-accounts";
 
-const FIELDS = ["kind", "label", "note", "accountHolder", "iban", "accountNumber", "bic", "bankName", "asset", "walletAddress", "memo"] as const;
+const FIELDS = ["kind", "label", "note", "accountHolder", "iban", "accountNumber", "bic", "bankName", "asset", "walletAddress", "memo", "minAmount", "maxAmount"] as const;
 
 /** After any change: alert the admin team and refresh the pages that show the accounts. */
 function announce(adminName: string, change: DepositAccountChange) {
@@ -56,12 +57,16 @@ export async function saveDepositAccountAction(id: string | null, _previousState
 
   const rateLimit = await consumeRateLimits([{ key: `deposit-accounts:user:${admin.id}`, rule: rateLimitRules.paymentMethodChangesPerUser }]);
   if (!rateLimit.allowed) return rateLimitedState(rateLimit, messages);
+  const range = parseAmountRange(values.minAmount, values.maxAmount, (text) => parseAmountToCents(text, locale));
+  if ("error" in range) {
+    return errorState(messages.errors.validation, { fieldErrors: { [range.field]: range.error === "order" ? messages.receiving.amountOrder : messages.receiving.amountInvalid }, values });
+  }
   const logo = await readLogo(formData, id === null);
   if (logo === "invalid-type" || logo === "too-large") {
     return errorState(messages.errors.validation, { fieldErrors: { logo: logo === "too-large" ? messages.receiving.logoTooLarge : messages.receiving.logoType }, values });
   }
   const { currentPassword, ...fields } = parsed.data;
-  const input = { ...fields, logo };
+  const input = { ...fields, logo, minAmountCents: range.minAmountCents, maxAmountCents: range.maxAmountCents };
   const [stored] = await getDb().select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, admin.id));
   if (!stored?.passwordHash || !(await verifyPassword(currentPassword, stored.passwordHash))) {
     return errorState(messages.errors.validation, { fieldErrors: { currentPassword: messages.domainErrors.WRONG_PASSWORD }, values });

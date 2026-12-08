@@ -10,7 +10,7 @@ import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-
 import { depositFeeCents, FEE_PERCENT } from "@/lib/fees";
 import { parseAmountToCents } from "@/lib/money";
 import type { AmountLimits } from "@/lib/pool-settings";
-import { accountsFor, type DepositAccount } from "@/lib/deposit-accounts";
+import { accountsFor, amountRangeLabel, type DepositAccount } from "@/lib/deposit-accounts";
 import { coinLabel } from "@/lib/payment-rails";
 import { cn } from "@/lib/cn";
 import type { PromoOffer } from "@/server/db/schema";
@@ -47,9 +47,19 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
   const [otherCoin, setOtherCoin] = useState(false);
   const [coin, setCoin] = useState(values.asset ?? "");
   const [chosenId, setChosenId] = useState(values.depositAccountId ?? "");
-  // Accounts for the chosen method and coin; one is preselected, several are a choice. None until a coin is chosen.
+  const amountCents = parseAmountToCents(amountText, locale);
+  // Accounts for the chosen method, coin and amount (an account with a deposit range shows only for amounts inside it);
+  // one is preselected, several are a choice. None until a coin is chosen.
   const coinChosen = method === "bank_transfer" || (Boolean(coin) && coin !== "other");
-  const accountOptions = coinChosen ? accountsFor(accounts, method, coin) : [];
+  const forMethod = coinChosen ? accountsFor(accounts, method, coin) : [];
+  const accountOptions = coinChosen ? accountsFor(accounts, method, coin, amountCents) : [];
+  const accountHint = forMethod.length > 0 && accountOptions.length === 0
+    ? (amountCents === null ? receivingText.enterAmountFirst : receivingText.noAccountForAmount)
+    : null;
+  const rangeOf = (option: (typeof accounts)[number]) => {
+    const range = amountRangeLabel(option, { upTo: receivingText.rangeUpTo, from: receivingText.rangeFrom });
+    return range ? receivingText.rangeLabel(range) : null;
+  };
   const selected = accountOptions.find((option) => option.id === chosenId) ?? (accountOptions.length === 1 ? accountOptions[0] : undefined);
   // After a deposit is recorded: where to send it, with its reference.
   const submitted = state.status === "success" ? state.data : undefined;
@@ -60,7 +70,6 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
     ? { minCents: selectedPromo.minDepositCents, maxCents: selectedPromo.maxDepositCents }
     : method === "bank_transfer" ? {minCents: Math.max(limits.minCents, existingInvestor ? 10_000 : 80_000), maxCents: Math.min(100_000, limits.maxCents)} : limits;
 
-  const amountCents = parseAmountToCents(amountText, locale);
   const feeCents = amountCents === null ? 0 : depositFeeCents(amountCents, method);
   const creditedCents = amountCents === null ? 0 : amountCents - feeCents;
 
@@ -88,6 +97,15 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
       />
       <p className="text-sm text-muted">{options.cap}</p>
       {method === "bank_transfer" ? <p className="text-sm text-muted">{existingInvestor ? options.existingSepa : options.newSepa}</p> : <CoinField deposit onOtherChange={setOtherCoin} onCoinChange={setCoin} value={values.asset} error={fieldErrors.asset} />}
+      <AmountField
+        label={text.amount}
+        value={amountText}
+        onChange={setAmountText}
+        limits={currentLimits}
+        quickAdds={QUICK_ADDS}
+        placeholder={text.amountPlaceholder}
+        error={fieldErrors.amount ?? fieldErrors.idempotencyKey}
+      />
       {coinChosen && accountOptions.length > 1 ? (
         <fieldset className="min-w-0">
           <legend className="label-caps mb-2 block text-muted">{receivingText.chooseAccount}</legend>
@@ -106,7 +124,7 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
                   <span className="min-w-0 flex-1">
                     <span className="block font-display text-[15px] font-semibold">{option.label}</span>
                     <span className={cn("block text-xs", !isSelected && "text-subtle")}>
-                      {[option.kind === "bank" ? option.bankName : option.asset ? coinLabel(option.asset) : null, option.note].filter(Boolean).join(" · ")}
+                      {[option.kind === "bank" ? option.bankName : option.asset ? coinLabel(option.asset) : null, rangeOf(option), option.note].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1", isSelected ? "ring-accent-ink" : "ring-line-strong")}>
@@ -123,16 +141,8 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
           {fieldErrors.depositAccountId ? <p role="alert" className="mt-2 text-sm text-loss">{fieldErrors.depositAccountId}</p> : null}
         </fieldset>
       ) : selected ? <input type="hidden" name="depositAccountId" value={selected.id} /> : null}
-      {coinChosen && !(submitted?.reference && submittedAccount?.id === selected?.id) && (selected || accountOptions.length === 0) ? <DepositAccountBox account={selected} /> : null}
-      <AmountField
-        label={text.amount}
-        value={amountText}
-        onChange={setAmountText}
-        limits={currentLimits}
-        quickAdds={QUICK_ADDS}
-        placeholder={text.amountPlaceholder}
-        error={fieldErrors.amount ?? fieldErrors.idempotencyKey}
-      />
+      {accountHint ? <p className="rounded-lg bg-well px-3.5 py-2.5 text-sm text-muted">{accountHint}</p> : null}
+      {coinChosen && !accountHint && !(submitted?.reference && submittedAccount?.id === selected?.id) && (selected || accountOptions.length === 0) ? <DepositAccountBox account={selected} /> : null}
       <Breakdown
         rows={[
           {

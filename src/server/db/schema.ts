@@ -249,6 +249,9 @@ export const depositAccounts = pgTable("deposit_accounts", {
   note: varchar("note", { length: 300 }),
   /** The bank's logo uploaded by the admin, as a data URL (PNG, JPEG, WebP or SVG, at most 64 KB); wallets use the coin's logo. */
   logo: text("logo"),
+  /** Optional deposit range: only deposits of at least / at most this amount are offered this account. */
+  minAmountCents: bigint("min_amount_cents", { mode: "number" }),
+  maxAmountCents: bigint("max_amount_cents", { mode: "number" }),
   active: boolean("active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: createdAt(),
@@ -262,6 +265,11 @@ export const depositAccounts = pgTable("deposit_accounts", {
       and ${table.asset} is null and ${table.walletAddress} is null and ${table.memo} is null)
     or (${table.kind} = 'wallet' and ${table.asset} is not null and ${table.walletAddress} is not null
       and ${table.accountHolder} is null and ${table.iban} is null and ${table.accountNumber} is null and ${table.bic} is null and ${table.bankName} is null)`,
+  ),
+  check(
+    "deposit_accounts_amount_range",
+    sql`(${table.minAmountCents} is null or ${table.minAmountCents} > 0) and (${table.maxAmountCents} is null or ${table.maxAmountCents} > 0)
+      and (${table.minAmountCents} is null or ${table.maxAmountCents} is null or ${table.minAmountCents} <= ${table.maxAmountCents})`,
   ),
 ]);
 

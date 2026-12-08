@@ -30,7 +30,7 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
   const paymentDetails = (deposit: RecentDeposit) => {
     if (!depositAccounts || deposit.status !== "pending") return null;
     // The account chosen with the deposit; for older deposits, the only active account for its method and coin.
-    const fallback = accountsFor(depositAccounts, deposit.method, deposit.asset);
+    const fallback = accountsFor(depositAccounts, deposit.method, deposit.asset, deposit.amountCents);
     const account = depositAccounts.find((candidate) => candidate.id === deposit.depositAccountId) ?? (fallback.length === 1 ? fallback[0] : undefined);
     return (
       <Popup

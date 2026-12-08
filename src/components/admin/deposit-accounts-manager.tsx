@@ -13,9 +13,9 @@ import { PasswordField } from "@/components/ui/password-field";
 import { Popup } from "@/components/ui/popup";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { useMessages } from "@/i18n/client";
+import { useLocale, useMessages } from "@/i18n/client";
 import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-state";
-import { LOGO_TYPES, type DepositAccount } from "@/lib/deposit-accounts";
+import { amountRangeLabel, LOGO_TYPES, type DepositAccount } from "@/lib/deposit-accounts";
 import { AccountLogo } from "@/components/transactions/account-logo";
 import { formatIban } from "@/lib/iban";
 import { coinLabel, DEPOSIT_COINS } from "@/lib/payment-rails";
@@ -42,6 +42,13 @@ function DepositAccountForm({ account, onSaved }: { account?: DepositAccount; on
   const [kind, setKind] = useState<"bank" | "wallet">((values.kind as "bank" | "wallet") || account?.kind || "bank");
   const [bankFormat, setBankFormat] = useState<"iban" | "account">(values.accountNumber || account?.accountNumber ? "account" : "iban");
   const id = account?.id ?? "new";
+  const locale = useLocale();
+  // A stored range as the admin types it: 75000 → "750,00" (German) or "750.00".
+  const amountInput = (cents: number | null | undefined) => {
+    if (cents === null || cents === undefined) return "";
+    const text = (cents / 100).toFixed(2);
+    return locale === "de" ? text.replace(".", ",") : text;
+  };
 
   return (
     // Keyed on success so a new account's form is cleared once it is saved.
@@ -106,6 +113,15 @@ function DepositAccountForm({ account, onSaved }: { account?: DepositAccount; on
             defaultValue={value("memo")} error={errors.memo} />
         </>
       )}
+      <div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField name="minAmount" id={`deposit-min-${id}`} label={text.minAmount} inputMode="decimal" autoComplete="off"
+            defaultValue={values.minAmount ?? amountInput(account?.minAmountCents)} error={errors.minAmount} />
+          <FormField name="maxAmount" id={`deposit-max-${id}`} label={text.maxAmount} inputMode="decimal" autoComplete="off"
+            defaultValue={values.maxAmount ?? amountInput(account?.maxAmountCents)} error={errors.maxAmount} />
+        </div>
+        <p className="mt-1 text-xs text-subtle">{text.amountRangeHint}</p>
+      </div>
       <FormField name="note" id={`deposit-note-${id}`} label={text.note} hint={text.noteHint} maxLength={300} defaultValue={value("note")} error={errors.note} />
       <PasswordField name="currentPassword" id={`deposit-password-${id}`} label={text.passwordLabel} autoComplete="current-password" required error={errors.currentPassword} />
       <SubmitButton pendingLabel={text.saving}>{text.save}</SubmitButton>
@@ -165,6 +181,10 @@ export function AddDepositAccountButton() {
 /** Admin, Pool page: the deposit accounts investors can choose, with edit, show/hide and delete (unused only). */
 export function DepositAccountsManager({ accounts, usedIds }: { accounts: DepositAccount[]; usedIds: string[] }) {
   const text = useMessages().receiving;
+  const rangeText = (account: DepositAccount) => {
+    const range = amountRangeLabel(account, { upTo: text.rangeUpTo, from: text.rangeFrom });
+    return range ? text.rangeLabel(range) : null;
+  };
   const used = new Set(usedIds);
   return (
     <div className="space-y-5">
@@ -188,7 +208,8 @@ export function DepositAccountsManager({ accounts, usedIds }: { accounts: Deposi
                   </p>
                   {/* Breaks at spaces first (IBAN groups); long wallet addresses still wrap anywhere. */}
                   <p className="reference mt-0.5 text-xs wrap-anywhere text-muted">{depositAccountDetails(account)}</p>
-                  {account.note ? <p className="mt-0.5 text-xs text-subtle">{account.note}</p> : null}
+                  {rangeText(account) ? <p className="mt-0.5 text-xs font-medium text-fg">{rangeText(account)}</p> : null}
+                {account.note ? <p className="mt-0.5 text-xs text-subtle">{account.note}</p> : null}
                 </div>
                 <div className="flex flex-wrap items-start gap-2">
                   <Popup title={text.editTitle(account.label)} trigger={text.edit} triggerClassName={buttonStyles({ size: "sm", variant: "secondary" })}>

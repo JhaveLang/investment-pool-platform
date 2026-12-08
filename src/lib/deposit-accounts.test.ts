@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { accountsFor, BIC_PATTERN, isDepositTarget, logoBytesMatch, maskDepositAccount, type DepositAccount } from "./deposit-accounts";
+import { accountsFor, amountRangeLabel, BIC_PATTERN, fitsAmount, isDepositTarget, logoBytesMatch, maskDepositAccount, parseAmountRange, type DepositAccount } from "./deposit-accounts";
 
-const base = { logo: null, accountHolder: null, iban: null, accountNumber: null, bic: null, bankName: null, asset: null, walletAddress: null, memo: null, note: null, active: true, sortOrder: 0 };
+const base = { logo: null, minAmountCents: null, maxAmountCents: null, accountHolder: null, iban: null, accountNumber: null, bic: null, bankName: null, asset: null, walletAddress: null, memo: null, note: null, active: true, sortOrder: 0 };
 const sepa: DepositAccount = { ...base, id: "a", kind: "bank", label: "EU-SEPA", accountHolder: "Pool GmbH", iban: "DE89370400440532013000" };
 const swift: DepositAccount = { ...base, id: "b", kind: "bank", label: "SWIFT 2", accountHolder: "Pool Ltd", accountNumber: "123456789", bic: "BOFAUS3NXXX", bankName: "Bank of America", active: false };
 const btc: DepositAccount = { ...base, id: "c", kind: "wallet", label: "Bitcoin", asset: "BTC", walletAddress: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh" };
@@ -58,5 +58,45 @@ describe("logoBytesMatch", () => {
     expect(logoBytesMatch("image/png", svg)).toBe(false);
     expect(logoBytesMatch("image/jpeg", png)).toBe(false);
     expect(logoBytesMatch("image/webp", jpeg)).toBe(false);
+  });
+});
+
+describe("deposit ranges", () => {
+  // The owner's setup: the first account for deposits up to 1.000 €, the second only for 400–750 €.
+  const first: DepositAccount = { ...sepa, id: "first", label: "Konto 1", maxAmountCents: 100_000 };
+  const second: DepositAccount = { ...sepa, id: "second", label: "Konto 2", minAmountCents: 40_000, maxAmountCents: 75_000 };
+  const both = [first, second];
+  const ids = (amountCents: number | null) => accountsFor(both, "bank_transfer", null, amountCents).map((account) => account.id);
+
+  it("shows the second account only for 400–750 € and the first up to 1.000 €", () => {
+    expect(ids(30_000)).toEqual(["first"]);
+    expect(ids(40_000)).toEqual(["first", "second"]);
+    expect(ids(75_000)).toEqual(["first", "second"]);
+    expect(ids(75_001)).toEqual(["first"]);
+    expect(ids(100_001)).toEqual([]);
+  });
+
+  it("offers no account with a range until the amount is known, and ignores ranges when no amount is given", () => {
+    expect(ids(null)).toEqual([]);
+    expect(accountsFor([sepa, second], "bank_transfer", null, null).map((account) => account.id)).toEqual(["a"]);
+    expect(accountsFor(both, "bank_transfer", null).map((account) => account.id)).toEqual(["first", "second"]);
+    expect(fitsAmount(sepa, null)).toBe(true);
+  });
+
+  it("describes the range for the admin, the investor and the activity log", () => {
+    expect(amountRangeLabel(second)).toBe("400–750 €");
+    expect(amountRangeLabel(first)).toBe("bis 1.000 €");
+    expect(amountRangeLabel({ minAmountCents: 40_050, maxAmountCents: null }, { upTo: "up to", from: "from" })).toBe("from 400,50 €");
+    expect(amountRangeLabel(sepa)).toBeNull();
+    expect(maskDepositAccount(second)).toBe("Konto 2 · Pool GmbH · DE89 •••• 3000 · Betrag 400–750 €");
+  });
+
+  it("reads the admin's range and reports unreadable amounts or a minimum above the maximum", () => {
+    const parse = (text: string) => (/^\d+(,\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text.trim().replace(",", ".")) * 100) : null);
+    expect(parseAmountRange("400", "750,00", parse)).toEqual({ minAmountCents: 40_000, maxAmountCents: 75_000 });
+    expect(parseAmountRange("", " ", parse)).toEqual({ minAmountCents: null, maxAmountCents: null });
+    expect(parseAmountRange("abc", "", parse)).toEqual({ field: "minAmount", error: "invalid" });
+    expect(parseAmountRange("", "0", parse)).toEqual({ field: "maxAmount", error: "invalid" });
+    expect(parseAmountRange("800", "750", parse)).toEqual({ field: "maxAmount", error: "order" });
   });
 });

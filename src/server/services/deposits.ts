@@ -47,12 +47,18 @@ function creditedCents(deposit: Deposit): number {
  * The pool account a deposit goes to: the investor's choice among the active accounts for this method and coin, the
  * only one when there is just one, or none when the pool has no account for it yet (the investor then asks the team).
  */
-async function resolveDepositAccount(tx: DbTransaction, method: PaymentMethod, asset: string | null, chosenId: string | null) {
+/**
+ * The account a deposit is sent to: the investor's choice, or the only one offered. Only accounts whose deposit range
+ * fits the amount are offered; when the method has accounts but none fits, the deposit is refused.
+ */
+async function resolveDepositAccount(tx: DbTransaction, method: PaymentMethod, asset: string | null, chosenId: string | null, amountCents: number) {
   const active = await tx.select().from(depositAccounts).where(eq(depositAccounts.active, true));
-  const available = accountsFor(active, method, asset);
+  const forMethod = accountsFor(active, method, asset);
+  const available = accountsFor(active, method, asset, amountCents);
+  if (forMethod.length > 0 && available.length === 0) throw new DomainError("DEPOSIT_ACCOUNT_AMOUNT");
   if (chosenId) {
     const chosen = available.find((candidate) => candidate.id === chosenId);
-    if (!chosen) throw new DomainError("DEPOSIT_ACCOUNT_REQUIRED");
+    if (!chosen) throw new DomainError(forMethod.some((candidate) => candidate.id === chosenId) ? "DEPOSIT_ACCOUNT_AMOUNT" : "DEPOSIT_ACCOUNT_REQUIRED");
     return chosen;
   }
   if (available.length > 1) throw new DomainError("DEPOSIT_ACCOUNT_REQUIRED");
@@ -81,7 +87,7 @@ export async function createDeposit(input: CreateDepositInput): Promise<Deposit 
       const minimum = await isExistingInvestor(tx, account.id) ? 10_000 : 80_000;
       if (input.amountCents < minimum || input.amountCents > 100_000) throw new DomainError("SEPA_RANGE");
     } else if (!DEPOSIT_COINS.some(coin => coin === input.asset)) throw new DomainError("ASSET_REQUIRED");
-    const target = await resolveDepositAccount(tx, input.method, input.asset ?? null, input.depositAccountId ?? null);
+    const target = await resolveDepositAccount(tx, input.method, input.asset ?? null, input.depositAccountId ?? null, input.amountCents);
     const fee = depositFeeCents(input.amountCents, input.method);
     await assertPrincipalRoom(tx, account.id, input.amountCents - fee);
     const [deposit] = await tx

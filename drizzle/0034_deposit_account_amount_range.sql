@@ -1,0 +1,4 @@
+ALTER TABLE "deposit_accounts" ADD COLUMN "min_amount_cents" bigint;--> statement-breakpoint
+ALTER TABLE "deposit_accounts" ADD COLUMN "max_amount_cents" bigint;--> statement-breakpoint
+ALTER TABLE "deposit_accounts" ADD CONSTRAINT "deposit_accounts_amount_range" CHECK (("deposit_accounts"."min_amount_cents" is null or "deposit_accounts"."min_amount_cents" > 0) and ("deposit_accounts"."max_amount_cents" is null or "deposit_accounts"."max_amount_cents" > 0)
+      and ("deposit_accounts"."min_amount_cents" is null or "deposit_accounts"."max_amount_cents" is null or "deposit_accounts"."min_amount_cents" <= "deposit_accounts"."max_amount_cents"));
