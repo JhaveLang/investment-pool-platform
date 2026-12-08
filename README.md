@@ -104,7 +104,9 @@ Append `--apply` to create missing accounts and direct links in one transaction.
 
 ### Published Konten statements
 
-The investor dashboard, Transactions page and admin investor detail show dated balances, monthly returns and notes from the former Konten site. In **Admin → Investors**, selecting September, October or November 2026 shows an investor's Konten figures in their row instead of booked ones, marked “Konten”: the opening balance, the month's return, other movements (closing minus opening minus return) and the closing balance (the next month's published opening). Clicking **Sonstiges** opens a popup with that month's dated entries from the investor's Konten note (e.g. "−500,00 € C (30.11.)"), the change in the Konten balance without the return, and the full note; a click anywhere else on the row still opens the investor's login details. November has only its opening balance, as the page publishes no later column. The Balance column and every other month still show bookings in this system. Each statement belongs to the account originally imported for that exact investor ID. The figures describe historical balances. Withdrawals and new commissions use the platform ledger.
+The dashboard, Transactions page and admin investor details show the former site's published balances, returns and notes. In **Admin → Investors**, select September, October or November 2026 to see the historical figures marked **Konten**. The next month's published opening supplies the closing balance. Other movements equal the closing balance minus the opening balance and return.
+
+**November has no published closing balance.** The last published balance was 1 November. Select **December 2026** to check the reconciled opening, or use **Balance** for the current ledger balance. Select **Sonstiges** to inspect the dated movements and full historical note. Selecting the rest of the row opens the investor's login details.
 
 On 8 December 2026 the same page's figures (1 September to 1 November, with notes) were attached to **143 of the 145 accounts** added from the client list that day, using the identical cells and checks; production then held **343 published statements**. Two IDs from the client list do not appear on the page. The page carries near-identical IDs instead, which suggests a typo in the list. On 9 December the owner re-dated every October-yield payout made in mid-November to 2 November on the page (the 1 November balance already accounts for it; other payouts keep their dates) and merged one investor's second ID into the first. The stored notes of the 50 changed statements were updated to match the page; no balance or return figure changed. The merged, empty second ID (no bookings, password or email) was deleted with its zero statement: its own other account lost the self-referral, and its one client moved to the remaining account, both logged as partner changes. Afterwards production held **350 investors, 311 direct referral links and 342 published statements**, all matching the page.
 
@@ -112,9 +114,34 @@ After migration `0023`, preview a reviewed private statement file with `npx tsx 
 
 ### Opening balances (Konten carry-over)
 
-Each Konten investor's published balance can be booked **once** as real money, as an **opening balance**. It is not a deposit, so it earns from its balance date with no 7-day delay and is never locked, and it can be paid out at once. It appears once in the ledger as "Anfangssaldo (Konten)" with transaction code **I**. In statements it is a movement on the day before the balance date, so the next month opens with it. It counts as invested capital for the 80,000 € cap and the SEPA first-deposit rule, and towards net deposits. It earns no partner commission and is not part of the monthly rewards payout. Design: `docs/superpowers/specs/2026-12-09-opening-balances-design.md`.
+#### November 2026 reconciliation
 
-Rules: only accounts holding a published Konten statement for the same investor ID; one opening balance per account (a second one is refused by the database); the balance date is the 1st of a month; zero balances are skipped; an unreadable amount stops the whole batch. **Start date (open, owner to confirm):** either **1 December 2026**, if the Konten page publishes 1 December balances (November is then already contained in them), or **1 November 2026**, where the system books the 1 November balances, then every November movement from the notes, and the admin enters November's rate. For the 1 November option a private review list (all November entries per investor, the per-investor balance after them, and open questions such as undated partner commissions) was prepared on 9 December for the owner to confirm before anything is booked.
+On 9 December 2026, the production reconciliation covered **346 imported accounts**. Each verified positive November closing balance became a single opening balance dated **1 December 2026**.
+
+| Outcome | Accounts | Verification |
+| --- | ---: | --- |
+| Posted | 272 | Each opening matched the account balance, ledger entry and audit record at verification. |
+| Zero at the cutoff | 1 | No opening entry was needed. |
+| Held for review | 73 | No opening entry was posted. |
+
+The calculation started with the published 1 November balance and used the signed amounts and dates in the reviewed notes. Of 122 dated November movements, 76 belonged to the posted accounts. October reward payouts moved to 2 November used that date. Other withdrawals kept their listed dates. Deposits began earning seven days after receipt. Fixed-pool maturities and each side of a transfer used their listed dates. The **4.66%** monthly return was prorated over 30 days and rounded once per investor to the nearest cent.
+
+**Do not replay November transactions or credit November returns again for posted accounts.** The opening already includes them. No second fee or partner commission was added. The separate November return booking for an unrelated account was unchanged. December transactions require separate reconciliation.
+
+#### Resolving the 73 held accounts
+
+- **63** have undated partner amounts (`PV` or `PV2`). Confirm the month and whether each amount was already credited. One also lacks a 1 November opening balance.
+- **4** need confirmation of referral earnings. A referral link alone does not establish a historical payment.
+- **4** lack an exact investor ID match on the former site. Verify the statement before using any balance.
+- **2** have December withdrawals in the notes. Reconcile those payments before making the funds available again.
+
+Keep the account-level review and booking files outside the repository. For each resolved account, check the current ledger for later activity and any previous opening before preparing a new batch. If a transfer has one side already included in a posted balance, reconcile only the outstanding side.
+
+#### Booking a reviewed opening balance
+
+An opening balance appears as **Anfangssaldo (Konten)** with code **I**. It earns from the balance date and is immediately withdrawable. Statements show the movement on the preceding day so the new month opens with that amount. It counts toward net deposits, the €80,000 principal cap and the SEPA first-deposit rule. It earns no partner commission and is excluded from monthly rewards payouts.
+
+The investor ID must match a published statement exactly. The database permits one opening per account, dated on the first of a month. The importer skips zero or blank amounts and rejects duplicate IDs, negative amounts and unreadable values. Use the number of positive balances as `<count>`. See the [opening balance design](docs/superpowers/specs/2026-12-09-opening-balances-design.md).
 
 ```sh
 # Private sheet: { "balanceDate": "2026-12-01", "sourceUrl": "https://gratis-4104228.webador.de/konten", "rows": [{ "code": "01GR01", "amount": "1829,72" }] }
@@ -123,11 +150,20 @@ npx tsx --conditions=react-server scripts/book-opening-balances.ts sheet.json ad
 npx tsx --conditions=react-server scripts/book-opening-balances.ts sheet.json admin@example.com <count> --sql out   # out.dryrun.sql and out.sql for production
 ```
 
-Production runs the generated SQL with the AWS database tool: first `out.dryrun.sql` (rolls back), then `out.sql`. The SQL makes the same writes as the booking service, which was checked on 74 local accounts with identical results.
+For production, run `out.dryrun.sql` first and verify that it rolls back. Check the proposed accounts and amounts against the private review. Run `out.sql` once for the verified batch, then match each opening to its ledger entry, updated account balance and audit record.
 
 ### Partner commissions
 
-The direct referring investor receives **15% of each positive reward** from the standard pool or Fixed Incomes (FIX). Standard rewards are credited monthly and FIX rewards at maturity. For a €1,000 reward, the investor keeps €1,000 and the pool credits the direct partner €150 separately. Only the direct partner earns a commission. The system rounds down to the cent and links the credit to its original reward. Deposits, opening balances, principal repayments and commissions earn no commission. The rate in `src/lib/partner-commission.ts` applies to newly posted rewards. Earlier bookings stay unchanged.
+Only the **direct referrer** earns a commission. If A referred B and B referred C, a reward for C pays B alone. A can earn a commission on B's own rewards.
+
+| Positive reward | When credited | Direct partner's share |
+| --- | --- | ---: |
+| Standard pool (`monthly_return`) | Monthly posting | 15% |
+| Fixed Incomes (`promo_return`) | At maturity | 15% |
+
+For a €1,000 reward, the investor keeps €1,000 and the pool separately credits the referrer €150. The system rounds each commission down to the cent and links the `partner_commission` entry to the original reward. Losses, deposits, opening balances, principal repayments and commissions generate no further commission.
+
+Both rates use [the same commission calculation](src/lib/partner-commission.ts). Changes to assignments or rates apply to future postings. They do not recalculate earlier bookings or resolve undated historical partner amounts.
 
 #### How clients gain partners
 
@@ -254,7 +290,7 @@ Register at `/register` with a name, email and password. The referring investor�
 
 **Already on the former waiting list?** Go to `/login` and use the email and password from the application. The first successful sign-in creates the account with the original name and referral and triggers the same admin alerts as a new signup.
 
-A referring investor sees the new client’s ID under **Profile** and receives the standard direct commission on future positive rewards. Admins can also create accounts from the investor directory. On the first sign-in the investor lands on the dashboard with a zero balance and a **welcome popup**:
+A referring investor sees the new client’s ID under **Profile** and earns [15% on future positive rewards in both pools](#partner-commissions). Admins can also create accounts from the investor directory. On the first sign-in the investor lands on the dashboard with a zero balance and a **welcome popup**:
 - what the popup shows: the balance (0,00 €), how a first deposit works (create it, transfer with the reference shown, credited after fees once the payment is matched), and the 60-day minimum term and 7-day payout deadline;
 - **Erste Einzahlung anlegen** opens the deposit form; **Später**, Esc or a click beside it closes the popup.
 
@@ -286,7 +322,7 @@ All balances are derived from an **append-only ledger**. Every movement is one i
 | Admin credits a matured booking | Return the principal (`promo_principal_return`) and credit any earned return (`promo_return`) | `matured` |
 | Admin books a month's result | `±return` (monthly_return) per account | – |
 | Investor confirms a transfer to another client ID | Debit the sender (`transfer_out`) and credit the recipient (`transfer_in`) in one transaction | Booked immediately |
-| A linked investor earns a positive reward | Credit the direct partner (`partner_commission`) and reference the original reward | Booked with the reward when the commission reaches one cent |
+| A linked investor earns a positive standard or FIX reward | Credit 15% to the direct partner (`partner_commission`) and reference the original reward | Booked with the reward when the commission reaches one cent |
 
 The interface calls this step **Confirm** (German: **Bestätigen**). The status column shows the stored database values, so a confirmed deposit is still saved as `reconciled` and its activity entry as `deposit.reconciled`.
 
