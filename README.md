@@ -95,9 +95,26 @@ Append `--apply` to create missing accounts and direct links in one transaction.
 
 ### Published Konten statements
 
-The investor dashboard, Transactions page and admin investor detail show dated balances, monthly returns and notes from the former Konten site. Each statement belongs to the account originally imported for that exact investor ID. The figures describe historical balances. Withdrawals and new commissions use the platform ledger.
+The investor dashboard, Transactions page and admin investor detail show dated balances, monthly returns and notes from the former Konten site. In **Admin → Investors**, selecting September, October or November 2026 shows an investor's Konten figures in their row instead of booked ones, marked “Konten”: the opening balance, the month's return, other movements (closing minus opening minus return) and the closing balance (the next month's published opening). November has only its opening balance, as the page publishes no later column. The Balance column and every other month still show bookings in this system. Each statement belongs to the account originally imported for that exact investor ID. The figures describe historical balances. Withdrawals and new commissions use the platform ledger.
+
+On 8 December 2026 the same page's figures (1 September to 1 November, with notes) were attached to **143 of the 145 accounts** added from the client list that day, using the identical cells and checks; production then held **343 published statements**. Two IDs from the client list do not appear on the page. The page carries near-identical IDs instead, which suggests a typo in the list. Since 7 December the page changed only in the notes of 17 earlier statements; the stored notes were left unchanged.
 
 After migration `0023`, preview a reviewed private statement file with `npx tsx --conditions=react-server scripts/import-konten-statements.ts /path/to/statements.json`. Add `--apply` to save the matched rows. Repeated imports skip identical statements and stop on conflicting values. The private file contains the source URL, latest balance date and client rows with their original monthly cells and notes.
+
+### Opening balances (Konten carry-over)
+
+Each Konten investor's published balance can be booked **once** as real money, as an **opening balance**. It is not a deposit, so it earns from its balance date with no 7-day delay and is never locked, and it can be paid out at once. It appears once in the ledger as "Anfangssaldo (Konten)" with transaction code **I**. In statements it is a movement on the day before the balance date, so the next month opens with it. It counts as invested capital for the 80,000 € cap and the SEPA first-deposit rule, and towards net deposits. It earns no partner commission and is not part of the monthly rewards payout. Design: `docs/superpowers/specs/2026-12-09-opening-balances-design.md`.
+
+Rules: only accounts holding a published Konten statement for the same investor ID; one opening balance per account (a second one is refused by the database); the balance date is the 1st of a month; zero balances are skipped; an unreadable amount stops the whole batch. The planned balance date is **1 December 2026**, booked once the Konten page (or the owner) provides those balances. November payouts are then already contained in them.
+
+```sh
+# Private sheet: { "balanceDate": "2026-12-01", "sourceUrl": "https://gratis-4104228.webador.de/konten", "rows": [{ "code": "01GR01", "amount": "1829,72" }] }
+npx tsx --conditions=react-server scripts/book-opening-balances.ts sheet.json admin@example.com <count>              # preview, nothing saved
+npx tsx --conditions=react-server scripts/book-opening-balances.ts sheet.json admin@example.com <count> --apply      # local database
+npx tsx --conditions=react-server scripts/book-opening-balances.ts sheet.json admin@example.com <count> --sql out   # out.dryrun.sql and out.sql for production
+```
+
+Production runs the generated SQL with the AWS database tool: first `out.dryrun.sql` (rolls back), then `out.sql`. The SQL makes the same writes as the booking service, which was checked on 74 local accounts with identical results.
 
 ### Partner commissions
 

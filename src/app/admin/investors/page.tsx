@@ -17,11 +17,12 @@ import { cn } from "@/lib/cn";
 import { addDays, addMonths, todayIsoDate, type IsoMonth } from "@/lib/calendar";
 import { firstParam, parseChoiceParam, parsePageParam } from "@/lib/pagination";
 import { directoryStatementMonths } from "@/lib/statement-period";
+import { kontenFiguresForMonth, type KontenFigures } from "@/lib/konten-figures";
 import { buildPeriodStatement, type StatementFigures } from "@/lib/statements";
 import { requireAdmin } from "@/server/auth/guards";
 import { INVESTOR_LIST_FILTERS, listInvestors } from "@/server/queries/admin";
 import { listReferralCandidates } from "@/server/queries/investor-options";
-import { getFirstDepositMonth, loadStatementData } from "@/server/queries/statements";
+import { getFirstDepositMonth, loadPublishedMonths, loadStatementData } from "@/server/queries/statements";
 
 const MAX_SEARCH_LENGTH = 100;
 const CSV_MONTH_CHOICES = 24;
@@ -64,6 +65,12 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
     for (const [accountId, account] of data) {
       statements[accountId] = buildPeriodStatement(account.entries, account.movements, period);
     }
+  }
+  // For a month the former Konten page published (September to November 2026), its figures stand in for the row.
+  const konten: Record<string, KontenFigures> = {};
+  for (const [accountId, months] of await loadPublishedMonths(result.rows.map((row) => row.accountId))) {
+    const figures = kontenFiguresForMonth(months, period.from);
+    if (figures && period.from.endsWith("-01")) konten[accountId] = figures;
   }
   const exportTo = upcoming ? currentMonth : month;
   const choices = monthChoices(currentMonth, firstMonth && firstMonth < exportTo ? firstMonth : exportTo);
@@ -135,9 +142,12 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
             </noscript>
           </Form>
         </div>
-        <p className="mb-3 text-xs text-subtle">{upcoming ? text.statementPeriod.upcoming : text.statementPeriod.hint}</p>
+        <p className="mb-3 text-xs text-subtle">
+          {upcoming ? text.statementPeriod.upcoming : text.statementPeriod.hint}
+          {Object.keys(konten).length > 0 ? ` ${text.statementPeriod.kontenHint}` : null}
+        </p>
         <Card>
-          <InvestorTable investors={result.rows} clientsByReferrer={clientsByReferrer} period={period} statements={statements} />
+          <InvestorTable investors={result.rows} clientsByReferrer={clientsByReferrer} period={period} statements={statements} konten={konten} />
           {result.totalCount > 0 && (
             <Pagination result={result} basePath="/admin/investors" query={{ q: search, status, month: monthQuery }} />
           )}

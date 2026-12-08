@@ -6,6 +6,7 @@ const fixedIncomeEntries = {
     transfer_in: "Incoming investor transfer",
     transfer_out: "Outgoing investor transfer",
     partner_commission: "Direct partner commission",
+    opening_balance: "Opening balance (Konten)",
 
   promo_transfer: "Transfer to Fixed Incomes",
   promo_principal_return: "Fixed income principal returned",
@@ -773,6 +774,7 @@ export const en: Messages = {
       invalid: "Choose a valid statement period through today.",
       openingOn: (date: string) => `Opening balance on ${date}`,
       hint: "Booked monthly returns appear on the last day of the earning month. Open requests are marked.",
+      kontenHint: "Rows marked “Konten” show the figures published on the former Konten page (1 September to 1 November) for information; they are not bookings in this system.",
       upcoming: "Statement figures will be available when this month begins.",
       exportTitle: "Export investor statements",
       exportDescription: "Download the displayed statement or choose a range of monthly statements.",
@@ -781,6 +783,8 @@ export const en: Messages = {
     },
     investorMonth: {
       closingBalance: "Booked closing balance",
+      kontenSource: "Konten",
+      kontenTitle: "Published on the former Konten page; not a booking in this system",
       label: "Month",
       hint: "Amounts after fees · open requests are marked",
       investmentOn: (month: string) => `Investment on 1 ${month}`,
@@ -1123,6 +1127,7 @@ export const en: Messages = {
     "payout.plan_changed": "Payout instruction changed",
     "payment_method.added": "Payout method added",
     "payment_method.removed": "Payout method removed",
+    "opening_balance.booked": "Opening balance booked (Konten)",
     "payout.plan_skipped": "Scheduled payout skipped",
     "promo_booking.matured": "Fixed income investment matured",
     },

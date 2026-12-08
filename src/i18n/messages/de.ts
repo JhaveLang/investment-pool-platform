@@ -10,6 +10,7 @@ const fixedIncomeEntries = {
     transfer_in: "Eingehende Umbuchung",
     transfer_out: "Ausgehende Umbuchung",
     partner_commission: "Direkte Partnerprovision",
+    opening_balance: "Anfangssaldo (Konten)",
 
   promo_transfer: "Übertrag in Festzinsanlage",
   promo_principal_return: "Festzins-Kapitalrückzahlung",
@@ -784,6 +785,7 @@ export const de = {
       invalid: "Bitte einen gültigen Abrechnungszeitraum bis einschließlich heute wählen.",
       openingOn: (date: string) => `Anfangssaldo am ${date}`,
       hint: "Gebuchte Monatsrenditen erscheinen am letzten Tag des jeweiligen Monats. Offene Anträge sind gekennzeichnet.",
+      kontenHint: "Mit „Konten“ markierte Zeilen zeigen zur Information die Werte der früheren Konten-Seite (1. September bis 1. November); sie sind keine Buchungen in diesem System.",
       upcoming: "Die Abrechnungswerte stehen ab Beginn dieses Monats zur Verfügung.",
       exportTitle: "Anlegerabrechnungen exportieren",
       exportDescription: "Die angezeigte Abrechnung herunterladen oder mehrere Monatsabrechnungen auswählen.",
@@ -792,6 +794,8 @@ export const de = {
     },
     investorMonth: {
       closingBalance: "Gebuchter Endsaldo",
+      kontenSource: "Konten",
+      kontenTitle: "Auf der früheren Konten-Seite veröffentlicht, keine Buchung in diesem System",
       label: "Monat",
       hint: "Beträge nach Gebühren · offene Anträge sind markiert",
       investmentOn: (month: string) => `Anlage am 1. ${month}`,
@@ -1138,6 +1142,7 @@ export const de = {
     "payout.plan_changed": "Auszahlungsauftrag geändert",
     "payment_method.added": "Auszahlungsmethode hinzugefügt",
     "payment_method.removed": "Auszahlungsmethode entfernt",
+    "opening_balance.booked": "Anfangssaldo gebucht (Konten)",
     "payout.plan_skipped": "Monatliche Auszahlung ausgesetzt",
     "promo_booking.matured": "Festzinsanlage-Anlage fällig",
     } satisfies Record<AuditAction, string>,

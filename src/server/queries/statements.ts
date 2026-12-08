@@ -4,14 +4,17 @@ import type { IsoDate, IsoMonth } from "@/lib/calendar";
 import type { StatementPeriod } from "@/lib/statement-period";
 import type { FixedIncomeMovement, StatementEntry, StatementMovement } from "@/lib/statements";
 import { getDb, type DbExecutor } from "@/server/db/client";
-import { deposits, ledgerEntries, promoBookings, transfers, returnPeriods, withdrawals } from "@/server/db/schema";
+import { deposits, ledgerEntries, openingBalances, promoBookings, publishedAccountStatements, transfers, returnPeriods, withdrawals, type PublishedStatementMonth } from "@/server/db/schema";
 import { berlinDate, depositValueDate } from "./accrual";
 
 export type StatementData = { entries: StatementEntry[]; movements: StatementMovement[] };
 
-const isFixedIncome = inArray(ledgerEntries.entryType, ["promo_transfer", "promo_principal_return", "promo_return", "transfer_in", "transfer_out", "partner_commission"]);
+const isFixedIncome = inArray(ledgerEntries.entryType, ["promo_transfer", "promo_principal_return", "promo_return", "transfer_in", "transfer_out", "partner_commission", "opening_balance"]);
+// An opening balance belongs to the day before its balance date, so that month's opening equals it.
 const fixedIncomeDay = sql<string>`case when ${ledgerEntries.entryType} = 'promo_transfer'
-  then ${berlinDate(promoBookings.processedAt)} else ${berlinDate(ledgerEntries.createdAt)} end`;
+  then ${berlinDate(promoBookings.processedAt)}
+  when ${ledgerEntries.entryType} = 'opening_balance' then ${openingBalances.balanceDate} - 1
+  else ${berlinDate(ledgerEntries.createdAt)} end`;
 const returnValueDate = sql<string>`(${returnPeriods.periodStart} + interval '1 month')::date`;
 const withdrawalDay = berlinDate(withdrawals.createdAt);
 
@@ -65,7 +68,7 @@ export async function loadStatementData(
         amountCents: sql<number>`sum(${ledgerEntries.amountCents})`.mapWith(Number),
         fixedKind: sql<FixedIncomeMovement | null>`case when ${isFixedIncome} then ${ledgerEntries.entryType} end`,
         fixedReference: sql<string | null>`case when ${isFixedIncome}
-          then coalesce(${transfers.reference}, 'PR-' || ${ledgerEntries.rewardEntryId}::text, ${promoBookings.reference}, ${deposits.reference}, ${ledgerEntries.id}::text) end`,
+          then coalesce(${transfers.reference}, 'PR-' || ${ledgerEntries.rewardEntryId}::text, ${promoBookings.reference}, ${deposits.reference}, 'KONTEN-' || ${openingBalances.sourceCode}, ${ledgerEntries.id}::text) end`,
       })
       .from(ledgerEntries)
       .leftJoin(deposits, eq(ledgerEntries.depositId, deposits.id))
@@ -73,6 +76,7 @@ export async function loadStatementData(
       .leftJoin(returnPeriods, eq(ledgerEntries.returnPeriodId, returnPeriods.id))
       .leftJoin(transfers, eq(ledgerEntries.transferId, transfers.id))
       .leftJoin(promoBookings, eq(ledgerEntries.promoBookingId, promoBookings.id))
+      .leftJoin(openingBalances, eq(ledgerEntries.openingBalanceId, openingBalances.id))
       .where(and(inArray(ledgerEntries.accountId, accountIds), sql`${entryValueDate} <= ${upTo}::date`))
       // By position: the value date contains a bound parameter (the time zone), so repeating the expression here
       // wouldn't match the selected one.
@@ -162,4 +166,16 @@ export async function getFirstDepositMonth(executor: DbExecutor = getDb()): Prom
     .from(deposits)
     .where(ne(deposits.status, "rejected"));
   return row?.firstDay ? row.firstDay.slice(0, 7) : null;
+}
+
+/** Each account's latest published Konten statement (the former site's monthly balances), by account id. */
+export async function loadPublishedMonths(accountIds: string[]): Promise<Map<string, PublishedStatementMonth[]>> {
+  if (accountIds.length === 0) return new Map();
+  const rows = await getDb()
+    .select({ accountId: publishedAccountStatements.accountId, months: publishedAccountStatements.months })
+    .from(publishedAccountStatements)
+    .where(inArray(publishedAccountStatements.accountId, accountIds))
+    .orderBy(publishedAccountStatements.latestBalanceDate);
+  // Oldest first, so a newer statement of the same account replaces an older one.
+  return new Map(rows.map((row) => [row.accountId, row.months]));
 }

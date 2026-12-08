@@ -30,6 +30,7 @@ const entryTypeTones: Record<LedgerEntryType, BadgeTone> = {
   transfer_in: "success",
   transfer_out: "info",
   partner_commission: "success",
+  opening_balance: "success",
   promo_return: "success",
 };
 

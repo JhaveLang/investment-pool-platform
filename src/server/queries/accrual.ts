@@ -6,7 +6,7 @@ import { APP_TIME_ZONE } from "@/lib/format";
 import { MIN_STANDARD_POOL_BALANCE_CENTS } from "@/lib/promo";
 import { ACCRUAL_DELAY_DAYS, MINIMUM_TERM_DAYS, type CapitalChange, type PausedRange } from "@/lib/returns";
 import type { DbExecutor } from "@/server/db/client";
-import { accounts, auditLogs, deposits, ledgerEntries, promoBookings, returnPeriods, withdrawals } from "@/server/db/schema";
+import { openingBalances, accounts, auditLogs, deposits, ledgerEntries, promoBookings, returnPeriods, withdrawals } from "@/server/db/schema";
 
 // SQL counterparts of the rules in `src/lib/returns.ts`. The day counts are code constants,
 // inlined as literals so Postgres can resolve `date + integer`.
@@ -22,11 +22,13 @@ export const depositValueDate = sql<string>`coalesce(${deposits.receivedOn}, ${b
 /**
  * First day on which a ledger entry changes the earning capital. Fees and reversals share the
  * day of their deposit or withdrawal, so a cancelled deposit or rejected withdrawal nets to
- * zero. A month's return earns from the first day of the following month (compounding).
+ * zero. A month's return earns from the first day of the following month (compounding). An opening balance carried
+ * over from the Konten page earns from its balance date.
  * Needs the ledger joined with deposits, withdrawals and return periods.
  */
 const accrualStart = sql<string>`case
   when ${ledgerEntries.transferId} is not null then ${berlinDate(ledgerEntries.createdAt)}
+  when ${ledgerEntries.openingBalanceId} is not null then ${openingBalances.balanceDate}
   when ${ledgerEntries.entryType} in ('partner_commission', 'promo_return', 'promo_principal_return') then date_trunc('month', ${berlinDate(ledgerEntries.createdAt)}::timestamp) + interval '1 month'
   when ${ledgerEntries.entryType} = 'promo_transfer' then ${berlinDate(promoBookings.processedAt)}
   when ${ledgerEntries.returnPeriodId} is not null then (${returnPeriods.periodStart} + interval '1 month')::date
@@ -62,6 +64,7 @@ export async function loadCapitalChanges(
     .leftJoin(withdrawals, eq(ledgerEntries.withdrawalId, withdrawals.id))
     .leftJoin(returnPeriods, eq(ledgerEntries.returnPeriodId, returnPeriods.id))
     .leftJoin(promoBookings, eq(ledgerEntries.promoBookingId, promoBookings.id))
+    .leftJoin(openingBalances, eq(ledgerEntries.openingBalanceId, openingBalances.id))
     .where(sql`${accrualStart} <= ${periodEnd}::date`)
     .as("entries");
 

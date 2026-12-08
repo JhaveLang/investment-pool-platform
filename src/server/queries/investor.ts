@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
 import { getDb } from "@/server/db/client";
@@ -76,7 +76,7 @@ export async function getAccountOverview(userId: string): Promise<AccountOvervie
     db
       .select({
         depositedCents:
-          sql<number>`coalesce(sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('deposit', 'deposit_fee', 'deposit_reversal', 'promo_principal_return', 'transfer_in')), 0)`.mapWith(
+          sql<number>`coalesce(sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('deposit', 'deposit_fee', 'deposit_reversal', 'promo_principal_return', 'transfer_in', 'opening_balance')), 0)`.mapWith(
             Number,
           ),
         withdrawnCents:
@@ -201,6 +201,7 @@ export async function getChangeSinceLastSignIn(userId: string, accountId: string
   const [movement] = await db
     .select({ cents: sql<number>`coalesce(sum(${ledgerEntries.amountCents}), 0)`.mapWith(Number) })
     .from(ledgerEntries)
-    .where(and(eq(ledgerEntries.accountId, accountId), gt(ledgerEntries.createdAt, previous.at)));
+    // The one-time Konten carry-over is not news to the investor, so it doesn't count as a change here.
+    .where(and(eq(ledgerEntries.accountId, accountId), gt(ledgerEntries.createdAt, previous.at), ne(ledgerEntries.entryType, "opening_balance")));
   return { cents: movement.cents, since: previous.at };
 }

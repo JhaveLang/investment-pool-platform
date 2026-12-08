@@ -22,6 +22,7 @@ const entryIcons: Record<LedgerEntryType, { icon: IconName; tile: string }> = {
   transfer_in: { icon: "arrowDownLeft", tile: "bg-gain/10 text-gain" },
   transfer_out: { icon: "arrowUpRight", tile: "bg-overlay text-muted" },
   partner_commission: { icon: "trendingUp", tile: "bg-gain/10 text-gain" },
+  opening_balance: { icon: "bank", tile: "bg-gain/10 text-gain" },
   promo_return: { icon: "trendingUp", tile: "bg-gain/10 text-gain" },
 };
 

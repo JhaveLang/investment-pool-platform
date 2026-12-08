@@ -16,7 +16,7 @@ export async function lockAccountForUser(tx: DbTransaction, userId: string): Pro
 }
 
 /** Every entry belongs to exactly one deposit, withdrawal or booked return month. */
-type SourceKey = "depositId" | "withdrawalId" | "returnPeriodId" | "promoBookingId" | "transferId" | "rewardEntryId";
+type SourceKey = "depositId" | "withdrawalId" | "returnPeriodId" | "promoBookingId" | "transferId" | "rewardEntryId" | "openingBalanceId";
 type LedgerSource = { [K in SourceKey]: Record<K, K extends "rewardEntryId" ? number : string> & Partial<Record<Exclude<SourceKey, K>, never>> }[SourceKey];
 
 type LedgerPosting = {
@@ -72,6 +72,7 @@ export async function postLedgerEntries(tx: DbTransaction, postings: readonly Le
       promoBookingId: posting.promoBookingId ?? null,
       transferId: posting.transferId ?? null,
       rewardEntryId: posting.rewardEntryId ?? null,
+      openingBalanceId: posting.openingBalanceId ?? null,
       createdByUserId: posting.createdByUserId,
     };
   });

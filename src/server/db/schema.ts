@@ -42,6 +42,7 @@ export const ledgerEntryTypeEnum = pgEnum("ledger_entry_type", [
   "transfer_in",
   "transfer_out",
   "partner_commission",
+  "opening_balance",
 ]);
 
 export const paymentMethodEnum = pgEnum("payment_method", PAYMENT_METHODS);
@@ -70,6 +71,7 @@ export type AuditAction =
   | "payout.plan_changed"
   | "payment_method.added"
   | "payment_method.removed"
+  | "opening_balance.booked"
   | "payout.plan_skipped"
   | "report.exported"
   | "auth.password_changed"
@@ -199,6 +201,26 @@ export const publishedAccountStatements = pgTable("published_account_statements"
   notes: text("notes").notNull(),
   importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
 }, table => [primaryKey({ columns: [table.accountId, table.latestBalanceDate] })]);
+
+/**
+ * An investor's balance carried over from the former Konten page, booked once as real money (see
+ * docs/superpowers/specs/2026-12-09-opening-balances-design.md). It earns from `balanceDate`, is never locked, and the
+ * statement shows it on the day before. Append-only.
+ */
+export const openingBalances = pgTable("opening_balances", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id").notNull().unique("opening_balances_account_unique").references(() => accounts.id),
+  /** The published balance date, always the 1st of a month (e.g. 2026-12-01). */
+  balanceDate: date("balance_date", { mode: "string" }).notNull(),
+  amountCents: cents("amount_cents").notNull(),
+  sourceCode: varchar("source_code", { length: 20 }).notNull(),
+  sourceUrl: text("source_url").notNull(),
+  createdByUserId: uuid("created_by_user_id").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (table) => [
+  check("opening_balances_amount_positive", sql`${table.amountCents} > 0`),
+  check("opening_balances_first_of_month", sql`extract(day from ${table.balanceDate}) = 1`),
+]);
 
 /** Fixed-return offer terms used to validate enrollments and calculate maturity credits. */
 export const promoOffers = pgTable(
@@ -474,6 +496,7 @@ export const ledgerEntries = pgTable(
     promoBookingId: uuid("promo_booking_id").references(() => promoBookings.id),
     transferId: uuid("transfer_id").references(() => transfers.id),
     rewardEntryId: bigint("reward_entry_id", { mode: "number" }).references((): AnyPgColumn => ledgerEntries.id),
+    openingBalanceId: uuid("opening_balance_id").references(() => openingBalances.id),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
       .references(() => users.id),
@@ -484,9 +507,11 @@ export const ledgerEntries = pgTable(
     check("ledger_entries_balance_non_negative", sql`${table.balanceAfterCents} >= 0`),
     check(
       "ledger_entries_single_source",
-      sql`num_nonnulls(${table.depositId}, ${table.withdrawalId}, ${table.returnPeriodId}, ${table.promoBookingId}, ${table.transferId}, ${table.rewardEntryId}) = 1`,
+      sql`num_nonnulls(${table.depositId}, ${table.withdrawalId}, ${table.returnPeriodId}, ${table.promoBookingId}, ${table.transferId}, ${table.rewardEntryId}, ${table.openingBalanceId}) = 1`,
     ),
     uniqueIndex("ledger_commission_once").on(table.rewardEntryId),
+    /** An opening balance is booked exactly once. */
+    uniqueIndex("ledger_opening_balance_once").on(table.openingBalanceId),
     uniqueIndex("ledger_transfer_once").on(table.transferId, table.entryType),
     index("ledger_entries_account_created_idx").on(table.accountId, table.createdAt, table.id),
     /** Each account receives at most one return per booked month. */

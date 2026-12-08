@@ -8,7 +8,7 @@ export const ENTRY_GROUPS = ["deposits", "returns", "withdrawals"] as const;
 export type EntryGroup = (typeof ENTRY_GROUPS)[number];
 
 export const ENTRY_GROUP_TYPES: Record<EntryGroup, readonly LedgerEntryType[]> = {
-  deposits: ["deposit", "deposit_fee", "deposit_reversal", "promo_principal_return", "transfer_in"],
+  deposits: ["deposit", "deposit_fee", "deposit_reversal", "promo_principal_return", "transfer_in", "opening_balance"],
   returns: ["monthly_return", "promo_return", "partner_commission"],
   withdrawals: ["withdrawal", "withdrawal_fee", "withdrawal_reversal", "promo_transfer", "transfer_out"],
 };

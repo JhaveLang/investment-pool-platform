@@ -4,7 +4,7 @@ import { DomainError } from "@/lib/errors";
 import { INVESTMENT_CAP, MIN_PAYOUT, MONTHLY_SEPA_CAP, WEEKLY_PAYOUT_CAP } from "@/lib/payment-rails";
 import { todayIsoDate } from "@/lib/calendar";
 import type { DbExecutor } from "@/server/db/client";
-import { deposits, ledgerEntries, transfers, withdrawals } from "@/server/db/schema";
+import { openingBalances, deposits, ledgerEntries, transfers, withdrawals } from "@/server/db/schema";
 import { berlinDate } from "@/server/queries/accrual";
 
 /** Caller locks the account before accepting new principal. Ignore pool-to-pool movements.
@@ -19,7 +19,7 @@ export async function assertPrincipalRoom(db: DbExecutor, accountId: string, inc
   for (const row of rows) {
     if (row.depositStatus === "rejected" || row.payoutStatus === "rejected" ||
         row.kind === "promo_transfer" || row.kind === "promo_principal_return") continue;
-    if (row.kind === "deposit" || row.kind === "transfer_in" || row.kind === "deposit_fee") principal += row.cents;
+    if (row.kind === "deposit" || row.kind === "transfer_in" || row.kind === "deposit_fee" || row.kind === "opening_balance") principal += row.cents;
     if (row.kind === "withdrawal" || row.kind === "transfer_out" || row.kind === "withdrawal_fee") {
       const availableEarnings = Math.max(0, equity - principal);
       const returnedPrincipal = Math.max(0, -row.cents - availableEarnings);
@@ -34,7 +34,8 @@ export async function assertPrincipalRoom(db: DbExecutor, accountId: string, inc
 
 export async function isExistingInvestor(db: DbExecutor, accountId: string) {
   return (await db.$count(deposits, and(eq(deposits.accountId, accountId), eq(deposits.status, "reconciled")))) > 0
-    || (await db.$count(transfers, eq(transfers.recipientId, accountId))) > 0;
+    || (await db.$count(transfers, eq(transfers.recipientId, accountId))) > 0
+    || (await db.$count(openingBalances, eq(openingBalances.accountId, accountId))) > 0;
 }
 
 /** Pending and approved requests share calendar limits, across destinations. */

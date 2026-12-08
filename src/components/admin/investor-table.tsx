@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
 import { getI18n } from "@/i18n/server";
 import { statementPeriodLabel, type StatementPeriod } from "@/lib/statement-period";
+import type { KontenFigures } from "@/lib/konten-figures";
 import type { StatementFigures } from "@/lib/statements";
 import type { InvestorRow } from "@/server/queries/admin";
 import { EditableInvestorCode } from "./investor-code-editor";
@@ -25,13 +26,15 @@ type InvestorTableProps = {
   period: StatementPeriod;
   /** Statement figures per account id. */
   statements: Record<string, StatementFigures>;
+  /** Figures from the former Konten page for this month, per account id; they replace the booked figures in the row. */
+  konten?: Record<string, KontenFigures>;
 };
 
 /**
  * The investor list with the selected period’s figures, and view / edit / deactivate actions per row. A click on an
  * investor ID edits it in place; render it inside an `InvestorCodeEditor`.
  */
-export async function InvestorTable({ investors, clientsByReferrer, period, statements }: InvestorTableProps) {
+export async function InvestorTable({ investors, clientsByReferrer, period, statements, konten = {} }: InvestorTableProps) {
   const { messages, format } = await getI18n();
   const columns = messages.columns;
   const monthText = messages.admin.investorMonth;
@@ -59,6 +62,7 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
       <TableBody>
         {investors.map((investor) => {
           const statement = statements[investor.accountId];
+          const published = konten[investor.accountId];
           return (
             <InvestorDetailsRow
               key={investor.id}
@@ -79,20 +83,38 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
               <TableCell className="amount text-right font-medium whitespace-nowrap text-fg">
                 {format.currency(investor.balanceCents)}
               </TableCell>
-              <TableCell className="text-right whitespace-nowrap text-fg">
-                <StatementAmount cents={statement?.openingCents ?? null} />
-              </TableCell>
-              <TableCell className="text-right whitespace-nowrap">
-                <StatementAmount cents={statement?.returnCents ?? null} signed />
-              </TableCell>
-              <TableCell>
-                <StatementMovements
-                  movements={statement?.movements ?? []}
-                  investorName={investor.fullName}
-                  periodLabel={label}
-                />
-              </TableCell>
-              <TableCell className="text-right whitespace-nowrap"><StatementClosingAmount statement={statement} /></TableCell>
+              {published ? (
+                <>
+                  <TableCell className="text-right whitespace-nowrap text-fg">
+                    <StatementAmount cents={published.openingCents} />
+                    <span className="block text-xs text-subtle" title={monthText.kontenTitle}>{monthText.kontenSource}</span>
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    <StatementAmount cents={published.returnCents} signed />
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <StatementAmount cents={published.otherCents || null} signed />
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap"><StatementAmount cents={published.closingCents} /></TableCell>
+                </>
+              ) : (
+                <>
+                  <TableCell className="text-right whitespace-nowrap text-fg">
+                    <StatementAmount cents={statement?.openingCents ?? null} />
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    <StatementAmount cents={statement?.returnCents ?? null} signed />
+                  </TableCell>
+                  <TableCell>
+                    <StatementMovements
+                      movements={statement?.movements ?? []}
+                      investorName={investor.fullName}
+                      periodLabel={label}
+                    />
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap"><StatementClosingAmount statement={statement} /></TableCell>
+                </>
+              )}
               <TableCell className={`${pinnedActions} bg-surface`}>
                 <div className="flex items-start gap-2">
                   <InvestorPartners

@@ -41,6 +41,7 @@ export function ledgerWalletType(kind: LedgerEntryType, method: PaymentMethod | 
     case "partner_commission":
     case "transfer_in":
     case "transfer_out":
+    case "opening_balance":
       return "internal";
   }
 }
