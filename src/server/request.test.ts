@@ -3,7 +3,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ headers: async () => requestHeaders.current }));
-vi.mock("@/server/preview", () => ({ inAmplifyProduction: () => false }));
 
 const { getClientIp, viewerAddressIp } = await import("./request");
 
