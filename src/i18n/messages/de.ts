@@ -1205,6 +1205,8 @@ export const de = {
   },
 
   common: {
+    /** Short label for an add button in a card header; the button's accessible name says what is added. */
+    add: "Hinzufügen",
     previous: "Zurück",
     next: "Weiter",
     pagination: "Seitennavigation",

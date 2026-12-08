@@ -130,10 +130,11 @@ export function RemovePaymentMethodForm({ id, label }: { id: string; label: stri
 
 /** "Add payout method" opens the form in a modal, which closes once the method is saved (the list shows it). */
 export function AddPaymentMethodButton({ sepaFull, walletFull }: { sepaFull: boolean; walletFull: boolean }) {
-  const text = useMessages().savedMethods;
+  const messages = useMessages();
+  const text = messages.savedMethods;
   return (
-    <Popup title={text.add} description={text.securityNote} trigger={<><Icon name="plusCircle" className="size-4" />{text.add}</>}
-      triggerClassName={buttonStyles({ size: "sm" })}>
+    <Popup title={text.add} description={text.securityNote} triggerLabel={text.add} triggerTitle={text.add}
+      trigger={<><Icon name="plusCircle" className="size-4" /><span className="max-sm:sr-only">{messages.common.add}</span></>} triggerClassName={buttonStyles({ size: "sm" })}>
       {(close) => <AddPaymentMethodForm sepaFull={sepaFull} walletFull={walletFull} onSaved={close} />}
     </Popup>
   );

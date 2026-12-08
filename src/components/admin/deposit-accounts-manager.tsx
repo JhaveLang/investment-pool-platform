@@ -127,7 +127,19 @@ function DeleteButton({ account }: { account: DepositAccount }) {
   );
 }
 
-/** Admin, Pool page: the deposit accounts investors can choose, with add, edit, show/hide and delete (unused only). */
+/** "Add deposit account" for the card header: opens the form in a modal, which closes once the account is saved. */
+export function AddDepositAccountButton() {
+  const messages = useMessages();
+  const text = messages.receiving;
+  return (
+    <Popup title={text.add} description={text.securityNote} triggerLabel={text.add} triggerTitle={text.add}
+      trigger={<><Icon name="plusCircle" className="size-4" /><span className="max-sm:sr-only">{messages.common.add}</span></>} triggerClassName={buttonStyles({ size: "sm" })}>
+      {(close) => <DepositAccountForm onSaved={close} />}
+    </Popup>
+  );
+}
+
+/** Admin, Pool page: the deposit accounts investors can choose, with edit, show/hide and delete (unused only). */
 export function DepositAccountsManager({ accounts, usedIds }: { accounts: DepositAccount[]; usedIds: string[] }) {
   const text = useMessages().receiving;
   const used = new Set(usedIds);
@@ -161,10 +173,6 @@ export function DepositAccountsManager({ accounts, usedIds }: { accounts: Deposi
           ))}
         </ul>
       )}
-      <Popup title={text.add} description={text.securityNote} initiallyOpen={false}
-        trigger={<><Icon name="plusCircle" className="size-4" />{text.add}</>} triggerClassName={buttonStyles()}>
-        {(close) => <DepositAccountForm onSaved={close} />}
-      </Popup>
     </div>
   );
 }

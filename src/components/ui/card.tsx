@@ -16,19 +16,20 @@ type CardHeaderProps = {
 
 export function CardHeader({ title, description, icon, action }: CardHeaderProps) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4">
-      <div className="flex min-w-0 items-start gap-3">
-        {icon ? (
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-raised text-accent-400">
-            <Icon name={icon} className="size-[18px]" />
-          </span>
-        ) : null}
-        <div className="min-w-0">
-          <h2 className="font-display text-lg leading-tight font-semibold tracking-tight text-fg">{title}</h2>
-          {description ? <p className="mt-1 max-w-prose text-[13px] text-muted">{description}</p> : null}
+    <div className="flex min-w-0 items-start gap-3 px-5 pt-5 pb-4">
+      {icon ? (
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-raised text-accent-400">
+          <Icon name={icon} className="size-[18px]" />
+        </span>
+      ) : null}
+      <div className="min-w-0 flex-1">
+        {/* The action (e.g. an add button) stays at the top right beside the title; the description uses the full width below. */}
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="min-w-0 font-display text-lg leading-tight font-semibold tracking-tight break-words text-fg">{title}</h2>
+          {action ? <div className="shrink-0">{action}</div> : null}
         </div>
+        {description ? <p className="mt-1 max-w-prose text-[13px] text-muted">{description}</p> : null}
       </div>
-      {action}
     </div>
   );
 }

@@ -1190,6 +1190,8 @@ export const en: Messages = {
   },
 
   common: {
+    /** Short label for an add button in a card header; the button's accessible name says what is added. */
+    add: "Add",
     previous: "Previous",
     next: "Next",
     pagination: "Pagination",

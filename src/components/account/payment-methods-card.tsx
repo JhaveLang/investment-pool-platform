@@ -26,10 +26,13 @@ export async function PaymentMethodsCard({ accountId }: { accountId: string }) {
   const text = messages.savedMethods;
   const sepa = methods.filter(method => paymentMethodKind(method.method) === "sepa").length;
   const wallets = methods.length - sepa;
+  const sepaFull = sepa >= PAYMENT_METHOD_LIMITS.sepa;
+  const walletFull = wallets >= PAYMENT_METHOD_LIMITS.wallet;
 
   return (
     <Card id="payment-methods" className="min-w-0 scroll-mt-20 lg:max-w-xl wide:max-w-none">
-      <CardHeader title={text.title} description={text.description} icon="wallet" />
+      <CardHeader title={text.title} description={text.description} icon="wallet" action={sepaFull && walletFull ? null
+        : <AddPaymentMethodButton sepaFull={sepaFull} walletFull={walletFull} />} />
       <CardContent className="space-y-4">
         <p className="text-sm text-muted">{text.securityNote}</p>
         <p className="label-caps text-subtle">{text.count(sepa, wallets)}</p>
@@ -47,11 +50,7 @@ export async function PaymentMethodsCard({ accountId }: { accountId: string }) {
             ))}
           </ul>
         )}
-        <div className="border-t border-line pt-4">
-          {sepa >= PAYMENT_METHOD_LIMITS.sepa && wallets >= PAYMENT_METHOD_LIMITS.wallet
-            ? <AddPaymentMethodForm sepaFull walletFull />
-            : <AddPaymentMethodButton sepaFull={sepa >= PAYMENT_METHOD_LIMITS.sepa} walletFull={wallets >= PAYMENT_METHOD_LIMITS.wallet} />}
-        </div>
+        {sepaFull && walletFull ? <AddPaymentMethodForm sepaFull walletFull /> : null}
       </CardContent>
     </Card>
   );
