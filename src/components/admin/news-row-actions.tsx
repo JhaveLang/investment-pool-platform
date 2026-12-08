@@ -19,12 +19,13 @@ type NewsRowActionsProps = {
   deleteAction: (previousState: ActionState, formData: FormData) => Promise<ActionState>;
 };
 
-/** Edit, hide / show and delete for one notice in the admin list; deleting asks for confirmation first. */
+/** Edit, hide / show and delete for one notice in the admin list; hiding and deleting ask for confirmation first. */
 export function NewsRowActions({ newsId, visible, summary, toggleAction, deleteAction }: NewsRowActionsProps) {
   const text = useMessages().admin.news;
   const [toggleState, toggleFormAction] = useActionState(toggleAction, idleActionState);
   const [deleteState, deleteFormAction] = useActionState(deleteAction, idleActionState);
   const { formRef, dialogRef, onSubmit: holdForConfirmation, confirm } = useConfirmation(true);
+  const { formRef: hideFormRef, dialogRef: hideDialogRef, onSubmit: holdHide, confirm: confirmHide } = useConfirmation(visible);
   const failure = [deleteState, toggleState].find((state) => state.status === "error");
 
   return (
@@ -35,10 +36,16 @@ export function NewsRowActions({ newsId, visible, summary, toggleAction, deleteA
           <Icon name="pencil" className="size-3.5" />
           {text.edit}
         </Link>
-        <form action={toggleFormAction}>
+        <form ref={hideFormRef} action={toggleFormAction} onSubmit={holdHide}>
           <SubmitButton size="sm" variant="secondary" pendingLabel={text.savePending} className="w-full sm:w-auto">
             {visible ? text.hide : text.show}
           </SubmitButton>
+          {visible ? (
+            <ConfirmDialog dialogRef={hideDialogRef} title={text.confirmHideTitle} confirmLabel={text.hide} cancelLabel={text.cancel} onConfirm={confirmHide}>
+              <p>{text.confirmHideBody}</p>
+              <p className="mt-2 text-fg">{summary}</p>
+            </ConfirmDialog>
+          ) : null}
         </form>
         <form ref={formRef} action={deleteFormAction} onSubmit={holdForConfirmation}>
           <SubmitButton size="sm" variant="danger" pendingLabel={text.savePending} className="w-full sm:w-auto">

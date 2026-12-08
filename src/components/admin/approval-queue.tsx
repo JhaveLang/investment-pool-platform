@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
 import { Popup } from "@/components/ui/popup";
 import { getI18n } from "@/i18n/server";
-import { groupByAccount, type QueueGroup } from "@/lib/approval-queue";
+import { groupByAccount, reviewSummary, type QueueGroup } from "@/lib/approval-queue";
 import { todayIsoDate } from "@/lib/calendar";
 import { cn } from "@/lib/cn";
 import { formatIsoDate } from "@/lib/format";
@@ -222,6 +222,8 @@ async function WithdrawalCard({ withdrawal, popIndex }: { withdrawal: Withdrawal
         rejectAction={rejectWithdrawalAction.bind(null, withdrawal.id)}
         approveLabel={text.review.approve}
         rejectLabel={text.review.reject}
+        kind="withdrawal"
+        summary={reviewSummary(withdrawal, format.currency(withdrawal.amountCents))}
       />
     </li>
   );
@@ -266,6 +268,8 @@ async function DepositCard({ deposit, popIndex }: { deposit: DepositReviewRow; p
         rejectAction={rejectDepositAction.bind(null, deposit.id)}
         approveLabel={text.review.reconcile}
         rejectLabel={text.review.cancelDeposit}
+        kind="deposit"
+        summary={reviewSummary(deposit, format.currency(deposit.amountCents))}
         receivedOn={{ defaultValue: bookedOn, min: bookedOn, max: todayIsoDate() }}
       />
     </li>

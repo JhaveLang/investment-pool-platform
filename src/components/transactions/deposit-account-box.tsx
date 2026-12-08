@@ -6,6 +6,9 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
 import { useMessages } from "@/i18n/client";
 import { AccountLogo } from "./account-logo";
+import { QrCode } from "@/components/ui/qr-code";
+import { buttonStyles } from "@/components/ui/button";
+import { giroCodePayload, walletLink } from "@/lib/payment-links";
 import type { DepositAccount } from "@/lib/deposit-accounts";
 import { formatIban } from "@/lib/iban";
 import { coinLabel } from "@/lib/payment-rails";
@@ -26,13 +29,15 @@ type DepositAccountBoxProps = {
   account: DepositAccount | undefined;
   /** The deposit's reference once submitted; before that the box says where it will appear. */
   reference?: string;
+  /** The amount the investor sends, once submitted; with the reference it fills the GiroCode for banking apps. */
+  amountCents?: number;
 };
 
 /**
  * Where the investor sends a deposit: the chosen pool account (bank details with BIC, or the coin's address and memo),
  * its note, and the reference to quote. Without an account, it asks the investor to contact the pool team first.
  */
-export function DepositAccountBox({ account, reference }: DepositAccountBoxProps) {
+export function DepositAccountBox({ account, reference, amountCents }: DepositAccountBoxProps) {
   const text = useMessages().receiving;
   if (!account) {
     return (
@@ -73,6 +78,7 @@ export function DepositAccountBox({ account, reference }: DepositAccountBoxProps
           </>
         )}
       </dl>
+      <PayInApp account={account} reference={reference} amountCents={amountCents} />
       {account.kind === "wallet" && account.asset ? (
         <p className="mt-2 flex gap-2 text-xs text-warn">
           <Icon name="shieldCheck" className="mt-0.5 size-3.5 shrink-0" />
@@ -80,5 +86,40 @@ export function DepositAccountBox({ account, reference }: DepositAccountBoxProps
         </p>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * Lets the investor's own app fill in the payment: a GiroCode (EPC QR) that banking apps scan, once amount and
+ * reference are known, for an IBAN account; for a coin, a QR of the address and, where the coin has its own payment
+ * link, a button that opens the wallet app. International account numbers have no such standard.
+ */
+function PayInApp({ account, reference, amountCents }: Pick<DepositAccountBoxProps, "reference" | "amountCents"> & { account: DepositAccount }) {
+  const text = useMessages().receiving;
+  if (account.kind === "bank") {
+    if (!account.iban) return null;
+    const giroCode = reference && amountCents ? giroCodePayload({
+      name: account.accountHolder ?? "", iban: account.iban, bic: account.bic, amountCents, reference,
+    }) : null;
+    if (!giroCode) return <p className="mt-3 text-xs text-muted">{text.giroCodeAfterSubmit}</p>;
+    return (
+      <div className="mt-3 border-t border-line pt-3">
+        <p className="text-sm font-semibold text-fg">{text.payWithBankApp}</p>
+        <p className="mt-1 mb-2 text-xs text-muted">{text.giroCodeHint}</p>
+        <QrCode value={giroCode} label={text.giroCodeLabel} download={{ fileName: `girocode-${reference}.png`, label: text.saveQr }} />
+      </div>
+    );
+  }
+  if (!account.walletAddress || !account.asset) return null;
+  const link = walletLink(account.asset, account.walletAddress);
+  return (
+    <div className="mt-3 border-t border-line pt-3">
+      <p className="text-sm font-semibold text-fg">{text.payWithWallet}</p>
+      <p className="mt-1 mb-2 text-xs text-muted">{text.walletQrHint}</p>
+      <div className="flex flex-wrap items-end gap-4">
+        <QrCode value={link ?? account.walletAddress} label={text.walletQrLabel} />
+        {link ? <a href={link} className={buttonStyles({ size: "sm" })}>{text.openWallet}</a> : null}
+      </div>
+    </div>
   );
 }

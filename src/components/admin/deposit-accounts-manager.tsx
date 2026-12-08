@@ -113,13 +113,22 @@ function DepositAccountForm({ account, onSaved }: { account?: DepositAccount; on
   );
 }
 
+/** Activate, or deactivate after confirming. */
 function StatusButton({ account }: { account: DepositAccount }) {
-  const text = useMessages().receiving;
+  const messages = useMessages();
+  const text = messages.receiving;
   const [state, formAction] = useActionState(setDepositAccountActiveAction.bind(null, account.id, !account.active), idleActionState);
+  const { formRef, dialogRef, onSubmit, confirm } = useConfirmation(account.active);
   return (
-    <form action={formAction} className="flex flex-col items-end gap-1">
+    <form ref={formRef} action={formAction} onSubmit={onSubmit} className="flex flex-col items-end gap-1">
       <SubmitButton size="sm" variant="secondary" pendingLabel={text.saving}>{account.active ? text.deactivate : text.activate}</SubmitButton>
       {state.status === "error" ? <p role="alert" className="text-xs text-loss">{state.message}</p> : null}
+      {account.active ? (
+        <ConfirmDialog dialogRef={dialogRef} title={text.deactivateTitle(account.label)} confirmLabel={text.deactivate}
+          cancelLabel={messages.common.cancel} onConfirm={confirm}>
+          {text.deactivateBody}
+        </ConfirmDialog>
+      ) : null}
     </form>
   );
 }
@@ -167,24 +176,27 @@ export function DepositAccountsManager({ accounts, usedIds }: { accounts: Deposi
       {accounts.length === 0 ? <p className="rounded-lg bg-well p-4 text-sm text-muted">{text.empty}</p> : (
         <ul className="divide-y divide-line rounded-lg ring-1 ring-line">
           {accounts.map((account) => (
-            <li key={account.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
+            <li key={account.id} className="flex items-start gap-3 p-3">
               <AccountLogo account={account} muted={!account.active} className={cn("size-10", !account.active && "opacity-60")} />
-              {/* At least 12rem for the name and details, so on phones the buttons wrap below instead of squeezing them. */}
-              <div className="min-w-48 flex-1">
-                <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
-                  {account.label}
-                  <Badge tone={account.active ? "success" : "neutral"}>{account.active ? text.statusActive : text.statusInactive}</Badge>
-                  {used.has(account.id) ? <Badge tone="info">{text.inUse}</Badge> : null}
-                </p>
-                <p className="reference mt-0.5 text-xs break-all text-muted">{depositAccountDetails(account)}</p>
-                {account.note ? <p className="mt-0.5 text-xs text-subtle">{account.note}</p> : null}
-              </div>
-              <div className="flex flex-wrap items-start gap-2">
-                <Popup title={text.editTitle(account.label)} trigger={text.edit} triggerClassName={buttonStyles({ size: "sm", variant: "secondary" })}>
-                  {(close) => <DepositAccountForm account={account} onSaved={close} />}
-                </Popup>
-                <StatusButton account={account} />
-                {used.has(account.id) ? null : <DeleteButton account={account} />}
+              {/* Buttons sit right of the details where there is room, otherwise below them, lined up with the name. */}
+              <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <div className="min-w-48 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
+                    {account.label}
+                    <Badge tone={account.active ? "success" : "neutral"}>{account.active ? text.statusActive : text.statusInactive}</Badge>
+                    {used.has(account.id) ? <Badge tone="info">{text.inUse}</Badge> : null}
+                  </p>
+                  {/* Breaks at spaces first (IBAN groups); long wallet addresses still wrap anywhere. */}
+                  <p className="reference mt-0.5 text-xs wrap-anywhere text-muted">{depositAccountDetails(account)}</p>
+                  {account.note ? <p className="mt-0.5 text-xs text-subtle">{account.note}</p> : null}
+                </div>
+                <div className="flex flex-wrap items-start gap-2">
+                  <Popup title={text.editTitle(account.label)} trigger={text.edit} triggerClassName={buttonStyles({ size: "sm", variant: "secondary" })}>
+                    {(close) => <DepositAccountForm account={account} onSaved={close} />}
+                  </Popup>
+                  <StatusButton account={account} />
+                  {used.has(account.id) ? null : <DeleteButton account={account} />}
+                </div>
               </div>
             </li>
           ))}

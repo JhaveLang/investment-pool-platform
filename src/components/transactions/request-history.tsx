@@ -39,7 +39,7 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
         trigger={messages.receiving.showDetails}
         triggerClassName={buttonStyles({ variant: "secondary", size: "sm", className: "mt-1.5 whitespace-nowrap" })}
       >
-        <DepositAccountBox account={account} reference={deposit.reference} />
+        <DepositAccountBox account={account} reference={deposit.reference} amountCents={deposit.amountCents} />
       </Popup>
     );
   };

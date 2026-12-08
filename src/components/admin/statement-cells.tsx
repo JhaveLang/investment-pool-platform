@@ -131,8 +131,8 @@ const signedTone = (cents: number) => (cents < 0 ? "text-loss" : "text-gain");
 
 /**
  * "Sonstiges" for a month shown from the Konten page, like the booked movements: the month's dated entries of the
- * investor's Konten note trimmed to one line; a click opens a popup with all of them, the change in the Konten balance
- * without the return, and the full note.
+ * investor's Konten note trimmed to one line; a click opens a popup with all of them, the change in balance without the
+ * return, and the full miscellaneous text. The popup doesn't mention where the figures come from.
  */
 export async function KontenMovements({ row, investorName, periodLabel }: { row: KontenRow; investorName: string; periodLabel: string }) {
   const { messages, format } = await getI18n();
@@ -167,7 +167,10 @@ export async function KontenMovements({ row, investorName, periodLabel }: { row:
           {row.items.map((item, index) => (
             <li key={index} className="flex items-start justify-between gap-4 py-2.5 text-sm">
               <div className="min-w-0">
-                <p className="font-medium text-fg">{[item.label || text.kontenSource, item.code].filter(Boolean).join(" · ")}</p>
+                {/* Unlabelled entries: a minus amount is a withdrawal, a plus amount a deposit. */}
+                <p className="font-medium text-fg">
+                  {[item.label || messages.entryTypes[item.amountCents < 0 ? "withdrawal" : "deposit"], item.code].filter(Boolean).join(" · ")}
+                </p>
                 <p className="text-xs text-subtle">{item.day}</p>
               </div>
               <p className={cn("amount font-medium whitespace-nowrap", signedTone(item.amountCents))}>{format.signedCurrency(item.amountCents)}</p>
@@ -191,7 +194,6 @@ export async function KontenMovements({ row, investorName, periodLabel }: { row:
           <p className="mt-1 break-words text-fg">{row.notes}</p>
         </div>
       ) : null}
-      <p className="mt-3 text-xs text-subtle">{text.kontenTitle}</p>
     </Popup>
   );
 }

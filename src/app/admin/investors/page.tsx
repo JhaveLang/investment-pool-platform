@@ -65,7 +65,7 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
       statements[accountId] = buildPeriodStatement(account.entries, account.movements, period);
     }
   }
-  // For a month the former Konten page published (September to November 2026), its figures stand in for the row.
+  // For September to November 2026 the figures published before this system stand in for the row, shown like any other month.
   const konten: Record<string, KontenRow> = {};
   for (const [accountId, published] of await loadPublishedMonths(result.rows.map((row) => row.accountId))) {
     const figures = kontenFiguresForMonth(published.months, period.from);
@@ -142,7 +142,6 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
         </div>
         <p className="mb-3 text-xs text-subtle">
           {upcoming ? text.statementPeriod.upcoming : text.statementPeriod.hint}
-          {Object.keys(konten).length > 0 ? ` ${text.statementPeriod.kontenHint}` : null}
         </p>
         <Card>
           <InvestorTable investors={result.rows} clientsByReferrer={clientsByReferrer} period={period} statements={statements} konten={konten} />

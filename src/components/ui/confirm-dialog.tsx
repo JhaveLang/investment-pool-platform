@@ -38,10 +38,12 @@ type ConfirmDialogProps = {
   confirmLabel: string;
   cancelLabel: string;
   onConfirm: () => void;
+  /** "primary" for a positive step such as confirming a deposit; red ("danger") otherwise. */
+  confirmVariant?: "danger" | "primary";
 };
 
 /**
- * A modal question with Cancel and a red confirm button (native `<dialog>`: focus stays inside, Esc cancels).
+ * A modal question with Cancel and a confirm button (red unless `confirmVariant` says otherwise) (native `<dialog>`: focus stays inside, Esc cancels).
  * Cancel has the focus, so pressing Enter by accident changes nothing.
  */
 export function ConfirmDialog({
@@ -51,6 +53,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   onConfirm,
+  confirmVariant = "danger",
 }: ConfirmDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -69,10 +72,11 @@ export function ConfirmDialog({
         {children}
       </div>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" autoFocus onClick={() => dialogRef.current?.close()}>
+        {/* Beside a filled confirm button, Cancel is a plain text button so the two can't be mistaken. */}
+        <Button variant={confirmVariant === "primary" ? "ghost" : "secondary"} autoFocus onClick={() => dialogRef.current?.close()}>
           {cancelLabel}
         </Button>
-        <Button variant="danger" onClick={onConfirm}>
+        <Button variant={confirmVariant} onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </div>

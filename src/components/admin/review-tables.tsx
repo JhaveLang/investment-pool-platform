@@ -9,6 +9,7 @@ import { DepositStatusBadge, WithdrawalStatusBadge } from "@/components/status-b
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
 import { getI18n } from "@/i18n/server";
+import { reviewSummary } from "@/lib/approval-queue";
 import { todayIsoDate } from "@/lib/calendar";
 import { formatIsoDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -114,6 +115,8 @@ export async function DepositReviewTable({ deposits }: { deposits: DepositReview
                     rejectAction={rejectDepositAction.bind(null, deposit.id)}
                     approveLabel={reviewText.reconcile}
                     rejectLabel={reviewText.cancelDeposit}
+                    kind="deposit"
+                    summary={reviewSummary(deposit, format.currency(deposit.amountCents))}
                     receivedOn={{ defaultValue: bookedOn, min: bookedOn, max: today }}
                   />
                 ) : (
@@ -195,6 +198,8 @@ export async function WithdrawalReviewTable({ withdrawals }: { withdrawals: With
                     rejectAction={rejectWithdrawalAction.bind(null, withdrawal.id)}
                     approveLabel={reviewText.approve}
                     rejectLabel={reviewText.reject}
+                    kind="withdrawal"
+                    summary={reviewSummary(withdrawal, format.currency(withdrawal.amountCents))}
                   />
                 ) : (
                   messages.common.emptyValue

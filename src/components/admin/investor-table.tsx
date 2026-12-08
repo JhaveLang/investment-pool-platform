@@ -87,7 +87,6 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
                 <>
                   <TableCell className="text-right whitespace-nowrap text-fg">
                     <StatementAmount cents={published.openingCents} />
-                    <span className="block text-xs text-subtle" title={monthText.kontenTitle}>{monthText.kontenSource}</span>
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap">
                     <StatementAmount cents={published.returnCents} signed />

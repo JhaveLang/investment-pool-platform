@@ -16,3 +16,8 @@ export function groupByAccount<Entry extends QueueEntry>(entries: readonly Entry
   }
   return [...groups].map(([accountId, groupEntries]) => ({ accountId, entries: groupEntries }));
 }
+
+/** "Sven K. (01SK04) · 250,00 € · EZ-…": the request as the review confirmation repeats it. */
+export function reviewSummary(row: { investorName: string; investorCode: string | null; reference: string }, amount: string): string {
+  return [row.investorCode ? `${row.investorName} (${row.investorCode})` : row.investorName, amount, row.reference].join(" · ");
+}

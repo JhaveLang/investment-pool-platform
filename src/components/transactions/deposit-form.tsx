@@ -68,7 +68,7 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
     <form action={formAction} onReset={() => setAmountText("")} noValidate className="flex flex-col gap-5">
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <ActionStateAlert state={state} />
-      {submitted?.reference ? <DepositAccountBox account={submittedAccount} reference={submitted.reference} /> : null}
+      {submitted?.reference ? <DepositAccountBox account={submittedAccount} reference={submitted.reference} amountCents={Number(submitted.amountCents) || undefined} /> : null}
       {promos.length > 0 ? (
         <label className="block space-y-1.5 text-sm font-medium text-fg">
           <span>{text.promoChoice}</span>

@@ -83,7 +83,7 @@ export async function depositAction(_previousState: ActionState, formData: FormD
     revalidatePath("/", "layout");
     // The form shows where to send the money with this reference.
     return successState(messages.deposits.success(deposit.reference), {
-      reference: deposit.reference, depositAccountId: deposit.depositAccountId ?? "",
+      reference: deposit.reference, depositAccountId: deposit.depositAccountId ?? "", amountCents: String(deposit.amountCents),
     });
   } catch (error) {
     const failure = toErrorState(error, messages);

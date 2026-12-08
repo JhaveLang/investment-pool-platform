@@ -22,7 +22,8 @@ function Section({ title, hint, children }: { title: string; hint: string; child
         {title}
       </p>
       <p className="mt-1 mb-4 max-w-prose text-[13px] text-subtle">{hint}</p>
-      <div className="grid gap-5 sm:grid-cols-2">{children}</div>
+      {/* Side by side only when the form itself is wide enough (28rem), e.g. not in the narrow settings column. */}
+      <div className="grid gap-5 @md:grid-cols-2">{children}</div>
     </fieldset>
   );
 }
@@ -60,7 +61,7 @@ export function PoolSettingsForm({ settings }: { settings: PoolSettings }) {
   );
 
   return (
-    <form action={formAction} noValidate className="space-y-5">
+    <form action={formAction} noValidate className="@container space-y-5">
       <ActionStateAlert state={state} />
       <label className="flex items-start gap-3 text-sm text-fg">
         <input
