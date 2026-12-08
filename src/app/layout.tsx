@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Afacad_Flux, Instrument_Sans, Source_Code_Pro } from "next/font/google";
-import { LocaleProvider } from "@/i18n/client";
+import { MessagesProvider } from "@/i18n/client";
 import { getI18n } from "@/i18n/server";
 import "./globals.css";
 
@@ -42,7 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang={locale} className={`${instrumentSans.variable} ${afacadFlux.variable} ${sourceCodePro.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
-        <LocaleProvider locale={locale}>{children}</LocaleProvider>
+        <MessagesProvider locale={locale}>{children}</MessagesProvider>
       </body>
     </html>
   );

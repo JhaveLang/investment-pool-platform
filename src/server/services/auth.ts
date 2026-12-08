@@ -142,6 +142,17 @@ async function activatePreviousApplication(input: { email: string; password: str
  * deactivated investor who enters the right password gets `ACCOUNT_DEACTIVATED`, so only the password holder learns
  * the account's status.
  */
+/**
+ * The bucket for an account's failed sign-ins: the user's id when the email or investor ID belongs to someone, so
+ * both ways of signing in share one limit; otherwise the normalised login itself.
+ */
+export async function loginAccountKey(login: AuthenticateInput["login"]): Promise<string> {
+  const [user] = await getDb().select({ id: users.id }).from(users)
+    .where("email" in login ? eq(users.email, login.email) : eq(users.investorCode, login.investorCode)).limit(1);
+  if (user) return `user:${user.id}`;
+  return "email" in login ? `email:${login.email}` : `id:${login.investorCode}`;
+}
+
 export async function authenticate(input: AuthenticateInput): Promise<(SessionUser & { registrationEventId?: number }) | null> {
   const db = getDb();
   const { login } = input;

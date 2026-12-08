@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountsFor, BIC_PATTERN, isDepositTarget, maskDepositAccount, type DepositAccount } from "./deposit-accounts";
+import { accountsFor, BIC_PATTERN, isDepositTarget, logoBytesMatch, maskDepositAccount, type DepositAccount } from "./deposit-accounts";
 
 const base = { logo: null, accountHolder: null, iban: null, accountNumber: null, bic: null, bankName: null, asset: null, walletAddress: null, memo: null, note: null, active: true, sortOrder: 0 };
 const sepa: DepositAccount = { ...base, id: "a", kind: "bank", label: "EU-SEPA", accountHolder: "Pool GmbH", iban: "DE89370400440532013000" };
@@ -39,5 +39,24 @@ describe("BIC_PATTERN", () => {
     expect(BIC_PATTERN.test("COBADEFF")).toBe(true);
     expect(BIC_PATTERN.test("COBADEFFXXX")).toBe(true);
     expect(BIC_PATTERN.test("COBADEF")).toBe(false);
+  });
+});
+
+describe("logoBytesMatch", () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+  const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
+  const webp = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+  const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+
+  it("accepts files whose first bytes match their type", () => {
+    expect(logoBytesMatch("image/png", png)).toBe(true);
+    expect(logoBytesMatch("image/jpeg", jpeg)).toBe(true);
+    expect(logoBytesMatch("image/webp", webp)).toBe(true);
+  });
+
+  it("refuses a file labelled as another type", () => {
+    expect(logoBytesMatch("image/png", svg)).toBe(false);
+    expect(logoBytesMatch("image/jpeg", png)).toBe(false);
+    expect(logoBytesMatch("image/webp", jpeg)).toBe(false);
   });
 });

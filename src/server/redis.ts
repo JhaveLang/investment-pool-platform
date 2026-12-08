@@ -23,6 +23,15 @@ export async function pingRedis() {
   return inAmplifyProduction() ? (await valkey()).ping() : getRedis().ping();
 }
 
+/** Clears a counter, e.g. an account's failed logins after it signs in successfully. */
+export async function resetWindow(key: string) {
+  if (inAmplifyProduction()) {
+    await (await valkey()).del("production:" + key);
+    return;
+  }
+  await getRedis().del(key);
+}
+
 export async function incrementWindow(key: string, seconds: number) {
   if (inAmplifyProduction()) {
     const cluster = await valkey();

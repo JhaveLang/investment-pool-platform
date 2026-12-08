@@ -23,7 +23,15 @@ export type DepositAccount = {
 };
 
 /** Bank logos the admin may upload: small images only, stored with the account. */
-export const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"] as const;
+export const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+
+/** Whether the file really is the image type it claims, by its first bytes (the browser's type is only a claim). */
+export function logoBytesMatch(type: (typeof LOGO_TYPES)[number], bytes: Uint8Array): boolean {
+  const starts = (...expected: number[]) => expected.every((byte, index) => bytes[index] === byte);
+  if (type === "image/png") return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+  if (type === "image/jpeg") return starts(0xff, 0xd8, 0xff);
+  return starts(0x52, 0x49, 0x46, 0x46) && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+}
 export const MAX_LOGO_BYTES = 64 * 1024;
 
 /** SWIFT/BIC: bank (4 letters), country (2), location (2), optional branch (3), e.g. COBADEFFXXX. */

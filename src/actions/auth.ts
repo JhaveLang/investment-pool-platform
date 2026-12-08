@@ -11,11 +11,11 @@ import { homePathForRole } from "@/server/auth/guards";
 import { createSession, deleteCurrentSession, getCurrentUser, type SessionUser } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { hasDeposit } from "@/server/queries/investor";
-import { consumeRateLimits, rateLimitRules } from "@/server/rate-limit";
+import { consumeRateLimits, rateLimitRules, resetRateLimit } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
 import { sendRegistrationMail } from "@/server/request-mail";
 import { recordAudit } from "@/server/services/audit";
-import { authenticate, createInvestor } from "@/server/services/auth";
+import { authenticate, createInvestor, loginAccountKey } from "@/server/services/auth";
 
 export async function loginAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   const { locale, messages } = await getI18n();
@@ -29,12 +29,12 @@ export async function loginAction(_previousState: ActionState, formData: FormDat
   }
 
   const ipAddress = await getClientIp();
-  // Normalised, so "01sk04" and "01SK04" share one bucket.
-  const { login } = parsed.data;
-  const account = "email" in login ? `email:${login.email}` : `id:${login.investorCode}`;
+  // One bucket per account, whether the investor signs in by email or investor ID. Every attempt counts, and a
+  // successful sign-in clears it, so only failed attempts add up towards the limit.
+  const accountLimitKey = `login:account:${await loginAccountKey(parsed.data.login)}`;
   const rateLimit = await consumeRateLimits([
     { key: `login:ip:${ipAddress ?? "unknown"}`, rule: rateLimitRules.loginPerIp },
-    { key: `login:${account}`, rule: rateLimitRules.loginPerEmail },
+    { key: accountLimitKey, rule: rateLimitRules.loginPerAccount },
   ]);
   if (!rateLimit.allowed) {
     return rateLimitedState(rateLimit, messages);
@@ -50,6 +50,7 @@ export async function loginAction(_previousState: ActionState, formData: FormDat
     user = result;
     if (user) {
       await createSession(user.id);
+      await resetRateLimit(accountLimitKey);
     }
   } catch (error) {
     const failure = toErrorState(error, messages);

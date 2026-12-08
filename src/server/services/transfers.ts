@@ -28,16 +28,19 @@ async function inspectTransfer(tx: DbTransaction, userId: string, recipientCode:
   const sender = owners.find(owner => owner.userId === userId);
   const recipient = owners.find(owner => owner.code === recipientCode && owner.userId !== userId);
   if (!sender?.code) throw new DomainError("ACCOUNT_MISSING");
-  if (!recipient) throw new DomainError("INVALID_RECIPIENT");
 
   // Use the ledger's account lock order for simultaneous transfers in opposite directions.
-  const pair = await tx.select().from(accounts).where(inArray(accounts.id, [sender.accountId, recipient.accountId]))
+  const accountIds = recipient ? [sender.accountId, recipient.accountId] : [sender.accountId];
+  const locked = await tx.select().from(accounts).where(inArray(accounts.id, accountIds))
     .orderBy(asc(accounts.id)).for("update");
-  const account = pair.find(row => row.id === sender.accountId);
-  if (!account || pair.length !== 2) throw new DomainError("ACCOUNT_MISSING");
+  const account = locked.find(row => row.id === sender.accountId);
+  if (!account || locked.length !== accountIds.length) throw new DomainError("ACCOUNT_MISSING");
+  // The sender's own limits come first: an unknown ID is reported only to someone who could actually send the
+  // amount, so an investor without funds can't probe which investor IDs exist.
   if (amountCents > (await getPoolSettings(tx)).withdrawalMaxCents) throw new DomainError("POOL_LIMIT");
   await assertPayoutLimits(tx, account.id, amountCents, false);
   const availableCents = await assertAvailable(tx, account, amountCents);
+  if (!recipient) throw new DomainError("INVALID_RECIPIENT");
   await assertPrincipalRoom(tx, recipient.accountId, amountCents);
 
   return {

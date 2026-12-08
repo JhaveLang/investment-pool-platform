@@ -6,6 +6,9 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // No plugins, no <base> hijacking, forms post only to this site, and no framing. Script, style and image sources
+  // stay open: limiting them needs per-request nonces for Next.js's inline scripts.
+  { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
 ];
 
 // Cache Components is intentionally disabled: every page renders per-investor

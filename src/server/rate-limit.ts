@@ -1,5 +1,5 @@
 import "server-only";
-import { incrementWindow } from "@/server/redis";
+import { incrementWindow, resetWindow } from "@/server/redis";
 
 export type RateLimitRule = {
   limit: number;
@@ -9,7 +9,8 @@ export type RateLimitRule = {
 export const rateLimitRules = {
   registerPerIp: { limit: 5, windowSeconds: 60 * 60 },
   loginPerIp: { limit: 20, windowSeconds: 15 * 60 },
-  loginPerEmail: { limit: 5, windowSeconds: 15 * 60 },
+  /** Failed sign-ins per account (email and investor ID count together); a successful sign-in resets it. */
+  loginPerAccount: { limit: 5, windowSeconds: 15 * 60 },
   passwordChangePerUser: { limit: 5, windowSeconds: 15 * 60 },
   /** Each payout-method change re-checks the password; room for setting up all 8 methods plus a few mistakes. */
   paymentMethodChangesPerUser: { limit: 10, windowSeconds: 15 * 60 },
@@ -35,6 +36,15 @@ export async function consumeRateLimit(key: string, rule: RateLimitRule): Promis
   } catch {
     console.error("[rate-limit] Redis unavailable, allowing request");
     return { allowed: true };
+  }
+}
+
+/** Clears a limit's counter; best effort, like counting. */
+export async function resetRateLimit(key: string): Promise<void> {
+  try {
+    await resetWindow(`rate-limit:${key}`);
+  } catch {
+    console.error("[rate-limit] Redis unavailable, counter not reset");
   }
 }
 
