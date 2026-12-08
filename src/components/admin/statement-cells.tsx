@@ -2,6 +2,7 @@ import { Popup } from "@/components/ui/popup";
 import { buttonStyles } from "@/components/ui/button";
 import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
+import type { KontenRow } from "@/lib/konten-figures";
 import { statementVarianceCents, type StatementFigures, type StatementMovement } from "@/lib/statements";
 import { paymentLabel, WALLET_CODES } from "@/lib/payment-rails";
 
@@ -122,6 +123,75 @@ export async function StatementMovements({ movements, investorName, periodLabel 
           </div>
         ) : null}
       </dl>
+    </Popup>
+  );
+}
+
+const signedTone = (cents: number) => (cents < 0 ? "text-loss" : "text-gain");
+
+/**
+ * "Sonstiges" for a month shown from the Konten page, like the booked movements: the month's dated entries of the
+ * investor's Konten note trimmed to one line; a click opens a popup with all of them, the change in the Konten balance
+ * without the return, and the full note.
+ */
+export async function KontenMovements({ row, investorName, periodLabel }: { row: KontenRow; investorName: string; periodLabel: string }) {
+  const { messages, format } = await getI18n();
+  const text = messages.admin.investorMonth;
+  const net = row.otherCents || null;
+  if (row.items.length === 0 && net === null) {
+    return <span className="text-subtle">{messages.common.emptyValue}</span>;
+  }
+  const hidden = row.items.length - TRIMMED_MOVEMENTS;
+  return (
+    <Popup
+      title={text.miscTitle(periodLabel)}
+      description={text.kontenMiscDescription(investorName)}
+      triggerLabel={text.showMisc(investorName, periodLabel)}
+      triggerClassName={buttonStyles({ variant: "ghost", size: "sm", className: "-mx-1.5 gap-3 px-1.5 text-left font-normal whitespace-nowrap" })}
+      trigger={row.items.length > 0 ? (
+        <>
+          {row.items.slice(0, TRIMMED_MOVEMENTS).map((item, index) => (
+            <span key={index}>
+              <span className={cn("amount", signedTone(item.amountCents))}>{format.signedCurrency(item.amountCents)}</span>
+              {item.code ? ` ${item.code}` : ""} <span className="text-subtle">({item.day})</span>
+            </span>
+          ))}
+          {hidden > 0 ? <span className="rounded-full bg-raised px-2 py-0.5 text-xs font-semibold text-muted">{text.more(hidden)}</span> : null}
+        </>
+      ) : (
+        <span className={cn("amount font-medium", signedTone(net ?? 0))}>{format.signedCurrency(net ?? 0)}</span>
+      )}
+    >
+      {row.items.length > 0 ? (
+        <ul className="divide-y divide-line border-y border-line">
+          {row.items.map((item, index) => (
+            <li key={index} className="flex items-start justify-between gap-4 py-2.5 text-sm">
+              <div className="min-w-0">
+                <p className="font-medium text-fg">{[item.label || text.kontenSource, item.code].filter(Boolean).join(" · ")}</p>
+                <p className="text-xs text-subtle">{item.day}</p>
+              </div>
+              <p className={cn("amount font-medium whitespace-nowrap", signedTone(item.amountCents))}>{format.signedCurrency(item.amountCents)}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">{text.kontenNoDatedEntries}</p>
+      )}
+      <dl className="mt-3 space-y-1 text-sm">
+        {net !== null ? (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">{text.kontenNetChange}</dt>
+            <dd className="amount font-semibold text-fg">{format.signedCurrency(net)}</dd>
+          </div>
+        ) : null}
+      </dl>
+      {row.notes ? (
+        <div className="mt-3 rounded-lg bg-well p-3 text-xs">
+          <p className="font-semibold text-muted">{text.kontenFullNote}</p>
+          <p className="mt-1 break-words text-fg">{row.notes}</p>
+        </div>
+      ) : null}
+      <p className="mt-3 text-xs text-subtle">{text.kontenTitle}</p>
     </Popup>
   );
 }

@@ -784,6 +784,10 @@ export const en: Messages = {
     investorMonth: {
       closingBalance: "Booked closing balance",
       kontenSource: "Konten",
+      kontenNetChange: "Change in the Konten balance without the return",
+      kontenFullNote: "Full note on the Konten page",
+      kontenMiscDescription: (name: string) => `${name} · Entries of this month from the former Konten page’s note.`,
+      kontenNoDatedEntries: "No dated entries for this month in the Konten note.",
       kontenTitle: "Published on the former Konten page; not a booking in this system",
       label: "Month",
       hint: "Amounts after fees · open requests are marked",

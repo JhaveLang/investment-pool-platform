@@ -795,6 +795,10 @@ export const de = {
     investorMonth: {
       closingBalance: "Gebuchter Endsaldo",
       kontenSource: "Konten",
+      kontenNetChange: "Veränderung des Konten-Saldos ohne Rendite",
+      kontenFullNote: "Vollständige Notiz der Konten-Seite",
+      kontenMiscDescription: (name: string) => `${name} · Einträge dieses Monats aus der Notiz der früheren Konten-Seite.`,
+      kontenNoDatedEntries: "Keine datierten Einträge für diesen Monat in der Konten-Notiz.",
       kontenTitle: "Auf der früheren Konten-Seite veröffentlicht, keine Buchung in diesem System",
       label: "Monat",
       hint: "Beträge nach Gebühren · offene Anträge sind markiert",

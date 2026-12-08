@@ -33,3 +33,39 @@ export function kontenFiguresForMonth(months: KontenMonth[], monthStart: string)
   const otherCents = openingCents !== null && closingCents !== null ? closingCents - openingCents - (returnCents ?? 0) : null;
   return { openingCents, returnCents, closingCents, otherCents };
 }
+
+/** A row's Konten figures for the selected month, with the full note and its entries dated in that month. */
+export type KontenRow = KontenFigures & { notes: string; items: KontenNoteItem[] };
+
+/** One dated entry of a Konten note, e.g. "-500 C (19.10.)" or "+36.400 (25.10. Ablauf Fix-Pool)". */
+export type KontenNoteItem = {
+  amountCents: number;
+  /** The payment letter as written on the page (B bank, C crypto, U transfer), if any. */
+  code: string | null;
+  /** "19.10." */
+  day: string;
+  /** Text after the date, e.g. "Ablauf Fix-Pool". */
+  label: string;
+};
+
+// Sign, amount (thousands dots, optional cents), optional letter, then "(day.month." with optional text.
+const NOTE_ITEM = /([+-])\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?\s*([A-Z]{1,2})?\s*\(\s*(\d{1,2})\.(\d{1,2})\.?([^)]*)\)/g;
+
+/**
+ * The entries of a Konten note dated in the month that starts on `monthStart`, in the order written. Undated parts
+ * (e.g. "PV 54,27") are left to the full note, which the popup always shows as well.
+ */
+export function kontenNoteItems(notes: string, monthStart: string): KontenNoteItem[] {
+  const month = Number(monthStart.slice(5, 7));
+  return [...notes.matchAll(NOTE_ITEM)]
+    .filter((match) => Number(match[6]) === month)
+    .map((match) => {
+      const cents = Number(match[2].replaceAll(".", "")) * 100 + Number(match[3] ?? 0);
+      return {
+        amountCents: match[1] === "-" ? -cents : cents,
+        code: match[4] ?? null,
+        day: `${match[5].padStart(2, "0")}.${match[6].padStart(2, "0")}.`,
+        label: match[7].replace(/^\s*\/[\d.]*/, "").trim(),
+      };
+    });
+}

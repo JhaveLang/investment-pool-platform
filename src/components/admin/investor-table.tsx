@@ -7,13 +7,13 @@ import { Icon } from "@/components/ui/icon";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
 import { getI18n } from "@/i18n/server";
 import { statementPeriodLabel, type StatementPeriod } from "@/lib/statement-period";
-import type { KontenFigures } from "@/lib/konten-figures";
+import type { KontenRow } from "@/lib/konten-figures";
 import type { StatementFigures } from "@/lib/statements";
 import type { InvestorRow } from "@/server/queries/admin";
 import { EditableInvestorCode } from "./investor-code-editor";
 import { InvestorStatusButton } from "./investor-status-button";
 import { InvestorPartners, type ClientsByReferrer } from "./referral-directory";
-import { StatementAmount, StatementClosingAmount, StatementMovements } from "./statement-cells";
+import { KontenMovements, StatementAmount, StatementClosingAmount, StatementMovements } from "./statement-cells";
 
 // When the table is wider than the screen it scrolls sideways; the actions stay pinned to the right edge so they are
 // always in reach (where everything fits, pinning changes nothing).
@@ -27,7 +27,7 @@ type InvestorTableProps = {
   /** Statement figures per account id. */
   statements: Record<string, StatementFigures>;
   /** Figures from the former Konten page for this month, per account id; they replace the booked figures in the row. */
-  konten?: Record<string, KontenFigures>;
+  konten?: Record<string, KontenRow>;
 };
 
 /**
@@ -92,8 +92,8 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
                   <TableCell className="text-right whitespace-nowrap">
                     <StatementAmount cents={published.returnCents} signed />
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <StatementAmount cents={published.otherCents || null} signed />
+                  <TableCell>
+                    <KontenMovements row={published} investorName={investor.fullName} periodLabel={label} />
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap"><StatementAmount cents={published.closingCents} /></TableCell>
                 </>

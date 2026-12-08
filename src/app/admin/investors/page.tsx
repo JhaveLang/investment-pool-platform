@@ -17,7 +17,7 @@ import { cn } from "@/lib/cn";
 import { addDays, addMonths, todayIsoDate, type IsoMonth } from "@/lib/calendar";
 import { firstParam, parseChoiceParam, parsePageParam } from "@/lib/pagination";
 import { directoryStatementMonths } from "@/lib/statement-period";
-import { kontenFiguresForMonth, type KontenFigures } from "@/lib/konten-figures";
+import { kontenFiguresForMonth, kontenNoteItems, type KontenRow } from "@/lib/konten-figures";
 import { buildPeriodStatement, type StatementFigures } from "@/lib/statements";
 import { requireAdmin } from "@/server/auth/guards";
 import { INVESTOR_LIST_FILTERS, listInvestors } from "@/server/queries/admin";
@@ -67,10 +67,12 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
     }
   }
   // For a month the former Konten page published (September to November 2026), its figures stand in for the row.
-  const konten: Record<string, KontenFigures> = {};
-  for (const [accountId, months] of await loadPublishedMonths(result.rows.map((row) => row.accountId))) {
-    const figures = kontenFiguresForMonth(months, period.from);
-    if (figures && period.from.endsWith("-01")) konten[accountId] = figures;
+  const konten: Record<string, KontenRow> = {};
+  for (const [accountId, published] of await loadPublishedMonths(result.rows.map((row) => row.accountId))) {
+    const figures = kontenFiguresForMonth(published.months, period.from);
+    if (figures && period.from.endsWith("-01")) {
+      konten[accountId] = { ...figures, notes: published.notes, items: kontenNoteItems(published.notes, period.from) };
+    }
   }
   const exportTo = upcoming ? currentMonth : month;
   const choices = monthChoices(currentMonth, firstMonth && firstMonth < exportTo ? firstMonth : exportTo);

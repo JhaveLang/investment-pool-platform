@@ -168,14 +168,14 @@ export async function getFirstDepositMonth(executor: DbExecutor = getDb()): Prom
   return row?.firstDay ? row.firstDay.slice(0, 7) : null;
 }
 
-/** Each account's latest published Konten statement (the former site's monthly balances), by account id. */
-export async function loadPublishedMonths(accountIds: string[]): Promise<Map<string, PublishedStatementMonth[]>> {
+/** Each account's latest published Konten statement (the former site's monthly balances and notes), by account id. */
+export async function loadPublishedMonths(accountIds: string[]): Promise<Map<string, { months: PublishedStatementMonth[]; notes: string }>> {
   if (accountIds.length === 0) return new Map();
   const rows = await getDb()
-    .select({ accountId: publishedAccountStatements.accountId, months: publishedAccountStatements.months })
+    .select({ accountId: publishedAccountStatements.accountId, months: publishedAccountStatements.months, notes: publishedAccountStatements.notes })
     .from(publishedAccountStatements)
     .where(inArray(publishedAccountStatements.accountId, accountIds))
     .orderBy(publishedAccountStatements.latestBalanceDate);
   // Oldest first, so a newer statement of the same account replaces an older one.
-  return new Map(rows.map((row) => [row.accountId, row.months]));
+  return new Map(rows.map((row) => [row.accountId, { months: row.months, notes: row.notes }]));
 }

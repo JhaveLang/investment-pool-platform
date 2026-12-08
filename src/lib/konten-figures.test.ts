@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kontenCents, kontenFiguresForMonth, type KontenMonth } from "./konten-figures";
+import { kontenCents, kontenFiguresForMonth, kontenNoteItems, type KontenMonth } from "./konten-figures";
 
 // A real row's shape: 1 Sep, Sept return, 1 Oct, Oct return, 1 Nov (no November return published yet).
 const months: KontenMonth[] = [
@@ -51,5 +51,31 @@ describe("kontenFiguresForMonth", () => {
       { balanceDate: "2026-11-01", opening: "0,00", earned: null },
     ];
     expect(kontenFiguresForMonth(empty, "2026-10-01")).toEqual({ openingCents: null, returnCents: 0, closingCents: 0, otherCents: null });
+  });
+});
+
+describe("kontenNoteItems", () => {
+  // Notes exactly as published on the Konten page.
+  const fixPool = "+36.400 (25.10. Ablauf Fix-Pool) -500 (19.10.) -500 C (30.11.) PV 54,27";
+  const mixed = "-990(02.10.) -990(06.10.) -990(30.10.) -990 (30.10.) +18.200 (29.11. Ablauf Fix-Pool) -990 B (30.11.)";
+
+  it("lists the month's dated entries with letter and text", () => {
+    expect(kontenNoteItems(fixPool, "2026-10-01")).toEqual([
+      { amountCents: 3_640_000, code: null, day: "25.10.", label: "Ablauf Fix-Pool" },
+      { amountCents: -50_000, code: null, day: "19.10.", label: "" },
+    ]);
+    expect(kontenNoteItems(fixPool, "2026-11-01")).toEqual([{ amountCents: -50_000, code: "C", day: "30.11.", label: "" }]);
+  });
+
+  it("reads entries without a space before the date and single-digit months", () => {
+    expect(kontenNoteItems(mixed, "2026-10-01").map((item) => item.amountCents)).toEqual([-99_000, -99_000, -99_000, -99_000]);
+    expect(kontenNoteItems("-245 (12.9.) -245 (21.10.) -235 B (20.11.) PV 27,24", "2026-09-01"))
+      .toEqual([{ amountCents: -24_500, code: null, day: "12.09.", label: "" }]);
+  });
+
+  it("keeps the first date of a range and leaves undated parts out", () => {
+    expect(kontenNoteItems("-100 (18.10./21.10.) -100 B (20.11.)", "2026-10-01"))
+      .toEqual([{ amountCents: -10_000, code: null, day: "18.10.", label: "" }]);
+    expect(kontenNoteItems("PV 54,27", "2026-11-01")).toEqual([]);
   });
 });
