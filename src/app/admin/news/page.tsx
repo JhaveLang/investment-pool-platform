@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { todayIsoDate } from "@/lib/calendar";
+import { CreateNewsButton } from "@/components/admin/create-news-button";
 import { deleteNewsAction, setNewsVisibilityAction } from "@/actions/news";
 import { NewsRowActions } from "@/components/admin/news-row-actions";
 import { Badge } from "@/components/ui/badge";
@@ -38,10 +40,7 @@ export default async function AdminNewsPage({ searchParams }: PageProps<"/admin/
               <Icon name="globe" className="size-4" />
               {text.viewOnWebsite}
             </Link>
-            <Link href="/admin/news/new" className={buttonStyles()}>
-              <Icon name="plusCircle" className="size-4" />
-              {text.newEntry}
-            </Link>
+            <CreateNewsButton today={todayIsoDate()} initiallyOpen={params.new === "1"} />
           </>
         }
       />

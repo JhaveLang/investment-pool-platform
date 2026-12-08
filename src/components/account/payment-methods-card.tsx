@@ -6,7 +6,7 @@ import { payoutLabel } from "@/lib/payment-rails";
 import { PAYMENT_METHOD_LIMITS, paymentMethodKind } from "@/lib/saved-payment-methods";
 import { getPayoutPlan } from "@/server/queries/investor-options";
 import { listPaymentMethods, usesMethod, type SavedPaymentMethod } from "@/server/services/payment-methods";
-import { AddPaymentMethodForm, RemovePaymentMethodForm } from "./payment-method-forms";
+import { AddPaymentMethodButton, AddPaymentMethodForm, RemovePaymentMethodForm } from "./payment-method-forms";
 
 /** One saved method as a line: route and coin, then holder and IBAN or the full address. */
 export function SavedMethodLine({ method, names, internationalName }: { method: SavedPaymentMethod; names: Record<"bank_transfer" | "crypto" | "exchange" | "internal", string>; internationalName: string }) {
@@ -47,12 +47,11 @@ export async function PaymentMethodsCard({ accountId }: { accountId: string }) {
             ))}
           </ul>
         )}
-        <details className="border-t border-line pt-4" open={methods.length === 0}>
-          <summary className="cursor-pointer py-2 text-sm font-semibold text-accent-400">{text.add}</summary>
-          <div className="mt-4">
-            <AddPaymentMethodForm sepaFull={sepa >= PAYMENT_METHOD_LIMITS.sepa} walletFull={wallets >= PAYMENT_METHOD_LIMITS.wallet} />
-          </div>
-        </details>
+        <div className="border-t border-line pt-4">
+          {sepa >= PAYMENT_METHOD_LIMITS.sepa && wallets >= PAYMENT_METHOD_LIMITS.wallet
+            ? <AddPaymentMethodForm sepaFull walletFull />
+            : <AddPaymentMethodButton sepaFull={sepa >= PAYMENT_METHOD_LIMITS.sepa} walletFull={wallets >= PAYMENT_METHOD_LIMITS.wallet} />}
+        </div>
       </CardContent>
     </Card>
   );

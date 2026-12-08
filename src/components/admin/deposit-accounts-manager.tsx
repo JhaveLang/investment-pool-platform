@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { deleteDepositAccountAction, saveDepositAccountAction, setDepositAccountActiveAction } from "@/actions/deposit-accounts";
 import { ActionStateAlert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -28,10 +28,13 @@ export function depositAccountDetails(account: DepositAccount): string {
 }
 
 /** Add or edit one account; `account` given means edit. Saving needs the admin's password. */
-function DepositAccountForm({ account }: { account?: DepositAccount }) {
+function DepositAccountForm({ account, onSaved }: { account?: DepositAccount; onSaved?: () => void }) {
   const messages = useMessages();
   const text = messages.receiving;
   const [state, formAction] = useActionState(saveDepositAccountAction.bind(null, account?.id ?? null), idleActionState);
+  useEffect(() => {
+    if (state.status === "success") onSaved?.();
+  }, [state, onSaved]);
   const errors = fieldErrorsOf(state);
   const values = submittedValuesOf(state);
   const value = (name: keyof DepositAccount) => values[name] ?? (account?.[name] as string | null | undefined) ?? "";
@@ -149,7 +152,7 @@ export function DepositAccountsManager({ accounts, usedIds }: { accounts: Deposi
               </div>
               <div className="flex flex-wrap items-start gap-2">
                 <Popup title={text.editTitle(account.label)} trigger={text.edit} triggerClassName={buttonStyles({ size: "sm", variant: "secondary" })}>
-                  <DepositAccountForm account={account} />
+                  {(close) => <DepositAccountForm account={account} onSaved={close} />}
                 </Popup>
                 <StatusButton account={account} />
                 {used.has(account.id) ? null : <DeleteButton account={account} />}
@@ -158,10 +161,10 @@ export function DepositAccountsManager({ accounts, usedIds }: { accounts: Deposi
           ))}
         </ul>
       )}
-      <details className="border-t border-line pt-4" open={accounts.length === 0}>
-        <summary className="cursor-pointer py-2 text-sm font-semibold text-accent-400">{text.add}</summary>
-        <div className="mt-4 max-w-xl"><DepositAccountForm /></div>
-      </details>
+      <Popup title={text.add} description={text.securityNote} initiallyOpen={false}
+        trigger={<><Icon name="plusCircle" className="size-4" />{text.add}</>} triggerClassName={buttonStyles()}>
+        {(close) => <DepositAccountForm onSaved={close} />}
+      </Popup>
     </div>
   );
 }

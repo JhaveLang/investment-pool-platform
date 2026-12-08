@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { Popup } from "@/components/ui/popup";
+import { Icon } from "@/components/ui/icon";
 import { addPaymentMethodAction, removePaymentMethodAction } from "@/actions/payment-methods";
 import { CoinField } from "@/components/transactions/coin-field";
 import { ActionStateAlert } from "@/components/ui/alert";
@@ -15,11 +17,14 @@ import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/fees";
 import { paymentLabel } from "@/lib/payment-rails";
 
 /** Adds a SEPA account or a wallet / exchange address; the type is disabled once its limit is reached. */
-export function AddPaymentMethodForm({ sepaFull, walletFull }: { sepaFull: boolean; walletFull: boolean }) {
+export function AddPaymentMethodForm({ sepaFull, walletFull, onSaved }: { sepaFull: boolean; walletFull: boolean; onSaved?: () => void }) {
   const messages = useMessages();
   const text = messages.savedMethods;
   const destination = messages.withdrawals;
   const [state, formAction] = useActionState(addPaymentMethodAction, idleActionState);
+  useEffect(() => {
+    if (state.status === "success") onSaved?.();
+  }, [state, onSaved]);
   const fieldErrors = fieldErrorsOf(state);
   const values = submittedValuesOf(state);
   const isFull = (method: PaymentMethod) => (method === "bank_transfer" ? sepaFull : walletFull);
@@ -120,5 +125,16 @@ export function RemovePaymentMethodForm({ id, label }: { id: string; label: stri
         </button>
       </div>
     </form>
+  );
+}
+
+/** "Add payout method" opens the form in a modal, which closes once the method is saved (the list shows it). */
+export function AddPaymentMethodButton({ sepaFull, walletFull }: { sepaFull: boolean; walletFull: boolean }) {
+  const text = useMessages().savedMethods;
+  return (
+    <Popup title={text.add} description={text.securityNote} trigger={<><Icon name="plusCircle" className="size-4" />{text.add}</>}
+      triggerClassName={buttonStyles({ size: "sm" })}>
+      {(close) => <AddPaymentMethodForm sepaFull={sepaFull} walletFull={walletFull} onSaved={close} />}
+    </Popup>
   );
 }
