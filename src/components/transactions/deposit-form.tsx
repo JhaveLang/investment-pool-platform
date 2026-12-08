@@ -11,6 +11,7 @@ import { depositFeeCents, FEE_PERCENT } from "@/lib/fees";
 import { parseAmountToCents } from "@/lib/money";
 import type { AmountLimits } from "@/lib/pool-settings";
 import { accountsFor, type DepositAccount } from "@/lib/deposit-accounts";
+import { coinLabel } from "@/lib/payment-rails";
 import { cn } from "@/lib/cn";
 import type { PromoOffer } from "@/server/db/schema";
 import { ACCRUAL_DELAY_DAYS, MINIMUM_TERM_DAYS } from "@/lib/returns";
@@ -94,12 +95,26 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
               const isSelected = option.id === selected?.id;
               return (
                 <label key={option.id} className={cn(
-                  "flex cursor-pointer flex-col rounded-lg p-3 ring-1 transition-colors ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-400",
+                  "flex cursor-pointer items-center gap-3 rounded-lg p-3 ring-1 transition-colors ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-400",
                   isSelected ? "bg-accent-400 text-accent-ink ring-accent-400" : "bg-raised text-fg ring-transparent hover:bg-overlay",
                 )}>
                   <input type="radio" name="depositAccountId" value={option.id} checked={isSelected} onChange={() => setChosenId(option.id)} className="sr-only" />
-                  <span className="font-display text-[15px] font-semibold">{option.label}</span>
-                  {option.note ? <span className={cn("text-xs", !isSelected && "text-subtle")}>{option.note}</span> : null}
+                  <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", isSelected ? "bg-white/15" : "bg-overlay text-muted")}>
+                    <Icon name={option.kind === "bank" ? "bank" : "wallet"} className="size-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-display text-[15px] font-semibold">{option.label}</span>
+                    <span className={cn("block text-xs", !isSelected && "text-subtle")}>
+                      {[option.kind === "bank" ? option.bankName : option.asset ? coinLabel(option.asset) : null, option.note].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1", isSelected ? "ring-accent-ink" : "ring-line-strong")}>
+                    {isSelected ? (
+                      <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={3}>
+                        <path d="m6 12.5 4 4 8-9" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    ) : null}
+                  </span>
                 </label>
               );
             })}

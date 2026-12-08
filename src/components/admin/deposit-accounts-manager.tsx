@@ -5,6 +5,8 @@ import { deleteDepositAccountAction, saveDepositAccountAction, setDepositAccount
 import { ActionStateAlert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { cn } from "@/lib/cn";
 import { ConfirmDialog, useConfirmation } from "@/components/ui/confirm-dialog";
 import { FormField, labelStyles } from "@/components/ui/form-field";
 import { PasswordField } from "@/components/ui/password-field";
@@ -133,6 +135,9 @@ export function DepositAccountsManager({ accounts, usedIds }: { accounts: Deposi
         <ul className="divide-y divide-line rounded-lg ring-1 ring-line">
           {accounts.map((account) => (
             <li key={account.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
+              <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", account.active ? "bg-accent-400/10 text-accent-400" : "bg-overlay text-subtle")}>
+                <Icon name={account.kind === "bank" ? "bank" : "wallet"} className="size-5" />
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
                   {account.label}
