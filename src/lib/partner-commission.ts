@@ -1,8 +1,9 @@
-/**
- * Share of a client's positive return credited to their direct partner: 15 % of standard-pool monthly returns,
- * 10 % of Fixed Incomes (FIX) returns, which are booked at maturity.
- */
-export const PARTNER_COMMISSION_PERCENT = { monthly_return: 15, promo_return: 10 } as const;
+/** The direct partner earns the same share of monthly rewards and fixed-pool rewards at maturity. */
+const DIRECT_PARTNER_PERCENT = 15;
+export const PARTNER_COMMISSION_PERCENT = {
+  monthly_return: DIRECT_PARTNER_PERCENT,
+  promo_return: DIRECT_PARTNER_PERCENT,
+} as const;
 
 type CommissionedReward = keyof typeof PARTNER_COMMISSION_PERCENT;
 

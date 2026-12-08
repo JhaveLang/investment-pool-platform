@@ -376,7 +376,7 @@ export const de = {
     existingSepa: "SEPA für bestehende Anleger: 100–1.000 €.",
     cap: "Maximal 80.000 € ausstehendes Anlagekapital pro Anleger.",
     partner: "Direkte Partner-ID",
-    partnerHint: "Der direkte Partner erhält 15 % der positiven Erträge im Standard-Pool und 10 % der Erträge aus Fixed Incomes. Zum Aufheben die ID leeren.",
+    partnerHint: "Der direkte Partner erhält 15 % der positiven Erträge aus dem Standard-Pool und aus Fixed Incomes. Zum Aufheben die ID leeren.",
     partnerSaved: "Partnerzuordnung aktualisiert.",
     partners: "Partner",
     partnersFor: (name: string) => `Von ${name} vermittelte Partner`,

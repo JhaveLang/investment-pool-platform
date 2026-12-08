@@ -6,20 +6,23 @@ describe("partnerCommissionCents", () => {
     expect(partnerCommissionCents("monthly_return", 10_000)).toBe(1_500);
   });
 
-  it("pays 10 % of a Fixed Incomes return", () => {
-    expect(partnerCommissionCents("promo_return", 100_000)).toBe(10_000);
+  it("pays 15 % of a Fixed Incomes return", () => {
+    expect(partnerCommissionCents("promo_return", 100_000)).toBe(15_000);
   });
 
   it("rounds down to the cent", () => {
     expect(partnerCommissionCents("monthly_return", 99)).toBe(14);
-    expect(partnerCommissionCents("promo_return", 99)).toBe(9);
-    expect(partnerCommissionCents("promo_return", 9)).toBe(0);
+    expect(partnerCommissionCents("promo_return", 99)).toBe(14);
+    expect(partnerCommissionCents("promo_return", 7)).toBe(1);
+    expect(partnerCommissionCents("promo_return", 6)).toBe(0);
   });
 
   it("pays nothing on losses or on entries that are not returns", () => {
     expect(partnerCommissionCents("monthly_return", -5_000)).toBe(0);
     expect(partnerCommissionCents("partner_commission", 10_000)).toBe(0);
     expect(partnerCommissionCents("promo_principal_return", 10_000)).toBe(0);
+    expect(partnerCommissionCents("opening_balance", 10_000)).toBe(0);
+    expect(partnerCommissionCents("promo_return", -10_000)).toBe(0);
     expect(partnerCommissionCents("deposit", 10_000)).toBe(0);
   });
 });

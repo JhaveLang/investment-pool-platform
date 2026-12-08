@@ -127,7 +127,7 @@ Production runs the generated SQL with the AWS database tool: first `out.dryrun.
 
 ### Partner commissions
 
-The assignment takes effect when the next positive standard or fixed-pool reward is posted. Earlier rewards stay as booked. The direct partner receives **15 %** of a standard-pool monthly return and **10 %** of a Fixed Incomes (FIX) return, which is booked when the FIX term matures. On a €100 monthly return, the investor keeps €100 and the direct partner receives a separate €15 ledger credit; on €1,000 of FIX returns, the partner receives €100. The rates are set in `src/lib/partner-commission.ts`. The system rounds the commission down to the cent and links it to the reward. Returning principal and paying a commission do not trigger another commission.
+The direct referring investor receives **15% of each positive reward** from the standard pool or Fixed Incomes (FIX). Standard rewards are credited monthly and FIX rewards at maturity. For a €1,000 reward, the investor keeps €1,000 and the pool credits the direct partner €150 separately. Only the direct partner earns a commission. The system rounds down to the cent and links the credit to its original reward. Deposits, opening balances, principal repayments and commissions earn no commission. The rate in `src/lib/partner-commission.ts` applies to newly posted rewards. Earlier bookings stay unchanged.
 
 #### How clients gain partners
 

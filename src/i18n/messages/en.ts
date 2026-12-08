@@ -366,7 +366,7 @@ export const en: Messages = {
     existingSepa: "SEPA for existing investors: €100–€1,000.",
     cap: "Outstanding principal limit: €80,000 per investor.",
     partner: "Direct referral partner ID",
-    partnerHint: "The direct partner receives 15% of positive standard-pool returns and 10% of Fixed Incomes returns. Clear the ID to remove the assignment.",
+    partnerHint: "The direct partner receives 15% of positive returns from both the standard pool and Fixed Incomes. Clear the ID to remove the assignment.",
     partnerSaved: "Referral partner updated.",
     partners: "Partners",
     partnersFor: (name: string) => `Partners referred by ${name}`,
