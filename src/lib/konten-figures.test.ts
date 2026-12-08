@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kontenCents, kontenFiguresForMonth, kontenNoteItems, type KontenMonth } from "./konten-figures";
+import { closeWithBookedBalance, kontenCents, kontenFiguresForMonth, kontenNoteItems, type KontenMonth } from "./konten-figures";
 
 // A real row's shape: 1 Sep, Sept return, 1 Oct, Oct return, 1 Nov (no November return published yet).
 const months: KontenMonth[] = [
@@ -77,5 +77,29 @@ describe("kontenNoteItems", () => {
     expect(kontenNoteItems("-100 (18.10./21.10.) -100 B (20.11.)", "2026-10-01"))
       .toEqual([{ amountCents: -10_000, code: null, day: "18.10.", label: "" }]);
     expect(kontenNoteItems("PV 54,27", "2026-11-01")).toEqual([]);
+  });
+});
+
+describe("closeWithBookedBalance", () => {
+  // 08AE01: 1 Nov 23.149,80, no November return or 1 Dec balance published; 27.884,25 booked for 1 December.
+  const months: KontenMonth[] = [
+    { balanceDate: "2026-10-01", opening: "24.533,72", earned: "1153,08" },
+    { balanceDate: "2026-11-01", opening: "23.149,80", earned: null },
+  ];
+  const notes = "-1390 (21.10.) -1491 U (30.10.) -1350 C (30.11.) +5000 U (30.11.) PV 170 PV2 42,83";
+  const november = kontenFiguresForMonth(months, "2026-11-01")!;
+  const items = kontenNoteItems(notes, "2026-11-01");
+
+  it("closes the last published month with the balance booked on the next 1st and derives the return", () => {
+    expect(closeWithBookedBalance(november, "2026-11-01", { balanceDate: "2026-12-01", amountCents: 2788425 }, items)).toEqual({
+      openingCents: 2314980, closingCents: 2788425, returnCents: 108445, otherCents: 365000,
+    });
+  });
+
+  it("keeps the published figures when the page has the next balance, or the booking is for another date", () => {
+    const october = kontenFiguresForMonth(months, "2026-10-01")!;
+    expect(closeWithBookedBalance(october, "2026-10-01", { balanceDate: "2026-11-01", amountCents: 1 }, [])).toBe(october);
+    expect(closeWithBookedBalance(november, "2026-11-01", { balanceDate: "2027-01-01", amountCents: 2788425 }, items)).toBe(november);
+    expect(closeWithBookedBalance(november, "2026-11-01", null, items)).toBe(november);
   });
 });

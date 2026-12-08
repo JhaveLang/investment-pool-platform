@@ -34,6 +34,31 @@ export function kontenFiguresForMonth(months: KontenMonth[], monthStart: string)
   return { openingCents, returnCents, closingCents, otherCents };
 }
 
+/** The 1st of the month after `monthStart`: "2026-11-01" → "2026-12-01". */
+function nextMonthStart(monthStart: string): string {
+  const [year, month] = monthStart.split("-").map(Number);
+  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+}
+
+/**
+ * For the last month the Konten page published, the next balance is missing; the opening balance booked for the 1st
+ * of the following month is that balance. It closes the month, and the return is what remains after the month's
+ * dated note entries (the same rule the booked balances were built with): closing − opening − movements.
+ */
+export function closeWithBookedBalance(
+  figures: KontenFigures,
+  monthStart: string,
+  booked: { balanceDate: string; amountCents: number } | null,
+  items: KontenNoteItem[],
+): KontenFigures {
+  if (figures.closingCents !== null || figures.openingCents === null || !booked || booked.balanceDate !== nextMonthStart(monthStart)) {
+    return figures;
+  }
+  const movedCents = items.reduce((total, item) => total + item.amountCents, 0);
+  const returnCents = figures.returnCents ?? booked.amountCents - figures.openingCents - movedCents;
+  return { ...figures, returnCents, closingCents: booked.amountCents, otherCents: booked.amountCents - figures.openingCents - returnCents };
+}
+
 /** A row's Konten figures for the selected month, with the full note and its entries dated in that month. */
 export type KontenRow = KontenFigures & { notes: string; items: KontenNoteItem[] };
 

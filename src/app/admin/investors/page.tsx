@@ -16,7 +16,7 @@ import { cn } from "@/lib/cn";
 import { addDays, addMonths, todayIsoDate, type IsoMonth } from "@/lib/calendar";
 import { firstParam, parseChoiceParam, parsePageParam } from "@/lib/pagination";
 import { directoryStatementMonths } from "@/lib/statement-period";
-import { kontenFiguresForMonth, kontenNoteItems, type KontenRow } from "@/lib/konten-figures";
+import { closeWithBookedBalance, kontenFiguresForMonth, kontenNoteItems, type KontenRow } from "@/lib/konten-figures";
 import { buildPeriodStatement, type StatementFigures } from "@/lib/statements";
 import { requireAdmin } from "@/server/auth/guards";
 import { INVESTOR_LIST_FILTERS, listInvestors } from "@/server/queries/admin";
@@ -70,7 +70,9 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
   for (const [accountId, published] of await loadPublishedMonths(result.rows.map((row) => row.accountId))) {
     const figures = kontenFiguresForMonth(published.months, period.from);
     if (figures && period.from.endsWith("-01")) {
-      konten[accountId] = { ...figures, notes: published.notes, items: kontenNoteItems(published.notes, period.from) };
+      const items = kontenNoteItems(published.notes, period.from);
+      // The last published month closes with the balance booked on the next 1st (the page's column for it is gone).
+      konten[accountId] = { ...closeWithBookedBalance(figures, period.from, published.booked, items), notes: published.notes, items };
     }
   }
   const exportTo = upcoming ? currentMonth : month;

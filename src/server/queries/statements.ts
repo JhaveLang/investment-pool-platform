@@ -169,13 +169,27 @@ export async function getFirstDepositMonth(executor: DbExecutor = getDb()): Prom
 }
 
 /** Each account's latest published Konten statement (the former site's monthly balances and notes), by account id. */
-export async function loadPublishedMonths(accountIds: string[]): Promise<Map<string, { months: PublishedStatementMonth[]; notes: string }>> {
+type PublishedMonths = {
+  months: PublishedStatementMonth[];
+  notes: string;
+  /** The opening balance booked from the Konten page, if any (one per account). */
+  booked: { balanceDate: string; amountCents: number } | null;
+};
+
+export async function loadPublishedMonths(accountIds: string[]): Promise<Map<string, PublishedMonths>> {
   if (accountIds.length === 0) return new Map();
   const rows = await getDb()
-    .select({ accountId: publishedAccountStatements.accountId, months: publishedAccountStatements.months, notes: publishedAccountStatements.notes })
+    .select({
+      accountId: publishedAccountStatements.accountId, months: publishedAccountStatements.months, notes: publishedAccountStatements.notes,
+      bookedOn: openingBalances.balanceDate, bookedCents: openingBalances.amountCents,
+    })
     .from(publishedAccountStatements)
+    .leftJoin(openingBalances, eq(openingBalances.accountId, publishedAccountStatements.accountId))
     .where(inArray(publishedAccountStatements.accountId, accountIds))
     .orderBy(publishedAccountStatements.latestBalanceDate);
   // Oldest first, so a newer statement of the same account replaces an older one.
-  return new Map(rows.map((row) => [row.accountId, { months: row.months, notes: row.notes }]));
+  return new Map(rows.map((row) => [row.accountId, {
+    months: row.months, notes: row.notes,
+    booked: row.bookedOn && row.bookedCents !== null ? { balanceDate: row.bookedOn, amountCents: row.bookedCents } : null,
+  }]));
 }
