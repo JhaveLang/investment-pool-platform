@@ -54,6 +54,8 @@ function DepositAccountForm({ account, onSaved }: { account?: DepositAccount; on
     // Keyed on success so a new account's form is cleared once it is saved.
     <form key={state.status === "success" && !account ? `saved-${state.message}` : "editing"} action={formAction} noValidate className="flex flex-col gap-4">
       <ActionStateAlert state={state} />
+      {/* Two columns from tablet width: related fields side by side, long ones across both. */}
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
       <div>
         <label htmlFor={`deposit-kind-${id}`} className={labelStyles}>{text.kind}</label>
         <Select id={`deposit-kind-${id}`} name="kind" value={kind} onChange={(event) => setKind(event.target.value as "bank" | "wallet")}>
@@ -71,18 +73,18 @@ function DepositAccountForm({ account, onSaved }: { account?: DepositAccount; on
               <option value="account">{messages.savedMethods.formatAccount}</option>
             </Select>
           </div>
-          <FormField name="accountHolder" id={`deposit-holder-${id}`} label={text.accountHolder} maxLength={120} required autoComplete="off"
+          <FormField key="accountHolder" name="accountHolder" id={`deposit-holder-${id}`} label={text.accountHolder} maxLength={120} required autoComplete="off"
             defaultValue={value("accountHolder")} error={errors.accountHolder} />
           {bankFormat === "iban" ? (
-            <FormField name="iban" id={`deposit-iban-${id}`} label={text.iban} required autoComplete="off" spellCheck={false}
+            <FormField key="iban" name="iban" id={`deposit-iban-${id}`} label={text.iban} required autoComplete="off" spellCheck={false}
               defaultValue={values.iban ?? (account?.iban ? formatIban(account.iban) : "")} error={errors.iban} />
           ) : (
-            <FormField name="accountNumber" id={`deposit-number-${id}`} label={messages.savedMethods.accountNumber} required autoComplete="off"
+            <FormField key="accountNumber" name="accountNumber" id={`deposit-number-${id}`} label={messages.savedMethods.accountNumber} required autoComplete="off"
               spellCheck={false} maxLength={40} defaultValue={value("accountNumber")} error={errors.accountNumber} />
           )}
-          <FormField name="bic" id={`deposit-bic-${id}`} label={bankFormat === "iban" ? text.bic : messages.savedMethods.bic} maxLength={11}
+          <FormField key="bic" name="bic" id={`deposit-bic-${id}`} label={bankFormat === "iban" ? text.bic : messages.savedMethods.bic} maxLength={11}
             required={bankFormat === "account"} autoComplete="off" spellCheck={false} defaultValue={value("bic")} error={errors.bic} />
-          <FormField name="bankName" id={`deposit-bank-${id}`} label={bankFormat === "iban" ? text.bankName : messages.savedMethods.bankName} maxLength={120}
+          <FormField key="bankName" name="bankName" id={`deposit-bank-${id}`} label={bankFormat === "iban" ? text.bankName : messages.savedMethods.bankName} maxLength={120}
             required={bankFormat === "account"} autoComplete="off" defaultValue={value("bankName")} error={errors.bankName} />
           <div>
             <label htmlFor={`deposit-logo-${id}`} className={labelStyles}>{text.logo}</label>
@@ -107,24 +109,25 @@ function DepositAccountForm({ account, onSaved }: { account?: DepositAccount; on
             </Select>
             {errors.asset ? <p className="text-sm text-loss">{errors.asset}</p> : null}
           </div>
-          <FormField name="walletAddress" id={`deposit-address-${id}`} label={text.walletAddressLabel} required maxLength={128} autoComplete="off"
-            spellCheck={false} defaultValue={value("walletAddress")} error={errors.walletAddress} />
-          <FormField name="memo" id={`deposit-memo-${id}`} label={text.memo} maxLength={64} autoComplete="off" spellCheck={false}
+          <FormField key="memo" name="memo" id={`deposit-memo-${id}`} label={text.memo} maxLength={64} autoComplete="off" spellCheck={false}
             defaultValue={value("memo")} error={errors.memo} />
+          <FormField key="walletAddress" name="walletAddress" id={`deposit-address-${id}`} label={text.walletAddressLabel} required maxLength={128} autoComplete="off"
+            spellCheck={false} defaultValue={value("walletAddress")} error={errors.walletAddress} className="sm:col-span-2" />
         </>
       )}
-      <div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField name="minAmount" id={`deposit-min-${id}`} label={text.minAmount} inputMode="decimal" autoComplete="off"
-            defaultValue={values.minAmount ?? amountInput(account?.minAmountCents)} error={errors.minAmount} />
-          <FormField name="maxAmount" id={`deposit-max-${id}`} label={text.maxAmount} inputMode="decimal" autoComplete="off"
-            defaultValue={values.maxAmount ?? amountInput(account?.maxAmountCents)} error={errors.maxAmount} />
-        </div>
-        <p className="mt-1 text-xs text-subtle">{text.amountRangeHint}</p>
+      <FormField name="minAmount" id={`deposit-min-${id}`} label={text.minAmount} inputMode="decimal" autoComplete="off"
+        defaultValue={values.minAmount ?? amountInput(account?.minAmountCents)} error={errors.minAmount} />
+      <FormField name="maxAmount" id={`deposit-max-${id}`} label={text.maxAmount} inputMode="decimal" autoComplete="off"
+        defaultValue={values.maxAmount ?? amountInput(account?.maxAmountCents)} error={errors.maxAmount} />
+      <p className="-mt-2 text-xs text-subtle sm:col-span-2">{text.amountRangeHint}</p>
+      <FormField name="note" id={`deposit-note-${id}`} label={text.note} hint={text.noteHint} maxLength={300} defaultValue={value("note")} error={errors.note}
+        className="sm:col-span-2" />
       </div>
-      <FormField name="note" id={`deposit-note-${id}`} label={text.note} hint={text.noteHint} maxLength={300} defaultValue={value("note")} error={errors.note} />
-      <PasswordField name="currentPassword" id={`deposit-password-${id}`} label={text.passwordLabel} autoComplete="current-password" required error={errors.currentPassword} />
-      <SubmitButton pendingLabel={text.saving}>{text.save}</SubmitButton>
+      {/* Password and save on one row, the button lined up with the field. */}
+      <div className="grid grid-cols-1 items-end gap-4 border-t border-line pt-4 sm:grid-cols-2">
+        <PasswordField name="currentPassword" id={`deposit-password-${id}`} label={text.passwordLabel} autoComplete="current-password" required error={errors.currentPassword} />
+        <SubmitButton pendingLabel={text.saving}>{text.save}</SubmitButton>
+      </div>
     </form>
   );
 }
@@ -171,7 +174,7 @@ export function AddDepositAccountButton() {
   const messages = useMessages();
   const text = messages.receiving;
   return (
-    <Popup title={text.add} description={text.securityNote} triggerLabel={text.add} triggerTitle={text.add}
+    <Popup size="form" title={text.add} description={text.securityNote} triggerLabel={text.add} triggerTitle={text.add}
       trigger={<><Icon name="plusCircle" className="size-4" /><span className="max-sm:sr-only">{messages.common.add}</span></>} triggerClassName={buttonStyles({ size: "sm" })}>
       {(close) => <DepositAccountForm onSaved={close} />}
     </Popup>
@@ -212,7 +215,7 @@ export function DepositAccountsManager({ accounts, usedIds }: { accounts: Deposi
                 {account.note ? <p className="mt-0.5 text-xs text-subtle">{account.note}</p> : null}
                 </div>
                 <div className="flex flex-wrap items-start gap-2">
-                  <Popup title={text.editTitle(account.label)} trigger={text.edit} triggerClassName={buttonStyles({ size: "sm", variant: "secondary" })}>
+                  <Popup size="form" title={text.editTitle(account.label)} trigger={text.edit} triggerClassName={buttonStyles({ size: "sm", variant: "secondary" })}>
                     {(close) => <DepositAccountForm account={account} onSaved={close} />}
                   </Popup>
                   <StatusButton account={account} />

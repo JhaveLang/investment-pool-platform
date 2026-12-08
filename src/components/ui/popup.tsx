@@ -8,6 +8,8 @@ import { Icon } from "./icon";
 
 const sizeStyles = {
   md: "w-[min(34rem,calc(100vw-2rem))]",
+  /** For a form laid out in two columns. */
+  form: "w-[min(48rem,calc(100vw-2rem))]",
   /** For a grid of cards. */
   wide: "w-[min(76rem,calc(100vw-2rem))]",
 } as const;
