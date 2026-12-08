@@ -106,7 +106,7 @@ export function ReviewActions({
         className={cn(inputStyles, "py-1.5")}
       />
       <div className="flex flex-wrap gap-2">
-        <SubmitButton formAction={approveFormAction} data-decision="approve" size="sm" className="h-10 flex-1" pendingLabel={text.processing}>
+        <SubmitButton formAction={approveFormAction} data-decision="approve" size="sm" variant="approve" className="h-10 flex-1" pendingLabel={text.processing}>
           <Icon name="shieldCheck" className="size-4" />
           {approveLabel}
         </SubmitButton>
@@ -114,7 +114,7 @@ export function ReviewActions({
           formAction={rejectFormAction}
           data-decision="reject"
           size="sm"
-          variant="secondary"
+          variant="reject"
           className="h-10 flex-1"
           pendingLabel={text.processing}
         >
@@ -131,7 +131,7 @@ export function ReviewActions({
         dialogRef={dialogRef}
         title={text.confirmTitle[key]}
         confirmLabel={decision === "approve" ? approveLabel : rejectLabel}
-        confirmVariant={decision === "approve" ? "primary" : "danger"}
+        confirmVariant={decision === "approve" ? "approve" : "reject"}
         cancelLabel={messages.common.cancel}
         onConfirm={confirm}
       >

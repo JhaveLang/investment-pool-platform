@@ -38,8 +38,8 @@ type ConfirmDialogProps = {
   confirmLabel: string;
   cancelLabel: string;
   onConfirm: () => void;
-  /** "primary" for a positive step such as confirming a deposit; red ("danger") otherwise. */
-  confirmVariant?: "danger" | "primary";
+  /** The confirm button's look: red ("danger") by default; "approve" / "reject" for review decisions. */
+  confirmVariant?: "danger" | "primary" | "approve" | "reject";
 };
 
 /**
@@ -73,10 +73,11 @@ export function ConfirmDialog({
       </div>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         {/* Beside a filled confirm button, Cancel is a plain text button so the two can't be mistaken. */}
-        <Button variant={confirmVariant === "primary" ? "ghost" : "secondary"} autoFocus onClick={() => dialogRef.current?.close()}>
+        <Button variant={confirmVariant === "danger" ? "secondary" : "ghost"} autoFocus onClick={() => dialogRef.current?.close()}>
           {cancelLabel}
         </Button>
-        <Button variant={confirmVariant} onClick={onConfirm}>
+        {/* Keyed by its look, so switching between green and red redraws it instead of fading through brown. */}
+        <Button key={confirmVariant} variant={confirmVariant} onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </div>

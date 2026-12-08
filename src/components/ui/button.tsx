@@ -9,6 +9,9 @@ const variantStyles = {
   secondary: accentButtonStyles,
   selected: accentFill,
   danger: "border-loss/40 bg-loss/5 text-loss hover:border-loss hover:bg-loss hover:text-white active:shadow-inner",
+  /** Solid green and red for a review decision: confirming money in, or turning a request down. */
+  approve: "border-gain bg-gain text-white hover:border-gain/85 hover:bg-gain/85 active:shadow-inner",
+  reject: "border-loss bg-loss text-white hover:border-loss/85 hover:bg-loss/85 active:shadow-inner",
   ghost: "border-transparent bg-transparent text-accent-400 hover:bg-overlay",
 } as const;
 
