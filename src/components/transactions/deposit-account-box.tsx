@@ -1,0 +1,83 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { SITE } from "@/config/site";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Icon } from "@/components/ui/icon";
+import { useMessages } from "@/i18n/client";
+import type { DepositAccount } from "@/lib/deposit-accounts";
+import { formatIban } from "@/lib/iban";
+import { coinLabel } from "@/lib/payment-rails";
+
+function Row({ label, value, copy, mono = false }: { label: string; value: ReactNode; copy?: string | null; mono?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-2">
+      <div className="min-w-0">
+        <dt className="text-xs text-muted">{label}</dt>
+        <dd className={mono ? "reference text-sm break-all text-fg" : "text-sm font-medium break-words text-fg"}>{value}</dd>
+      </div>
+      {copy ? <CopyButton value={copy} label={label} /> : null}
+    </div>
+  );
+}
+
+type DepositAccountBoxProps = {
+  account: DepositAccount | undefined;
+  /** The deposit's reference once submitted; before that the box says where it will appear. */
+  reference?: string;
+};
+
+/**
+ * Where the investor sends a deposit: the chosen pool account (bank details with BIC, or the coin's address and memo),
+ * its note, and the reference to quote. Without an account, it asks the investor to contact the pool team first.
+ */
+export function DepositAccountBox({ account, reference }: DepositAccountBoxProps) {
+  const text = useMessages().receiving;
+  if (!account) {
+    return (
+      <div className="rounded-lg bg-well p-4 text-sm">
+        <p className="font-semibold text-fg">{text.payTitle}</p>
+        {reference ? <p className="mt-1 text-muted">{text.reference}: <span className="reference text-fg">{reference}</span></p> : null}
+        <p className="mt-1 text-muted">{text.missing}</p>
+        <a href={`mailto:${SITE.contactEmail}`} className="mt-2 inline-block text-accent-400 underline">{text.contact}</a>
+      </div>
+    );
+  }
+  const referenceRow = <Row label={text.reference} value={reference ?? <span className="font-normal text-muted">{text.referencePending}</span>} copy={reference} mono={Boolean(reference)} />;
+  return (
+    <section aria-label={text.payTitle} className="rounded-lg bg-well p-4">
+      <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-fg">
+        <Icon name={account.kind === "bank" ? "bank" : "wallet"} className="size-4 text-accent-400" />
+        {text.payTitle}
+      </p>
+      <p className="mt-1 text-sm text-muted">{text.toAccount(account.label)}{reference ? ` · ${text.payAfterSubmit}` : ""}</p>
+      {account.note ? <p className="mt-1 text-xs text-subtle">{account.note}</p> : null}
+      <dl className="mt-2 divide-y divide-line">
+        {account.kind === "bank" ? (
+          <>
+            <Row label={text.recipient} value={account.accountHolder} copy={account.accountHolder} />
+            {account.iban
+              ? <Row label={text.iban} value={formatIban(account.iban)} copy={account.iban} mono />
+              : <Row label={text.accountNumberLabel} value={account.accountNumber} copy={account.accountNumber} mono />}
+            {account.bic ? <Row label="BIC / SWIFT" value={account.bic} copy={account.bic} mono /> : null}
+            {account.bankName ? <Row label={text.bankLabel} value={account.bankName} /> : null}
+            {referenceRow}
+          </>
+        ) : (
+          <>
+            <Row label={text.network} value={account.asset ? coinLabel(account.asset) : "—"} />
+            <Row label={text.walletAddress} value={account.walletAddress} copy={account.walletAddress} mono />
+            {account.memo ? <Row label={text.memoLabel} value={account.memo} copy={account.memo} mono /> : null}
+            {referenceRow}
+          </>
+        )}
+      </dl>
+      {account.kind === "wallet" && account.asset ? (
+        <p className="mt-2 flex gap-2 text-xs text-warn">
+          <Icon name="shieldCheck" className="mt-0.5 size-3.5 shrink-0" />
+          <span>{text.walletWarning(coinLabel(account.asset))}{account.memo ? ` ${text.memoWarning}` : ""}</span>
+        </p>
+      ) : null}
+    </section>
+  );
+}

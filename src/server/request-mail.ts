@@ -237,28 +237,32 @@ export async function sendPaymentMethodMail(change: {
   await deliver(transport, [change.investor.email], title, body.join("\n"), `payment-method:${change.kind}`);
 }
 
+const DEPOSIT_ACCOUNT_ACTIONS = {
+  added: "hinzugefügt", updated: "geändert", activated: "aktiviert", deactivated: "deaktiviert", deleted: "gelöscht",
+} as const;
+
 /**
- * Alerts the admin team when the pool's receiving accounts change, so a change nobody made (e.g. from a stolen admin
- * session) is noticed before investors pay to it. Details are masked, as everywhere in emails.
+ * Alerts the admin team when a deposit account is added, changed, shown or hidden, or deleted, so a change nobody made
+ * (e.g. from a stolen admin session) is noticed before investors pay to it. Details are masked, as everywhere in emails.
  */
-export async function sendReceivingAccountsMail(change: {
+export async function sendDepositAccountMail(change: {
   adminName: string;
-  changes: { channel: string; from: string | null; to: string | null }[];
+  action: keyof typeof DEPOSIT_ACCOUNT_ACTIONS;
+  account: string;
+  previous?: string;
 }): Promise<void> {
   const team = adminRecipients();
   const transport = getMailTransport();
-  if (!team.length || !transport || !change.changes.length) return;
-  const lines = change.changes.map(({ channel, from, to }) =>
-    `${channel === "bank" ? "Bankkonto (SEPA)" : channel}: ${from ?? "—"} → ${to ?? "entfernt"}`);
+  if (!team.length || !transport) return;
   const body = [
-    "Die Empfangskonten für Einzahlungen wurden geändert.",
+    `Ein Empfangskonto für Einzahlungen wurde ${DEPOSIT_ACCOUNT_ACTIONS[change.action]}.`,
     "",
-    ...lines,
+    ...(change.previous ? [`Vorher: ${change.previous}`, `Jetzt: ${change.account}`] : [`Konto: ${change.account}`]),
     "",
-    `Geändert von: ${change.adminName}`,
+    `Von: ${change.adminName}`,
     `Zeitpunkt: ${getFormatter("de").dateTime(new Date())} (Berlin)`,
     "",
     "Falls niemand im Team diese Änderung vorgenommen hat, prüfen Sie die Konten sofort unter Admin → Pool und ändern Sie das Admin-Passwort.",
   ];
-  await deliver(transport, team, "Empfangskonten geändert", body.join("\n"), "receiving-accounts");
+  await deliver(transport, team, `Empfangskonto ${DEPOSIT_ACCOUNT_ACTIONS[change.action]}`, body.join("\n"), `deposit-account:${change.action}`);
 }

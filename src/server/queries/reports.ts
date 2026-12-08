@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
-import { accounts, deposits, ledgerEntries, promoBookings, returnPeriods, transfers, users, withdrawals } from "@/server/db/schema";
+import { accounts, depositAccounts, deposits, ledgerEntries, promoBookings, returnPeriods, transfers, users, withdrawals } from "@/server/db/schema";
 import { createdWithinRange, type DateRange } from "./filters";
 import { ledgerPaymentFields, ledgerReference } from "./ledger";
 
@@ -49,10 +49,12 @@ export async function loadDepositExportRows(range: DateRange) {
       receivedOn: deposits.receivedOn,
       reviewedAt: deposits.reviewedAt,
       reviewNote: deposits.reviewNote,
+      depositAccountLabel: depositAccounts.label,
     })
     .from(deposits)
     .innerJoin(accounts, eq(deposits.accountId, accounts.id))
     .innerJoin(users, eq(accounts.userId, users.id))
+    .leftJoin(depositAccounts, eq(deposits.depositAccountId, depositAccounts.id))
     .where(createdWithinRange(deposits.createdAt, range))
     .orderBy(asc(deposits.createdAt));
 }

@@ -7,11 +7,11 @@ import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
 import { addCalendarMonths } from "@/lib/calendar";
 import { formatPayoutDestination } from "@/lib/iban";
-import { receivingChannelFor, type ReceivingAccounts } from "@/lib/receiving-accounts";
+import { accountsFor, type DepositAccount } from "@/lib/deposit-accounts";
 import type { RecentDeposit, RecentWithdrawal } from "@/server/queries/investor";
 import { buttonStyles } from "@/components/ui/button";
 import { Popup } from "@/components/ui/popup";
-import { ReceivingDetailsBox } from "./receiving-details";
+import { DepositAccountBox } from "./deposit-account-box";
 
 const cardStyles = "flex items-start justify-between gap-3 rounded-xl bg-raised p-3";
 
@@ -19,17 +19,19 @@ const cardStyles = "flex items-start justify-between gap-3 rounded-xl bg-raised 
 type DepositHistoryProps = {
   deposits: RecentDeposit[];
   emptyText?: string;
-  /** On the investor's own page: pending deposits get a button with where to send the money. */
-  receiving?: ReceivingAccounts;
+  /** On the investor's own page: pending deposits get a button with the account to send the money to. */
+  depositAccounts?: DepositAccount[];
 };
 
-export async function DepositHistory({ deposits, emptyText, receiving }: DepositHistoryProps) {
+export async function DepositHistory({ deposits, emptyText, depositAccounts }: DepositHistoryProps) {
   const { messages, format } = await getI18n();
   const columns = messages.columns;
   const text = messages.deposits;
   const paymentDetails = (deposit: RecentDeposit) => {
-    const channel = receiving && deposit.status === "pending" ? receivingChannelFor(deposit.method, deposit.asset) : null;
-    if (!receiving || !channel) return null;
+    if (!depositAccounts || deposit.status !== "pending") return null;
+    // The account chosen with the deposit; for older deposits, the only active account for its method and coin.
+    const fallback = accountsFor(depositAccounts, deposit.method, deposit.asset);
+    const account = depositAccounts.find((candidate) => candidate.id === deposit.depositAccountId) ?? (fallback.length === 1 ? fallback[0] : undefined);
     return (
       <Popup
         title={messages.receiving.detailsTitle(deposit.reference)}
@@ -37,7 +39,7 @@ export async function DepositHistory({ deposits, emptyText, receiving }: Deposit
         trigger={messages.receiving.showDetails}
         triggerClassName={buttonStyles({ variant: "secondary", size: "sm", className: "mt-1.5 whitespace-nowrap" })}
       >
-        <ReceivingDetailsBox channel={channel} details={receiving[channel]} reference={deposit.reference} />
+        <DepositAccountBox account={account} reference={deposit.reference} />
       </Popup>
     );
   };

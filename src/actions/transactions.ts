@@ -73,6 +73,7 @@ export async function depositAction(_previousState: ActionState, formData: FormD
       amountCents: parsed.data.amount,
       method: parsed.data.method,
       asset: parsed.data.asset,
+      depositAccountId: readFormText(formData, "depositAccountId") || null,
       idempotencyKey: parsed.data.idempotencyKey,
       ipAddress: await getClientIp(),
     });
@@ -82,7 +83,7 @@ export async function depositAction(_previousState: ActionState, formData: FormD
     revalidatePath("/", "layout");
     // The form shows where to send the money with this reference.
     return successState(messages.deposits.success(deposit.reference), {
-      reference: deposit.reference, method: parsed.data.method, asset: parsed.data.asset ?? "",
+      reference: deposit.reference, depositAccountId: deposit.depositAccountId ?? "",
     });
   } catch (error) {
     const failure = toErrorState(error, messages);

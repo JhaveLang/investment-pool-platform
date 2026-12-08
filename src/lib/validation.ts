@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BIC_PATTERN } from "./receiving-accounts";
+import { BIC_PATTERN } from "./deposit-accounts";
 import type { Locale } from "@/i18n/config";
 import { dictionaries } from "@/i18n/dictionaries";
 import { isIsoMonth } from "@/lib/calendar";
@@ -371,20 +371,33 @@ function createSchemas(locale: Locale) {
       promoOfferId: z.string().optional().transform((value) => value || undefined).pipe(z.uuid().optional()),
     }).refine(value => value.method === "bank_transfer" || DEPOSIT_COINS.some(coin => coin === value.asset), { path: ["asset"], error: text.invalidPaymentMethod }),
 
-    /** The pool's account for incoming SEPA deposits (Pool page): holder and IBAN required, BIC and bank optional. */
-    receivingBankSchema: z.object({
-      accountHolder: z.string().trim().min(1, { error: text.required }).max(120, { error: text.nameTooLong }),
-      iban: ibanSchema,
-      bic: z.string().trim().toUpperCase().refine((value) => value === "" || BIC_PATTERN.test(value), { error: text.invalidBic })
-        .transform((value) => value || null),
-      bankName: z.string().trim().max(120, { error: text.nameTooLong }).transform((value) => value || null),
-    }),
-
-    /** The pool's address for one deposit coin, with the memo or tag some networks need. */
-    receivingWalletSchema: z.object({
-      walletAddress: walletAddressSchema,
-      memo: z.string().trim().max(64, { error: text.memoTooLong }).transform((value) => value || null),
-    }),
+    /**
+     * A pool account investors can send deposits to (Pool page): a label and optional note, then a bank account (holder
+     * with IBAN, or account number with BIC and bank) or a deposit coin's address with optional memo. Needs the admin's
+     * password.
+     */
+    depositAccountSchema: z.discriminatedUnion(
+      "kind",
+      [
+        z.object({
+          kind: z.literal("bank"),
+          label: z.string().trim().min(1, { error: text.required }).max(80, { error: text.nameTooLong }),
+          note: z.string().trim().max(300, { error: text.noteTooLong }).optional().transform((value) => value || null),
+          ...bankFields,
+          currentPassword: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
+        }),
+        z.object({
+          kind: z.literal("wallet"),
+          label: z.string().trim().min(1, { error: text.required }).max(80, { error: text.nameTooLong }),
+          note: z.string().trim().max(300, { error: text.noteTooLong }).optional().transform((value) => value || null),
+          asset: z.enum(DEPOSIT_COINS, { error: text.invalidPaymentMethod }),
+          walletAddress: walletAddressSchema,
+          memo: z.string().optional(),
+          currentPassword: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
+        }),
+      ],
+      { error: text.invalidPaymentMethod },
+    ).transform((value, context) => (value.kind === "bank" ? bankAccount(value, context) : walletMemo(value, context))),
 
     /** A payout account saved on the profile: holder and IBAN for SEPA, coin and address for wallets and exchanges. */
     paymentMethodSchema: z.discriminatedUnion(

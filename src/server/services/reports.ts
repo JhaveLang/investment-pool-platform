@@ -63,6 +63,7 @@ function createReportBuilders({ messages, format }: I18n): Record<ReportType, Re
         { header: csvText.investorId, value: (row) => row.investorCode },
         { header: csvText.email, value: (row) => row.investorEmail },
         { header: csvText.method, value: (row) => paymentLabel(messages.paymentMethods, row.method, row.asset) },
+        { header: csvText.depositAccount, value: (row) => row.depositAccountLabel },
         { header: csvText.amount, value: (row) => format.decimal(row.amountCents) },
         { header: csvText.fee, value: (row) => format.decimal(row.feeCents) },
         { header: csvText.credited, value: (row) => format.decimal(row.amountCents - row.feeCents) },

@@ -33,7 +33,9 @@ export type DomainErrorCode =
   | "PAYMENT_METHOD_LIMIT"
   | "PAYMENT_METHOD_DUPLICATE"
   | "PAYMENT_METHOD_IN_USE"
-  | "PAYMENT_METHOD_REQUIRED";
+  | "PAYMENT_METHOD_REQUIRED"
+  | "DEPOSIT_ACCOUNT_IN_USE"
+  | "DEPOSIT_ACCOUNT_REQUIRED";
 
 /**
  * An expected business rule violation. Server actions translate the code into a

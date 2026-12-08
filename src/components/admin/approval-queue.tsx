@@ -255,6 +255,7 @@ async function DepositCard({ deposit, popIndex }: { deposit: DepositReviewRow; p
         <div className="min-w-0">
           <p className="text-[13px] text-muted">{text.incomingPayment}</p>
           <p className="truncate text-xs text-subtle">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</p>
+          {deposit.depositAccountLabel ? <p className="truncate text-xs text-muted">{messages.receiving.toAccount(deposit.depositAccountLabel)}</p> : null}
         </div>
         <span className="amount font-display text-xl font-bold text-gain">
           {format.signedCurrency(deposit.amountCents)}

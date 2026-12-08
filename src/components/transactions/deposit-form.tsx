@@ -10,14 +10,15 @@ import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-
 import { depositFeeCents, FEE_PERCENT } from "@/lib/fees";
 import { parseAmountToCents } from "@/lib/money";
 import type { AmountLimits } from "@/lib/pool-settings";
-import { isReceivingChannel, receivingChannelFor, type ReceivingAccounts } from "@/lib/receiving-accounts";
+import { accountsFor, type DepositAccount } from "@/lib/deposit-accounts";
+import { cn } from "@/lib/cn";
 import type { PromoOffer } from "@/server/db/schema";
 import { ACCRUAL_DELAY_DAYS, MINIMUM_TERM_DAYS } from "@/lib/returns";
 import { CoinField } from "./coin-field";
 import { AmountField } from "./amount-field";
 import { Breakdown, ProjectedBalance } from "./breakdown";
 import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
-import { ReceivingDetailsBox } from "./receiving-details";
+import { DepositAccountBox } from "./deposit-account-box";
 
 const QUICK_ADDS = [100_000, 500_000, 1_000_000];
 
@@ -28,12 +29,12 @@ type DepositFormProps = {
   existingInvestor: boolean;
   limits: AmountLimits;
   promos: Pick<PromoOffer, "id" | "name" | "bookingUntil" | "minDepositCents" | "maxDepositCents" | "termMonths" | "totalReturnBps">[];
-  /** The pool's accounts by channel, shown for the chosen method and coin. */
-  receiving: ReceivingAccounts;
+  /** The pool's active deposit accounts; the investor picks one for the chosen method and coin. */
+  accounts: DepositAccount[];
 };
 
-export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, limits, promos, receiving }: DepositFormProps) {
-  const { deposits: text, investorOptions: options } = useMessages();
+export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, limits, promos, accounts }: DepositFormProps) {
+  const { deposits: text, investorOptions: options, receiving: receivingText } = useMessages();
   const locale = useLocale();
   const format = useFormatter();
   const [state, formAction] = useActionState(depositAction, idleActionState);
@@ -43,10 +44,14 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
   const [amountText, setAmountText] = useState(values.amount ?? "");
   const [otherCoin, setOtherCoin] = useState(false);
   const [coin, setCoin] = useState(values.asset ?? "");
-  const channel = receivingChannelFor(method, coin);
+  const [chosenId, setChosenId] = useState(values.depositAccountId ?? "");
+  // Accounts for the chosen method and coin; one is preselected, several are a choice. None until a coin is chosen.
+  const coinChosen = method === "bank_transfer" || (Boolean(coin) && coin !== "other");
+  const accountOptions = coinChosen ? accountsFor(accounts, method, coin) : [];
+  const selected = accountOptions.find((option) => option.id === chosenId) ?? (accountOptions.length === 1 ? accountOptions[0] : undefined);
   // After a deposit is recorded: where to send it, with its reference.
   const submitted = state.status === "success" ? state.data : undefined;
-  const submittedChannel = submitted ? receivingChannelFor(submitted.method === "bank_transfer" ? "bank_transfer" : "crypto", submitted.asset) : null;
+  const submittedAccount = accounts.find((account) => account.id === submitted?.depositAccountId);
   const [promoOfferId, setPromoOfferId] = useState(values.promoOfferId ?? "");
   const selectedPromo = promos.find((promo) => promo.id === promoOfferId);
   const currentLimits = selectedPromo
@@ -61,9 +66,7 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
     <form action={formAction} onReset={() => setAmountText("")} noValidate className="flex flex-col gap-5">
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <ActionStateAlert state={state} />
-      {submitted?.reference && submittedChannel && isReceivingChannel(submittedChannel) ? (
-        <ReceivingDetailsBox channel={submittedChannel} details={receiving[submittedChannel]} reference={submitted.reference} />
-      ) : null}
+      {submitted?.reference ? <DepositAccountBox account={submittedAccount} reference={submitted.reference} /> : null}
       {promos.length > 0 ? (
         <label className="block space-y-1.5 text-sm font-medium text-fg">
           <span>{text.promoChoice}</span>
@@ -83,7 +86,28 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
       />
       <p className="text-sm text-muted">{options.cap}</p>
       {method === "bank_transfer" ? <p className="text-sm text-muted">{existingInvestor ? options.existingSepa : options.newSepa}</p> : <CoinField deposit onOtherChange={setOtherCoin} onCoinChange={setCoin} value={values.asset} error={fieldErrors.asset} />}
-      {channel && !(submitted?.reference && channel === submittedChannel) ? <ReceivingDetailsBox channel={channel} details={receiving[channel]} /> : null}
+      {coinChosen && accountOptions.length > 1 ? (
+        <fieldset className="min-w-0">
+          <legend className="label-caps mb-2 block text-muted">{receivingText.chooseAccount}</legend>
+          <div className="flex flex-col gap-2">
+            {accountOptions.map((option) => {
+              const isSelected = option.id === selected?.id;
+              return (
+                <label key={option.id} className={cn(
+                  "flex cursor-pointer flex-col rounded-lg p-3 ring-1 transition-colors ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-400",
+                  isSelected ? "bg-accent-400 text-accent-ink ring-accent-400" : "bg-raised text-fg ring-transparent hover:bg-overlay",
+                )}>
+                  <input type="radio" name="depositAccountId" value={option.id} checked={isSelected} onChange={() => setChosenId(option.id)} className="sr-only" />
+                  <span className="font-display text-[15px] font-semibold">{option.label}</span>
+                  {option.note ? <span className={cn("text-xs", !isSelected && "text-subtle")}>{option.note}</span> : null}
+                </label>
+              );
+            })}
+          </div>
+          {fieldErrors.depositAccountId ? <p role="alert" className="mt-2 text-sm text-loss">{fieldErrors.depositAccountId}</p> : null}
+        </fieldset>
+      ) : selected ? <input type="hidden" name="depositAccountId" value={selected.id} /> : null}
+      {coinChosen && !(submitted?.reference && submittedAccount?.id === selected?.id) && (selected || accountOptions.length === 0) ? <DepositAccountBox account={selected} /> : null}
       <AmountField
         label={text.amount}
         value={amountText}

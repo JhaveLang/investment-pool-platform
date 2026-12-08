@@ -138,6 +138,7 @@ export async function listRecentDeposits(userId: string, limit = RECENT_REQUESTS
       createdAt: deposits.createdAt,
       amountCents: deposits.amountCents,
       asset: deposits.asset,
+      depositAccountId: deposits.depositAccountId,
       method: deposits.method,
       feeCents: deposits.feeCents,
       reference: deposits.reference,

@@ -55,3 +55,20 @@ describe("paymentMethodSchema", () => {
     expect(paymentMethodSchema.safeParse({ method: "crypto", asset: "BTC", walletAddress: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh", currentPassword: "" }).success).toBe(false);
   });
 });
+
+describe("depositAccountSchema", () => {
+  const { depositAccountSchema } = getSchemas("de");
+  it("accepts a bank account with IBAN or with account number, BIC and bank", () => {
+    expect(depositAccountSchema.parse({ kind: "bank", label: " EU-SEPA ", note: "", accountHolder: "Pool GmbH", iban: "DE89 3704 0044 0532 0130 00", currentPassword: "x" }))
+      .toMatchObject({ kind: "bank", label: "EU-SEPA", note: null, iban: "DE89370400440532013000", accountNumber: null });
+    expect(depositAccountSchema.parse({ kind: "bank", label: "SWIFT 2", note: "max. 1.100 € pro Monat", accountHolder: "Pool Ltd", accountNumber: "123456789", bic: "BOFAUS3N", bankName: "BoA", currentPassword: "x" }))
+      .toMatchObject({ iban: null, accountNumber: "123456789", bic: "BOFAUS3N", note: "max. 1.100 € pro Monat" });
+  });
+
+  it("accepts a deposit coin's address with memo and rejects payout-only coins and missing labels", () => {
+    expect(depositAccountSchema.parse({ kind: "wallet", label: "Monero", asset: "XMR", walletAddress: "44AFFq5kSiGBoZ4NMDwYtN18obc8AemS33DBLWs3H7otXft3XjrpDtQGv7SqSsaBYBb98uNbr2VBBEt7f2wfn3RVGQBEP3A", memo: "", currentPassword: "x" }))
+      .toMatchObject({ asset: "XMR", memo: null });
+    expect(depositAccountSchema.safeParse({ kind: "wallet", label: "x", asset: "USDC Polygon", walletAddress: "0x52908400098527886E0F7030069857D2E4169EE7", currentPassword: "x" }).success).toBe(false);
+    expect(depositAccountSchema.safeParse({ kind: "bank", label: "", accountHolder: "Pool", iban: "DE89370400440532013000", currentPassword: "x" }).success).toBe(false);
+  });
+});

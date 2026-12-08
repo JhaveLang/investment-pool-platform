@@ -218,6 +218,20 @@
       "when": 1796737654628,
       "tag": "0030_international_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796748667327,
+      "tag": "0031_deposit_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796748678912,
+      "tag": "0032_drop_receiving_accounts",
+      "breakpoints": true
     }
   ]
 }

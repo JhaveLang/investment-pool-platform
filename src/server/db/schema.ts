@@ -73,6 +73,10 @@ export type AuditAction =
   | "payment_method.removed"
   | "opening_balance.booked"
   | "pool.receiving_updated"
+  | "deposit_account.added"
+  | "deposit_account.updated"
+  | "deposit_account.status_changed"
+  | "deposit_account.deleted"
   | "payout.plan_skipped"
   | "report.exported"
   | "auth.password_changed"
@@ -224,24 +228,38 @@ export const openingBalances = pgTable("opening_balances", {
 ]);
 
 /**
- * Where investors send deposits: the pool's bank account (channel "bank") and one address per deposit coin (channel =
- * the coin, e.g. "USDT BEP20"). Shown on the deposit page with the request's reference; never sent by email.
+ * Where investors can send deposits, managed by the admin (Pool page): bank accounts (IBAN, or account number with BIC
+ * and bank) and wallet addresses per coin (with memo / tag). Investors choose one for their method and coin; the deposit
+ * keeps the choice. Inactive accounts are hidden from investors; an account a deposit used can't be deleted.
  */
-export const receivingAccounts = pgTable("receiving_accounts", {
-  channel: varchar("channel", { length: 24 }).primaryKey(),
+export const depositAccounts = pgTable("deposit_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: varchar("kind", { length: 8 }).$type<"bank" | "wallet">().notNull(),
+  /** Shown to investors, e.g. "EU-SEPA-Konto" or "USDT (BEP20)". */
+  label: varchar("label", { length: 80 }).notNull(),
   accountHolder: varchar("account_holder", { length: 120 }),
   iban: varchar("iban", { length: 34 }),
+  accountNumber: varchar("account_number", { length: 34 }),
   bic: varchar("bic", { length: 11 }),
   bankName: varchar("bank_name", { length: 120 }),
+  asset: varchar("asset", { length: 24 }),
   walletAddress: varchar("wallet_address", { length: 128 }),
-  /** Memo, tag or destination tag some networks and exchanges need besides the address. */
   memo: varchar("memo", { length: 64 }),
+  /** Optional hint for investors, e.g. "max. 1.100 € pro Monat". */
+  note: varchar("note", { length: 300 }),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
   updatedByUserId: uuid("updated_by_user_id").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   check(
-    "receiving_accounts_destination",
-    sql`(${table.channel} = 'bank') = (${table.iban} is not null) and (${table.channel} = 'bank') = (${table.accountHolder} is not null) and (${table.channel} = 'bank') <> (${table.walletAddress} is not null)`,
+    "deposit_accounts_details",
+    sql`(${table.kind} = 'bank' and ${table.accountHolder} is not null and num_nonnulls(${table.iban}, ${table.accountNumber}) = 1
+      and (${table.accountNumber} is null or (${table.bic} is not null and ${table.bankName} is not null))
+      and ${table.asset} is null and ${table.walletAddress} is null and ${table.memo} is null)
+    or (${table.kind} = 'wallet' and ${table.asset} is not null and ${table.walletAddress} is not null
+      and ${table.accountHolder} is null and ${table.iban} is null and ${table.accountNumber} is null and ${table.bic} is null and ${table.bankName} is null)`,
   ),
 ]);
 
@@ -316,6 +334,8 @@ export const deposits = pgTable(
     amountCents: cents("amount_cents").notNull(),
     method: paymentMethodEnum("method").notNull(),
     asset: varchar("asset", { length: 24 }),
+    /** The pool account the investor chose to send this deposit to (none for older deposits). */
+    depositAccountId: uuid("deposit_account_id").references(() => depositAccounts.id),
     /** Taken from the amount received (bank 2 %, exchange 3 %); the account is credited amount − fee. */
     feeCents: cents("fee_cents").notNull(),
     /** A selected fixed-return offer; null means this is a standard pool deposit. */

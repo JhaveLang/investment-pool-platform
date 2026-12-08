@@ -8,6 +8,7 @@ import type { StatementPeriod } from "@/lib/statement-period";
 import { getDb } from "@/server/db/client";
 import type { PaymentMethod } from "@/lib/fees";
 import {
+  depositAccounts,
   accounts,
   auditLogs,
   deposits,
@@ -104,6 +105,8 @@ export type DepositReviewRow = {
   reviewNote: string | null;
   promoName: string | null;
   promoTermMonths: number | null;
+  /** The pool account the investor chose to pay into, if any. */
+  depositAccountLabel: string | null;
 };
 
 export async function listDepositsForReview(
@@ -134,10 +137,13 @@ export async function listDepositsForReview(
         reviewNote: deposits.reviewNote,
         promoName: deposits.promoName,
         promoTermMonths: deposits.promoTermMonths,
+        /** The pool account the investor chose to pay into, to look for the money there. */
+        depositAccountLabel: depositAccounts.label,
       })
       .from(deposits)
       .innerJoin(accounts, eq(deposits.accountId, accounts.id))
       .innerJoin(users, eq(accounts.userId, users.id))
+      .leftJoin(depositAccounts, eq(deposits.depositAccountId, depositAccounts.id))
       .where(filter)
       .orderBy(order)
       .limit(pageSize)

@@ -1,11 +1,12 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
+import { accountsFor } from "@/lib/deposit-accounts";
 import { todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
 import { depositFeeCents, type PaymentMethod } from "@/lib/fees";
 import { formatIsoDate } from "@/lib/format";
 import { getDb, type DbTransaction } from "@/server/db/client";
-import { accounts, deposits, type Deposit, type DepositStatus } from "@/server/db/schema";
+import { accounts, depositAccounts, deposits, type Deposit, type DepositStatus } from "@/server/db/schema";
 import { loadActivePromoStandardReserveCents, loadReservedPayoutCents, loadReservedPromoBookingCents } from "@/server/queries/accrual";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 import { assertPrincipalRoom, isExistingInvestor } from "./payment-limits";
@@ -21,6 +22,8 @@ type CreateDepositInput = {
   asset?: string;
   idempotencyKey: string;
   promoOfferId?: string | null;
+  /** The pool account the investor chose to send the money to (see `depositAccounts`). */
+  depositAccountId?: string | null;
   ipAddress: string | null;
 };
 
@@ -40,6 +43,22 @@ function creditedCents(deposit: Deposit): number {
  * Re-submitting the same form (same idempotency key) returns the original deposit. Closed by the
  * admin, the pool takes none.
  */
+/**
+ * The pool account a deposit goes to: the investor's choice among the active accounts for this method and coin, the
+ * only one when there is just one, or none when the pool has no account for it yet (the investor then asks the team).
+ */
+async function resolveDepositAccount(tx: DbTransaction, method: PaymentMethod, asset: string | null, chosenId: string | null) {
+  const active = await tx.select().from(depositAccounts).where(eq(depositAccounts.active, true));
+  const available = accountsFor(active, method, asset);
+  if (chosenId) {
+    const chosen = available.find((candidate) => candidate.id === chosenId);
+    if (!chosen) throw new DomainError("DEPOSIT_ACCOUNT_REQUIRED");
+    return chosen;
+  }
+  if (available.length > 1) throw new DomainError("DEPOSIT_ACCOUNT_REQUIRED");
+  return available[0] ?? null;
+}
+
 export async function createDeposit(input: CreateDepositInput): Promise<Deposit & { newlyCreated: boolean }> {
   return getDb().transaction(async (tx) => {
     const account = await lockAccountForUser(tx, input.userId);
@@ -62,6 +81,7 @@ export async function createDeposit(input: CreateDepositInput): Promise<Deposit 
       const minimum = await isExistingInvestor(tx, account.id) ? 10_000 : 80_000;
       if (input.amountCents < minimum || input.amountCents > 100_000) throw new DomainError("SEPA_RANGE");
     } else if (!DEPOSIT_COINS.some(coin => coin === input.asset)) throw new DomainError("ASSET_REQUIRED");
+    const target = await resolveDepositAccount(tx, input.method, input.asset ?? null, input.depositAccountId ?? null);
     const fee = depositFeeCents(input.amountCents, input.method);
     await assertPrincipalRoom(tx, account.id, input.amountCents - fee);
     const [deposit] = await tx
@@ -72,6 +92,7 @@ export async function createDeposit(input: CreateDepositInput): Promise<Deposit 
         method: input.method,
         feeCents: fee,
         asset: input.method === "bank_transfer" ? null : input.asset,
+        depositAccountId: target?.id ?? null,
         idempotencyKey: input.idempotencyKey,
         reference: generateReference("EZ"),
       })
@@ -88,6 +109,7 @@ export async function createDeposit(input: CreateDepositInput): Promise<Deposit 
         feeCents: deposit.feeCents,
         promoOfferId: deposit.promoOfferId,
         reference: deposit.reference,
+        depositAccountId: deposit.depositAccountId,
       },
       ipAddress: input.ipAddress,
     });
