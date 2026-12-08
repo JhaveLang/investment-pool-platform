@@ -1,30 +1,45 @@
 import "server-only";
+import { isIP } from "node:net";
 import { headers } from "next/headers";
 import { inAmplifyProduction } from "@/server/preview";
 
-const PRIVATE_ADDRESS = /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd][0-9a-f]{2}:)/i;
-let forwardingShapesLogged = 0;
+/**
+ * The address in CloudFront's `CloudFront-Viewer-Address` ("198.51.100.10:46532", "2001:db8::1:46532"),
+ * without the port; null when it is missing or not an IP address.
+ */
+export function viewerAddressIp(value: string | null): string | null {
+  if (!value) return null;
+  const portAt = value.lastIndexOf(":");
+  if (portAt <= 0) return null;
+  const address = value.slice(0, portAt).replace(/^\[|\]$/g, "");
+  return isIP(address) ? address : null;
+}
+
+let checksLogged = 0;
 
 /**
- * Temporary: records how many proxies add themselves to X-Forwarded-For on Amplify, without any address, so
- * getClientIp can take the entry the platform itself appended instead of the first one, which a client can set.
- * Remove once that is settled.
+ * Temporary check, Amplify only and without any address: whether the viewer address matches the entry CloudFront
+ * put in X-Forwarded-For (the platform adds three more after it), also when a client sends its own values.
+ * Remove once confirmed.
  */
-function logForwardingShape(requestHeaders: Headers) {
-  if (!inAmplifyProduction() || forwardingShapesLogged >= 20) return;
-  forwardingShapesLogged += 1;
+function logViewerCheck(requestHeaders: Headers, viewer: string | null) {
+  if (!inAmplifyProduction() || checksLogged >= 20) return;
+  checksLogged += 1;
   const entries = (requestHeaders.get("x-forwarded-for") ?? "").split(",").map((entry) => entry.trim()).filter(Boolean);
-  const kinds = entries.map((entry) => (PRIVATE_ADDRESS.test(entry) ? "private" : "public")).join(",") || "none";
-  console.info(`[client-ip] x-forwarded-for entries=${entries.length} kinds=${kinds} cloudfront-viewer-address=${requestHeaders.has("cloudfront-viewer-address")} x-real-ip=${requestHeaders.has("x-real-ip")}`);
+  console.info(`[client-ip] viewer=${viewer ? "ok" : "missing"} matches-forwarded=${viewer !== null && entries.at(-4) === viewer} entries=${entries.length}`);
 }
 
 /**
- * Best-effort client IP for rate limiting and the activity log. Relies on the reverse
- * proxy (nginx, Caddy, load balancer) setting X-Forwarded-For in production.
+ * Client IP for rate limiting and the activity log. On Amplify, CloudFront's viewer address: it comes from the
+ * connection itself, while the first X-Forwarded-For entry is whatever the client sent (measured 2026-12-09: a
+ * client's own value is kept in front of the entries the platform appends). Elsewhere (local, Docker behind
+ * Caddy) the reverse proxy's X-Forwarded-For.
  */
 export async function getClientIp(): Promise<string | null> {
   const requestHeaders = await headers();
-  logForwardingShape(requestHeaders);
+  const viewer = viewerAddressIp(requestHeaders.get("cloudfront-viewer-address"));
+  logViewerCheck(requestHeaders, viewer);
+  if (viewer) return viewer;
   const forwardedFor = requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim();
   return forwardedFor || requestHeaders.get("x-real-ip") || null;
 }
