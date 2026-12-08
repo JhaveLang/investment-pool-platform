@@ -1,4 +1,4 @@
-import { paymentLabel } from "@/lib/payment-rails";
+import { paymentLabel, payoutLabel } from "@/lib/payment-rails";
 import {
   approveWithdrawalAction,
   reconcileDepositAction,
@@ -198,7 +198,7 @@ async function WithdrawalCard({ withdrawal, popIndex }: { withdrawal: Withdrawal
               {withdrawal.investorName} <InvestorCode code={withdrawal.investorCode} />
             </p>
             <p className="truncate text-xs text-muted">
-              <span className="reference">{withdrawal.reference}</span>, {paymentLabel(messages.paymentMethods, withdrawal.method, withdrawal.asset)}
+              <span className="reference">{withdrawal.reference}</span>, {payoutLabel(messages.paymentMethods, messages.savedMethods.internationalBank, withdrawal)}
             </p>
             <div className="mt-1.5">
               <Badge tone={isOverdue ? "danger" : "warning"}>

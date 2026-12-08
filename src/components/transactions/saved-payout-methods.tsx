@@ -7,9 +7,9 @@ import { useMessages } from "@/i18n/client";
 import type { FieldErrors } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
 import type { PaymentMethod } from "@/lib/fees";
-import { formatIban } from "@/lib/iban";
-import { paymentLabel } from "@/lib/payment-rails";
-import { maskIban, maskWalletAddress } from "@/lib/saved-payment-methods";
+import { formatPayoutDestination } from "@/lib/iban";
+import { payoutLabel } from "@/lib/payment-rails";
+import { maskAccountNumber, maskIban, maskWalletAddress } from "@/lib/saved-payment-methods";
 import type { SavedPaymentMethod } from "@/server/services/payment-methods";
 
 const methodIcons: Record<PaymentMethod, IconName> = { bank_transfer: "bank", crypto: "wallet", exchange: "swap" };
@@ -39,11 +39,11 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
       </div>
     );
   }
-  const destinationOf = (method: SavedPaymentMethod) =>
-    method.iban ? [method.accountHolder, formatIban(method.iban)].filter(Boolean).join(" · ") : method.walletAddress ?? "";
+  const destinationOf = (method: SavedPaymentMethod) => formatPayoutDestination(method);
   // Cards show start and end (where two accounts at the same bank differ); the confirmation shows it in full.
-  const shortDestinationOf = (method: SavedPaymentMethod) =>
-    method.iban ? [method.accountHolder, maskIban(method.iban)].filter(Boolean).join(" · ") : maskWalletAddress(method.walletAddress ?? "");
+  const shortDestinationOf = (method: SavedPaymentMethod) => method.iban ? [method.accountHolder, maskIban(method.iban)].filter(Boolean).join(" · ")
+    : method.accountNumber ? [method.accountHolder, maskAccountNumber(method.accountNumber), method.bic].filter(Boolean).join(" · ")
+    : [maskWalletAddress(method.walletAddress ?? ""), method.memo ? `Memo ${method.memo}` : null].filter(Boolean).join(" · ");
 
   return (
     <>
@@ -63,7 +63,7 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
                   <Icon name={methodIcons[method.method]} className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-display text-[15px] font-semibold">{paymentLabel(messages.paymentMethods, method.method, method.asset)}</span>
+                  <span className="block font-display text-[15px] font-semibold">{payoutLabel(messages.paymentMethods, text.internationalBank, method)}</span>
                   <span className={cn("block truncate text-xs", !isSelected && "text-subtle")}>{shortDestinationOf(method)}</span>
                   <span className={cn("block text-xs", !isSelected && "text-subtle")}>{describe(method.method)}</span>
                 </span>
@@ -77,7 +77,7 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
       {selected && payout ? (
         <div className="rounded-lg bg-well p-3 text-sm">
           <p className="font-semibold">{payout}</p>
-          <p className="break-all">{[paymentLabel(messages.paymentMethods, selected.method, selected.asset), destinationOf(selected)].join(" · ")}</p>
+          <p className="break-all">{[payoutLabel(messages.paymentMethods, text.internationalBank, selected), destinationOf(selected)].join(" · ")}</p>
           <label className="mt-3 flex items-start gap-2">
             <input key={`${payout}-${selected.id}`} type="checkbox" name="destinationConfirmed" required className="mt-1"
               aria-invalid={Boolean(errors.destinationConfirmed)} />

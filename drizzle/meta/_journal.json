@@ -204,6 +204,20 @@
       "when": 1796728445649,
       "tag": "0028_opening_balances",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796737031234,
+      "tag": "0029_receiving_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796737654628,
+      "tag": "0030_international_payouts",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BIC_PATTERN } from "./receiving-accounts";
 import type { Locale } from "@/i18n/config";
 import { dictionaries } from "@/i18n/dictionaries";
 import { isIsoMonth } from "@/lib/calendar";
@@ -123,6 +124,65 @@ function createSchemas(locale: Locale) {
   const ibanSchema = z.string().transform(normalizeIban).refine(isValidIban, { error: text.invalidIban });
 
   const walletAddressSchema = z.string().trim().regex(WALLET_ADDRESS_PATTERN, { error: text.invalidWalletAddress });
+
+  /** International account number without an IBAN: 4–34 letters and digits; spaces and dashes are removed. */
+  const accountNumberSchema = z.string().transform((value) => value.replace(/[\s-]+/g, "").toUpperCase())
+    .refine((value) => /^[A-Z0-9]{4,34}$/.test(value), { error: text.invalidAccountNumber });
+  const bicSchema = z.string().trim().toUpperCase().refine((value) => BIC_PATTERN.test(value), { error: text.invalidBic });
+
+  /**
+   * A bank payout account: an IBAN (SEPA; BIC optional) or an international account number with BIC and bank name.
+   * Without either, the IBAN is reported as missing.
+   */
+  function bankAccount<T extends { accountHolder?: string; iban?: string; accountNumber?: string; bic?: string; bankName?: string }>(value: T, context: z.RefinementCtx) {
+    const { accountHolder: holderInput, iban, accountNumber, bic, bankName, ...rest } = value;
+    const name = (bankName ?? "").trim();
+    const destination = bankDestination(iban, accountNumber, bic, name, context);
+    // Checked after the account, so a form with both missing reports both, the account first.
+    const accountHolder = (holderInput ?? "").trim();
+    if (!accountHolder || accountHolder.length > 120) {
+      context.addIssue({ code: "custom", path: ["accountHolder"], message: accountHolder ? text.nameTooLong : text.required });
+    }
+    if (!destination || !accountHolder || accountHolder.length > 120) return z.NEVER;
+    return { ...rest, accountHolder, ...destination };
+  }
+
+  function bankDestination(iban: string | undefined, accountNumber: string | undefined, bic: string | undefined, name: string, context: z.RefinementCtx) {
+    if (iban?.trim()) {
+      const parsedIban = ibanSchema.safeParse(iban);
+      const parsedBic = bic?.trim() ? bicSchema.safeParse(bic) : null;
+      if (!parsedIban.success) context.addIssue({ code: "custom", path: ["iban"], message: text.invalidIban });
+      if (parsedBic && !parsedBic.success) context.addIssue({ code: "custom", path: ["bic"], message: text.invalidBic });
+      if (name.length > 120) context.addIssue({ code: "custom", path: ["bankName"], message: text.nameTooLong });
+      if (!parsedIban.success || (parsedBic && !parsedBic.success) || name.length > 120) return null;
+      return { iban: parsedIban.data, accountNumber: null, bic: parsedBic?.data ?? null, bankName: name || null };
+    }
+    if (accountNumber?.trim()) {
+      const parsedNumber = accountNumberSchema.safeParse(accountNumber);
+      const parsedBic = bicSchema.safeParse(bic ?? "");
+      if (!parsedNumber.success) context.addIssue({ code: "custom", path: ["accountNumber"], message: text.invalidAccountNumber });
+      if (!parsedBic.success) context.addIssue({ code: "custom", path: ["bic"], message: text.invalidBic });
+      if (!name || name.length > 120) context.addIssue({ code: "custom", path: ["bankName"], message: name ? text.nameTooLong : text.required });
+      if (!parsedNumber.success || !parsedBic.success || !name || name.length > 120) return null;
+      return { iban: null, accountNumber: parsedNumber.data, bic: parsedBic.data, bankName: name };
+    }
+    context.addIssue({ code: "custom", path: ["iban"], message: text.invalidIban });
+    return null;
+  }
+
+  /** The optional memo or tag of a wallet or exchange payout. */
+  function walletMemo<T extends { memo?: string }>(value: T, context: z.RefinementCtx) {
+    const memo = (value.memo ?? "").trim();
+    if (memo.length > 64) {
+      context.addIssue({ code: "custom", path: ["memo"], message: text.memoTooLong });
+      return z.NEVER;
+    }
+    return { ...value, memo: memo || null };
+  }
+
+  const bankFields = {
+    accountHolder: z.string().optional(), iban: z.string().optional(), accountNumber: z.string().optional(), bic: z.string().optional(), bankName: z.string().optional(),
+  };
 
   /** Monthly result in percent ("2,35", "-0,8") as parts per million, above −100 % and at most +100 %. */
   const rateSchema = z.string().transform((value, context) => {
@@ -311,25 +371,40 @@ function createSchemas(locale: Locale) {
       promoOfferId: z.string().optional().transform((value) => value || undefined).pipe(z.uuid().optional()),
     }).refine(value => value.method === "bank_transfer" || DEPOSIT_COINS.some(coin => coin === value.asset), { path: ["asset"], error: text.invalidPaymentMethod }),
 
+    /** The pool's account for incoming SEPA deposits (Pool page): holder and IBAN required, BIC and bank optional. */
+    receivingBankSchema: z.object({
+      accountHolder: z.string().trim().min(1, { error: text.required }).max(120, { error: text.nameTooLong }),
+      iban: ibanSchema,
+      bic: z.string().trim().toUpperCase().refine((value) => value === "" || BIC_PATTERN.test(value), { error: text.invalidBic })
+        .transform((value) => value || null),
+      bankName: z.string().trim().max(120, { error: text.nameTooLong }).transform((value) => value || null),
+    }),
+
+    /** The pool's address for one deposit coin, with the memo or tag some networks need. */
+    receivingWalletSchema: z.object({
+      walletAddress: walletAddressSchema,
+      memo: z.string().trim().max(64, { error: text.memoTooLong }).transform((value) => value || null),
+    }),
+
     /** A payout account saved on the profile: holder and IBAN for SEPA, coin and address for wallets and exchanges. */
     paymentMethodSchema: z.discriminatedUnion(
       "method",
       [
         z.object({
           method: z.literal("bank_transfer"),
-          accountHolder: z.string({ error: text.required }).trim().min(1, { error: text.required }).max(120, { error: text.nameTooLong }),
-          iban: ibanSchema,
+          ...bankFields,
           currentPassword: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
         }),
         z.object({
           method: z.literal(["crypto", "exchange"]),
           asset: z.enum(PAYOUT_COINS, { error: text.invalidPaymentMethod }),
           walletAddress: walletAddressSchema,
+          memo: z.string().optional(),
           currentPassword: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
         }),
       ],
       { error: text.invalidPaymentMethod },
-    ),
+    ).transform((value, context) => (value.method === "bank_transfer" ? bankAccount(value, context) : walletMemo(value, context))),
 
     /** Bank payouts need an IBAN, crypto and exchange payouts a wallet address. */
     withdrawalSchema: z.discriminatedUnion(
@@ -338,8 +413,7 @@ function createSchemas(locale: Locale) {
         z.object({
           method: z.literal("bank_transfer"),
           amount: amountSchema,
-          iban: ibanSchema,
-          accountHolder: z.string({ error: text.required }).trim().min(1, { error: text.required }).max(120, { error: text.nameTooLong }),
+          ...bankFields,
           idempotencyKey: idempotencyKeySchema,
         }),
         z.object({
@@ -347,11 +421,12 @@ function createSchemas(locale: Locale) {
           amount: amountSchema,
           walletAddress: walletAddressSchema,
           asset: z.enum(PAYOUT_COINS, { error: text.invalidPaymentMethod }),
+          memo: z.string().optional(),
           idempotencyKey: idempotencyKeySchema,
         }),
       ],
       { error: text.invalidPaymentMethod },
-    ),
+    ).transform((value, context) => (value.method === "bank_transfer" ? bankAccount(value, context) : walletMemo(value, context))),
 
     transferSchema: z.object({ amount: amountSchema, recipient: investorCodeSchema }),
 

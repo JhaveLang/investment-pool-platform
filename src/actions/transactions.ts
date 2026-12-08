@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { destinationFromColumns } from "@/lib/payout-destination";
 import { after } from "next/server";
 import { getI18n, type I18n } from "@/i18n/server";
 import { errorState, readFormText, successState, validationErrorState, type ActionState } from "@/lib/action-state";
@@ -79,7 +80,10 @@ export async function depositAction(_previousState: ActionState, formData: FormD
       after(() => sendRequestMail("deposit", deposit, user));
     }
     revalidatePath("/", "layout");
-    return successState(messages.deposits.success(deposit.reference));
+    // The form shows where to send the money with this reference.
+    return successState(messages.deposits.success(deposit.reference), {
+      reference: deposit.reference, method: parsed.data.method, asset: parsed.data.asset ?? "",
+    });
   } catch (error) {
     const failure = toErrorState(error, messages);
     return failure.status === "error" ? { ...failure, values } : failure;
@@ -125,6 +129,10 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
     iban: saved.iban ?? "",
     accountHolder: saved.accountHolder ?? "",
     walletAddress: saved.walletAddress ?? "",
+    accountNumber: saved.accountNumber ?? "",
+    bic: saved.bic ?? "",
+    bankName: saved.bankName ?? "",
+    memo: saved.memo ?? "",
   };
   const parsed = getSchemas(locale).withdrawalSchema.safeParse({
     ...values,
@@ -142,8 +150,7 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
   }
 
   const { data } = parsed;
-  const destination = data.method === "bank_transfer" ? { method: data.method, iban: data.iban, accountHolder: data.accountHolder }
-    : { method: data.method, walletAddress: data.walletAddress, asset: data.asset };
+  const destination = destinationFromColumns(data);
   if (mode === "fixed" || mode === "rewards") {
     try {
       await setPayoutPlan(user.id, { mode, amountCents: mode === "fixed" ? data.amount : null, destination }, ipAddress);

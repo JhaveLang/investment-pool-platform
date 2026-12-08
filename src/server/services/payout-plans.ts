@@ -1,4 +1,5 @@
 import "server-only";
+import { destinationColumns, destinationFromColumns } from "@/lib/payout-destination";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { addMonths, firstDayOfMonth, monthOf, todayIsoDate } from "@/lib/calendar";
@@ -13,7 +14,7 @@ import { recordAudit } from "./audit";
 import { lockAccountForUser } from "./ledger";
 import { requestWithdrawalInTransaction, type PayoutDestination } from "./withdrawals";
 
-type Plan = { mode: "fixed" | "rewards"; amountCents: number | null; destination: PayoutDestination };
+type Plan = { mode: "fixed" | "rewards"; amountCents: number | null; destination: PayoutDestination<string | null> };
 
 export async function setPayoutPlan(userId: string, plan: Plan | null, ipAddress: string | null) {
   return getDb().transaction(async tx => {
@@ -25,10 +26,7 @@ export async function setPayoutPlan(userId: string, plan: Plan | null, ipAddress
         const max = Math.min((await getPoolSettings(tx)).withdrawalMaxCents, dest.method === "bank_transfer" ? MONTHLY_SEPA_CAP : WEEKLY_PAYOUT_CAP);
         if (!plan.amountCents || plan.amountCents % 100 || plan.amountCents < MIN_PAYOUT || plan.amountCents > max) throw new DomainError("PLAN_AMOUNT");
       }
-      const values = { mode: plan.mode, amountCents: plan.amountCents, method: dest.method, startsOn,
-        accountHolder: dest.method === "bank_transfer" ? dest.accountHolder : null,
-        iban: dest.method === "bank_transfer" ? dest.iban : null, asset: dest.method === "bank_transfer" ? null : dest.asset,
-        walletAddress: dest.method === "bank_transfer" ? null : dest.walletAddress };
+      const values = { mode: plan.mode, amountCents: plan.amountCents, method: dest.method, startsOn, ...destinationColumns(dest) };
       await tx.insert(payoutPlans).values({accountId: account.id, ...values}).onConflictDoUpdate({target: payoutPlans.accountId, set: values});
     } else await tx.delete(payoutPlans).where(eq(payoutPlans.accountId, account.id));
     await recordAudit(tx, { actorUserId: userId, action: "payout.plan_changed", entityType: "account", entityId: account.id,
@@ -53,8 +51,7 @@ export async function bookScheduledPayouts(tx: DbTransaction, period: typeof ret
       amount = maxWithdrawalPayoutCents(reward.cents, plan.method);
     }
     try {
-      const destination: PayoutDestination<string | null> = plan.method === "bank_transfer" ? {method: plan.method, iban: plan.iban!, accountHolder: plan.accountHolder}
-        : {method: plan.method, walletAddress: plan.walletAddress!, asset: plan.asset!};
+      const destination = destinationFromColumns(plan);
       await requestWithdrawalInTransaction(tx, { userId, amountCents: amount, destination, idempotencyKey: randomUUID(), ipAddress: null });
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;

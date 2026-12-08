@@ -7,14 +7,12 @@ import { getDb, type DbExecutor, type DbTransaction } from "@/server/db/client";
 import { accounts, paymentMethods, payoutPlans, users } from "@/server/db/schema";
 import { recordAudit } from "./audit";
 import { lockAccountForUser } from "./ledger";
-import type { PayoutDestination } from "./withdrawals";
+import { destinationColumns, destinationFromColumns, type PayoutDestination } from "@/lib/payout-destination";
 
 export type SavedPaymentMethod = typeof paymentMethods.$inferSelect;
 
-/** What the investor enters; normalised (upper-case IBAN without spaces, trimmed address) by the form schema. */
-export type NewPaymentMethod =
-  | { method: "bank_transfer"; accountHolder: string; iban: string }
-  | { method: "crypto" | "exchange"; asset: string; walletAddress: string };
+/** What the investor enters, normalised by the form schema: holder with an IBAN or an account number, BIC and bank; or coin, address and memo. */
+export type NewPaymentMethod = PayoutDestination<string>;
 
 export type PaymentMethodChange = { kind: "added" | "removed"; method: SavedPaymentMethod };
 
@@ -34,9 +32,7 @@ export async function findPaymentMethodForUser(userId: string, id: string, db: D
 
 /** The payout destination a withdrawal or monthly instruction stores for a saved method. */
 export function destinationOf(method: SavedPaymentMethod): PayoutDestination<string | null> {
-  return method.method === "bank_transfer"
-    ? { method: "bank_transfer", iban: method.iban!, accountHolder: method.accountHolder }
-    : { method: method.method, walletAddress: method.walletAddress!, asset: method.asset! };
+  return destinationFromColumns(method);
 }
 
 async function assertCurrentPassword(tx: DbTransaction, userId: string, password: string) {
@@ -44,7 +40,7 @@ async function assertCurrentPassword(tx: DbTransaction, userId: string, password
   if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) throw new DomainError("WRONG_PASSWORD");
 }
 
-function auditMetadata(method: Pick<SavedPaymentMethod, "method" | "asset" | "iban" | "walletAddress">) {
+function auditMetadata(method: Pick<SavedPaymentMethod, "method" | "asset" | "iban" | "walletAddress" | "accountNumber" | "bic">) {
   return { method: method.method, asset: method.asset, destination: maskedDestination(method) };
 }
 
@@ -58,11 +54,9 @@ export async function addPaymentMethod(input: { userId: string; currentPassword:
     if (existing.filter(saved => paymentMethodKind(saved.method) === kind).length >= PAYMENT_METHOD_LIMITS[kind]) {
       throw new DomainError("PAYMENT_METHOD_LIMIT");
     }
-    const values = input.method.method === "bank_transfer"
-      ? { method: input.method.method, iban: input.method.iban, accountHolder: input.method.accountHolder, asset: null, walletAddress: null }
-      : { method: input.method.method, asset: input.method.asset, walletAddress: input.method.walletAddress, iban: null, accountHolder: null };
-    const duplicate = existing.some(saved => values.iban
-      ? saved.iban === values.iban
+    const values = { method: input.method.method, ...destinationColumns(input.method) };
+    const duplicate = existing.some(saved => values.iban ? saved.iban === values.iban
+      : values.accountNumber ? saved.accountNumber === values.accountNumber && saved.bic === values.bic
       : saved.method === values.method && saved.asset === values.asset && saved.walletAddress === values.walletAddress);
     if (duplicate) throw new DomainError("PAYMENT_METHOD_DUPLICATE");
     const [saved] = await tx.insert(paymentMethods).values({ accountId: account.id, ...values }).returning();
@@ -89,10 +83,11 @@ export async function removePaymentMethod(input: { userId: string; currentPasswo
 }
 
 /** Whether a monthly instruction pays out to this saved method. */
-export function usesMethod(
-  plan: Pick<SavedPaymentMethod, "method" | "asset" | "iban" | "walletAddress">,
-  method: Pick<SavedPaymentMethod, "method" | "asset" | "iban" | "walletAddress">,
-): boolean {
+type DestinationKey = Pick<SavedPaymentMethod, "method" | "asset" | "iban" | "walletAddress" | "accountNumber" | "bic">;
+
+/** Whether a monthly instruction pays out to this saved method (same account or address; the holder may predate it). */
+export function usesMethod(plan: DestinationKey, method: DestinationKey): boolean {
   return plan.method === method.method && (plan.iban ?? null) === (method.iban ?? null)
+    && (plan.accountNumber ?? null) === (method.accountNumber ?? null) && (plan.bic ?? null) === (method.bic ?? null)
     && (plan.walletAddress ?? null) === (method.walletAddress ?? null) && (plan.asset ?? null) === (method.asset ?? null);
 }

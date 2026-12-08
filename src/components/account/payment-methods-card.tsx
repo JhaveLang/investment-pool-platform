@@ -1,20 +1,20 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getI18n } from "@/i18n/server";
-import { formatIban } from "@/lib/iban";
-import { paymentLabel } from "@/lib/payment-rails";
+import { formatPayoutDestination } from "@/lib/iban";
+import { payoutLabel } from "@/lib/payment-rails";
 import { PAYMENT_METHOD_LIMITS, paymentMethodKind } from "@/lib/saved-payment-methods";
 import { getPayoutPlan } from "@/server/queries/investor-options";
 import { listPaymentMethods, usesMethod, type SavedPaymentMethod } from "@/server/services/payment-methods";
 import { AddPaymentMethodForm, RemovePaymentMethodForm } from "./payment-method-forms";
 
 /** One saved method as a line: route and coin, then holder and IBAN or the full address. */
-export function SavedMethodLine({ method, names }: { method: SavedPaymentMethod; names: Record<"bank_transfer" | "crypto" | "exchange" | "internal", string> }) {
+export function SavedMethodLine({ method, names, internationalName }: { method: SavedPaymentMethod; names: Record<"bank_transfer" | "crypto" | "exchange" | "internal", string>; internationalName: string }) {
   return (
     <span className="min-w-0">
-      <span className="block font-semibold text-fg">{paymentLabel(names, method.method, method.asset)}</span>
+      <span className="block font-semibold text-fg">{payoutLabel(names, internationalName, method)}</span>
       <span className="block text-sm break-all text-muted">
-        {method.iban ? [method.accountHolder, formatIban(method.iban)].filter(Boolean).join(" · ") : method.walletAddress}
+        {formatPayoutDestination(method)}
       </span>
     </span>
   );
@@ -37,11 +37,11 @@ export async function PaymentMethodsCard({ accountId }: { accountId: string }) {
           <ul className="divide-y divide-line rounded-lg ring-1 ring-line">
             {methods.map(method => (
               <li key={method.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
-                <SavedMethodLine method={method} names={messages.paymentMethods} />
+                <SavedMethodLine method={method} names={messages.paymentMethods} internationalName={text.internationalBank} />
                 <div className="flex flex-wrap items-center gap-2">
                   {plan && usesMethod(plan, method) ? <Badge>{text.inPlan}</Badge> : null}
                   {method.method === "bank_transfer" && !method.accountHolder ? <Badge>{text.holderMissing}</Badge> : null}
-                  <RemovePaymentMethodForm id={method.id} label={paymentLabel(messages.paymentMethods, method.method, method.asset)} />
+                  <RemovePaymentMethodForm id={method.id} label={payoutLabel(messages.paymentMethods, text.internationalBank, method)} />
                 </div>
               </li>
             ))}

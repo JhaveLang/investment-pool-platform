@@ -11,6 +11,7 @@ import { getAvailableBalance, listRecentDeposits } from "@/server/queries/invest
 import { getDb } from "@/server/db/client";
 import { isExistingInvestor } from "@/server/services/payment-limits";
 import { getPoolSettings } from "@/server/queries/pool-settings";
+import { listReceivingAccounts } from "@/server/queries/receiving-accounts";
 
 export const generateMetadata = pageMetadata((messages) => messages.deposits.title);
 
@@ -18,10 +19,11 @@ export default async function DepositPage() {
   const user = await requireInvestor();
   const { messages, locale } = await getI18n();
   const text = messages.deposits;
-  const [overview, recentDeposits, settings] = await Promise.all([
+  const [overview, recentDeposits, settings, receiving] = await Promise.all([
     getAvailableBalance(user.id),
     listRecentDeposits(user.id),
     getPoolSettings(),
+    listReceivingAccounts(),
   ]);
   const existingInvestor = await isExistingInvestor(getDb(), overview.accountId);
   const notice = poolNotice(settings, locale);
@@ -40,6 +42,7 @@ export default async function DepositPage() {
                   limits={depositLimits(settings)}
                   existingInvestor={existingInvestor}
                   promos={[]}
+                  receiving={receiving}
                 />
             ) : (
               <Alert tone="warning">
@@ -50,7 +53,7 @@ export default async function DepositPage() {
         </Card>
         <Card className="min-w-0">
           <CardHeader title={text.historyTitle} icon="list" />
-          <DepositHistory deposits={recentDeposits} />
+          <DepositHistory deposits={recentDeposits} receiving={receiving} />
         </Card>
       </div>
     </div>

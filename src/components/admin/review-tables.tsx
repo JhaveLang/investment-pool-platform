@@ -1,4 +1,4 @@
-import { paymentLabel } from "@/lib/payment-rails";
+import { paymentLabel, payoutLabel } from "@/lib/payment-rails";
 import {
   approveWithdrawalAction,
   reconcileDepositAction,
@@ -170,7 +170,7 @@ export async function WithdrawalReviewTable({ withdrawals }: { withdrawals: With
               />
               <TableCell className="reference text-xs whitespace-nowrap text-muted">{withdrawal.reference}</TableCell>
               <TableCell>
-                <p className="text-xs text-subtle">{paymentLabel(messages.paymentMethods, withdrawal.method, withdrawal.asset)}</p>
+                <p className="text-xs text-subtle">{payoutLabel(messages.paymentMethods, messages.savedMethods.internationalBank, withdrawal)}</p>
                 <p className={cn("reference max-w-56 text-xs", !withdrawal.iban && "break-all")}>
                   {formatPayoutDestination(withdrawal)}
                 </p>

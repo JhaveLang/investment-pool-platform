@@ -10,12 +10,14 @@ import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-
 import { depositFeeCents, FEE_PERCENT } from "@/lib/fees";
 import { parseAmountToCents } from "@/lib/money";
 import type { AmountLimits } from "@/lib/pool-settings";
+import { isReceivingChannel, receivingChannelFor, type ReceivingAccounts } from "@/lib/receiving-accounts";
 import type { PromoOffer } from "@/server/db/schema";
 import { ACCRUAL_DELAY_DAYS, MINIMUM_TERM_DAYS } from "@/lib/returns";
 import { CoinField } from "./coin-field";
 import { AmountField } from "./amount-field";
 import { Breakdown, ProjectedBalance } from "./breakdown";
 import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
+import { ReceivingDetailsBox } from "./receiving-details";
 
 const QUICK_ADDS = [100_000, 500_000, 1_000_000];
 
@@ -26,9 +28,11 @@ type DepositFormProps = {
   existingInvestor: boolean;
   limits: AmountLimits;
   promos: Pick<PromoOffer, "id" | "name" | "bookingUntil" | "minDepositCents" | "maxDepositCents" | "termMonths" | "totalReturnBps">[];
+  /** The pool's accounts by channel, shown for the chosen method and coin. */
+  receiving: ReceivingAccounts;
 };
 
-export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, limits, promos }: DepositFormProps) {
+export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, limits, promos, receiving }: DepositFormProps) {
   const { deposits: text, investorOptions: options } = useMessages();
   const locale = useLocale();
   const format = useFormatter();
@@ -38,6 +42,11 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
   const [method, setMethod] = useState(() => initialPaymentMethod(values.method));
   const [amountText, setAmountText] = useState(values.amount ?? "");
   const [otherCoin, setOtherCoin] = useState(false);
+  const [coin, setCoin] = useState(values.asset ?? "");
+  const channel = receivingChannelFor(method, coin);
+  // After a deposit is recorded: where to send it, with its reference.
+  const submitted = state.status === "success" ? state.data : undefined;
+  const submittedChannel = submitted ? receivingChannelFor(submitted.method === "bank_transfer" ? "bank_transfer" : "crypto", submitted.asset) : null;
   const [promoOfferId, setPromoOfferId] = useState(values.promoOfferId ?? "");
   const selectedPromo = promos.find((promo) => promo.id === promoOfferId);
   const currentLimits = selectedPromo
@@ -52,6 +61,9 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
     <form action={formAction} onReset={() => setAmountText("")} noValidate className="flex flex-col gap-5">
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <ActionStateAlert state={state} />
+      {submitted?.reference && submittedChannel && isReceivingChannel(submittedChannel) ? (
+        <ReceivingDetailsBox channel={submittedChannel} details={receiving[submittedChannel]} reference={submitted.reference} />
+      ) : null}
       {promos.length > 0 ? (
         <label className="block space-y-1.5 text-sm font-medium text-fg">
           <span>{text.promoChoice}</span>
@@ -70,7 +82,8 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
         error={fieldErrors.method}
       />
       <p className="text-sm text-muted">{options.cap}</p>
-      {method === "bank_transfer" ? <p className="text-sm text-muted">{existingInvestor ? options.existingSepa : options.newSepa}</p> : <CoinField deposit onOtherChange={setOtherCoin} value={values.asset} error={fieldErrors.asset} />}
+      {method === "bank_transfer" ? <p className="text-sm text-muted">{existingInvestor ? options.existingSepa : options.newSepa}</p> : <CoinField deposit onOtherChange={setOtherCoin} onCoinChange={setCoin} value={values.asset} error={fieldErrors.asset} />}
+      {channel && !(submitted?.reference && channel === submittedChannel) ? <ReceivingDetailsBox channel={channel} details={receiving[channel]} /> : null}
       <AmountField
         label={text.amount}
         value={amountText}

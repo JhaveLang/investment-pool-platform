@@ -80,7 +80,7 @@ async function paidWithdrawal(
   const withdrawal = await requestWithdrawal({
     userId,
     amountCents: euro(amount),
-    destination: method === "bank_transfer" ? { method, iban: DEMO_IBAN, accountHolder: "Demo Investor" } : { method, walletAddress: DEMO_WALLET, asset: "BTC" },
+    destination: method === "bank_transfer" ? { method, iban: DEMO_IBAN, accountHolder: "Demo Investor", accountNumber: null, bic: null, bankName: null } : { method, walletAddress: DEMO_WALLET, asset: "BTC", memo: null },
     idempotencyKey: randomUUID(),
     ipAddress: null,
   });
@@ -99,7 +99,7 @@ async function openWithdrawal(userId: string, amount: number, method: "bank_tran
   await requestWithdrawal({
     userId,
     amountCents: euro(amount),
-    destination: method === "bank_transfer" ? { method, iban: DEMO_IBAN, accountHolder: "Demo Investor" } : { method, walletAddress: DEMO_WALLET, asset: "BTC" },
+    destination: method === "bank_transfer" ? { method, iban: DEMO_IBAN, accountHolder: "Demo Investor", accountNumber: null, bic: null, bankName: null } : { method, walletAddress: DEMO_WALLET, asset: "BTC", memo: null },
     idempotencyKey: randomUUID(),
     ipAddress: null,
   });

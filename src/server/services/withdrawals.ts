@@ -1,4 +1,5 @@
 import "server-only";
+import { destinationColumns, type PayoutDestination } from "@/lib/payout-destination";
 import { and, eq, sql } from "drizzle-orm";
 import { todayIsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
@@ -13,9 +14,7 @@ import { recordAudit } from "./audit";
 import { generateReference, lockAccountForUser, postLedgerEntry } from "./ledger";
 import type { ReviewInput } from "./types";
 
-/** Bank payouts go to an IBAN; crypto and exchange payouts to a wallet address. */
-export type PayoutDestination<Holder extends string | null = string> =
-  { method: "bank_transfer"; iban: string; accountHolder: Holder } | { method: "crypto" | "exchange"; walletAddress: string; asset: string };
+export type { PayoutDestination } from "@/lib/payout-destination";
 
 type RequestWithdrawalInput<Holder extends string | null = string> = {
   userId: string;
@@ -37,7 +36,7 @@ function debitedCents(withdrawal: Withdrawal): number {
  * which frees them. Capital still inside the 60-day minimum term can't be withdrawn; returns
  * always can. The requested amount stops earning returns on the day of the request.
  */
-export async function requestWithdrawal(input: RequestWithdrawalInput): Promise<Withdrawal & { newlyCreated: boolean }> {
+export async function requestWithdrawal(input: RequestWithdrawalInput<string | null>): Promise<Withdrawal & { newlyCreated: boolean }> {
   return getDb().transaction(tx => requestWithdrawalInTransaction(tx, input));
 }
 
@@ -68,11 +67,9 @@ export async function requestWithdrawalInTransaction(tx: DbTransaction, input: R
       accountId: account.id,
       amountCents: input.amountCents,
       method: destination.method,
-      asset: destination.method === "bank_transfer" ? null : destination.asset,
       feeCents,
-      iban: destination.method === "bank_transfer" ? destination.iban : null,
-      accountHolder: destination.method === "bank_transfer" ? destination.accountHolder : null,
-      walletAddress: destination.method === "bank_transfer" ? null : destination.walletAddress,
+      // Each request keeps its own copy of the destination (IBAN or account number with BIC, or address and memo).
+      ...destinationColumns(destination),
       idempotencyKey: input.idempotencyKey,
       reference: generateReference("AZ"),
     })

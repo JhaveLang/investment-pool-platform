@@ -236,3 +236,29 @@ export async function sendPaymentMethodMail(change: {
   ];
   await deliver(transport, [change.investor.email], title, body.join("\n"), `payment-method:${change.kind}`);
 }
+
+/**
+ * Alerts the admin team when the pool's receiving accounts change, so a change nobody made (e.g. from a stolen admin
+ * session) is noticed before investors pay to it. Details are masked, as everywhere in emails.
+ */
+export async function sendReceivingAccountsMail(change: {
+  adminName: string;
+  changes: { channel: string; from: string | null; to: string | null }[];
+}): Promise<void> {
+  const team = adminRecipients();
+  const transport = getMailTransport();
+  if (!team.length || !transport || !change.changes.length) return;
+  const lines = change.changes.map(({ channel, from, to }) =>
+    `${channel === "bank" ? "Bankkonto (SEPA)" : channel}: ${from ?? "—"} → ${to ?? "entfernt"}`);
+  const body = [
+    "Die Empfangskonten für Einzahlungen wurden geändert.",
+    "",
+    ...lines,
+    "",
+    `Geändert von: ${change.adminName}`,
+    `Zeitpunkt: ${getFormatter("de").dateTime(new Date())} (Berlin)`,
+    "",
+    "Falls niemand im Team diese Änderung vorgenommen hat, prüfen Sie die Konten sofort unter Admin → Pool und ändern Sie das Admin-Passwort.",
+  ];
+  await deliver(transport, team, "Empfangskonten geändert", body.join("\n"), "receiving-accounts");
+}

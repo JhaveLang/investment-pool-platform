@@ -51,3 +51,14 @@ export function paymentLabel(names: Record<WalletType, string>, wallet: WalletTy
   const label = `${WALLET_CODES[wallet]} · ${names[wallet]}`;
   return asset && (wallet === "crypto" || wallet === "exchange") ? `${label} · ${coinLabel(asset)}` : label;
 }
+
+/** A payout's label: "B · Bank (international)" for an account number without an IBAN, otherwise as `paymentLabel`. */
+export function payoutLabel(
+  names: Record<WalletType, string>,
+  internationalName: string,
+  payout: { method: PaymentMethod; asset: string | null; accountNumber?: string | null },
+) {
+  return payout.method === "bank_transfer" && payout.accountNumber
+    ? `${WALLET_CODES.bank_transfer} · ${internationalName}`
+    : paymentLabel(names, payout.method, payout.asset);
+}

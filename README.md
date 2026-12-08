@@ -37,6 +37,12 @@ SEPA deposits range from €800 to €1,000 for a new investor and €100 to €
 
 Run `npm run db:migrate` when updating an existing database outside Compose. Migration `0019` adds the investor payment options and December fixed pools. Migration `0020` stores the account holder’s name on SEPA withdrawal requests and recurring plans. Apply `0025_transfer_reviews` before serving the investor transfer form.
 
+### Receiving accounts for deposits
+
+Under **Admin → Pool → Receiving accounts**, the admin enters where investors send deposits: the pool's bank account (account holder, IBAN with checksum, optional BIC and bank name) and one address per deposit coin with an optional memo / tag. Exchange deposits use the coin's address. Saving needs the admin's own password. Each change is written to the activity log with old and new details masked, and the admin team gets an alert email (`ADMIN_NOTIFICATION_EMAIL`), so a change nobody made is noticed.
+
+On **Deposit**, the investor sees the details for the chosen method and coin, with copy buttons and a warning to send only that coin on that network. After submitting, the same details appear with the request's reference (e.g. "Verwendungszweck EZ-…"), and every pending deposit in the list has a **Zahlungsdaten** button. Without details for a channel, the page asks the investor to contact the pool team before sending money. Receiving details never appear in emails.
+
 ### Saved payout methods
 
 Payouts go **only to accounts the investor saved** under **Profile → Payout methods** (`/profile#payment-methods`): up to **3 SEPA bank accounts** (account holder and IBAN) and up to **5 wallet or exchange addresses** (coin and network plus address, from the payout coins above).
@@ -46,6 +52,9 @@ Payouts go **only to accounts the investor saved** under **Profile → Payout me
 - **Withdraw** lists the saved methods to choose from, with each route's fee, and no longer accepts a typed IBAN or address. The server takes the destination from the investor's own saved record, for one-time payouts and monthly instructions alike. Each request still stores its own copy, so removing a method later doesn't change history or requests in review. Without a saved method, Withdraw links to the profile.
 - Admins see an investor's saved methods (read-only) on the investor page.
 - Migration `0026_payment_methods` (`migrations/20261207100127_payment_methods.sql` on Amplify) creates the table and carries over each investor's monthly-instruction destination and earlier non-rejected payout destinations, newest first and within the limits. SEPA entries carried over from before the account holder was recorded show **Account holder missing** and must be added again before use.
+
+
+**Account types.** A bank payout account is the holder plus either an **IBAN** (SEPA) or, for banks without an IBAN, an **international account**: account number, BIC / SWIFT and bank name. International accounts are labelled "B · Bank (international)" and count toward the 3 bank accounts, with the same 2 % fee and €990 monthly bank payout limit. Wallet and exchange addresses can carry an optional **memo / tag** (max. 64 characters) for networks or exchanges that need one. Each withdrawal and monthly instruction keeps its own copy of these details, and the admin sees them in full in the approval queue, the withdrawals table, the investor page and the withdrawals CSV. Card numbers are deliberately not accepted (storing card numbers falls under PCI DSS, and a card can't be paid manually); a card with its own account (Revolut, N26, Wise) is saved by that account's IBAN.
 
 ### Transfers between investors
 

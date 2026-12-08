@@ -5,7 +5,8 @@ export type FieldErrors = Partial<Record<string, string>>;
 /** Result returned by every form Server Action and rendered by the form components. */
 export type ActionState =
   | { status: "idle" }
-  | { status: "success"; message: string }
+  /** `data`: plain details a form needs after success, e.g. a new deposit's reference. */
+  | { status: "success"; message: string; data?: Record<string, string> }
   | {
       status: "error";
       message: string;
@@ -16,8 +17,8 @@ export type ActionState =
 
 export const idleActionState: ActionState = { status: "idle" };
 
-export function successState(message: string): ActionState {
-  return { status: "success", message };
+export function successState(message: string, data?: Record<string, string>): ActionState {
+  return data ? { status: "success", message, data } : { status: "success", message };
 }
 
 export function errorState(

@@ -21,14 +21,24 @@ export function maskWalletAddress(address: string): string {
   return trimmed.length <= 12 ? trimmed : `${trimmed.slice(0, 6)}…${trimmed.slice(-4)}`;
 }
 
+/** `123456789` → `•••• 6789`, for an international account number in an email or the activity log. */
+export function maskAccountNumber(accountNumber: string): string {
+  const compact = accountNumber.replace(/[\s-]+/g, "");
+  return compact.length <= 4 ? compact : `•••• ${compact.slice(-4)}`;
+}
+
 export type SavedMethodSummary = {
   method: PaymentMethod;
   asset: string | null;
   iban: string | null;
   walletAddress: string | null;
+  accountNumber?: string | null;
+  bic?: string | null;
 };
 
 /** The masked destination of a saved method, for alerts and the activity log (never the full number). */
 export function maskedDestination(method: SavedMethodSummary): string {
-  return method.iban ? maskIban(method.iban) : maskWalletAddress(method.walletAddress ?? "");
+  if (method.iban) return maskIban(method.iban);
+  if (method.accountNumber) return [maskAccountNumber(method.accountNumber), method.bic].filter(Boolean).join(" · ");
+  return maskWalletAddress(method.walletAddress ?? "");
 }

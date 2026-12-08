@@ -29,6 +29,7 @@ export function AddPaymentMethodForm({ sepaFull, walletFull }: { sepaFull: boole
     return submitted && !isFull(submitted) ? submitted : firstOpen;
   });
   const bank = method === "bank_transfer";
+  const [bankFormat, setBankFormat] = useState<"iban" | "account">(values.accountNumber ? "account" : "iban");
 
   if (sepaFull && walletFull) {
     return <p className="text-sm text-muted">{text.sepaFull} {text.walletFull}</p>;
@@ -49,10 +50,29 @@ export function AddPaymentMethodForm({ sepaFull, walletFull }: { sepaFull: boole
       </div>
       {bank ? (
         <>
+          <div>
+            <label htmlFor="payment-bank-format" className={labelStyles}>{text.bankFormat}</label>
+            <Select id="payment-bank-format" value={bankFormat} onChange={event => setBankFormat(event.target.value as "iban" | "account")}>
+              <option value="iban">{text.formatIban}</option>
+              <option value="account">{text.formatAccount}</option>
+            </Select>
+            <p className="mt-1 text-xs text-subtle">{text.cardHint}</p>
+          </div>
           <FormField key="holder" name="accountHolder" label={destination.accountHolder} maxLength={120} autoComplete="name" required
             defaultValue={values.accountHolder} error={fieldErrors.accountHolder} />
-          <FormField key="iban" name="iban" label={destination.iban} autoComplete="off" spellCheck={false} required
-            placeholder={destination.ibanPlaceholder} defaultValue={values.iban} error={fieldErrors.iban} />
+          {bankFormat === "iban" ? (
+            <FormField key="iban" name="iban" label={destination.iban} autoComplete="off" spellCheck={false} required
+              placeholder={destination.ibanPlaceholder} defaultValue={values.iban} error={fieldErrors.iban} />
+          ) : (
+            <>
+              <FormField key="account-number" name="accountNumber" label={text.accountNumber} autoComplete="off" spellCheck={false} required
+                maxLength={40} defaultValue={values.accountNumber} error={fieldErrors.accountNumber} />
+              <FormField key="bic" name="bic" label={text.bic} autoComplete="off" spellCheck={false} required maxLength={11}
+                defaultValue={values.bic} error={fieldErrors.bic} />
+              <FormField key="bank-name" name="bankName" label={text.bankName} autoComplete="off" required maxLength={120}
+                defaultValue={values.bankName} error={fieldErrors.bankName} />
+            </>
+          )}
         </>
       ) : (
         <>
@@ -60,6 +80,8 @@ export function AddPaymentMethodForm({ sepaFull, walletFull }: { sepaFull: boole
           <FormField key={`address-${method}`} name="walletAddress" autoComplete="off" spellCheck={false} required
             label={method === "exchange" ? destination.exchangeAddress : destination.walletAddress}
             hint={destination.walletNetworkHint} defaultValue={values.walletAddress} error={fieldErrors.walletAddress} />
+          <FormField key={`memo-${method}`} name="memo" label={text.memo} hint={text.memoHint} autoComplete="off" spellCheck={false}
+            maxLength={64} defaultValue={values.memo} error={fieldErrors.memo} />
         </>
       )}
       <PasswordField name="currentPassword" label={text.currentPassword} autoComplete="current-password" required

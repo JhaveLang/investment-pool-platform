@@ -1,4 +1,4 @@
-import { paymentLabel } from "@/lib/payment-rails";
+import { paymentLabel, payoutLabel } from "@/lib/payment-rails";
 import { DepositStatusBadge, WithdrawalStatusBadge } from "@/components/status-badges";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
@@ -7,15 +7,40 @@ import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
 import { addCalendarMonths } from "@/lib/calendar";
 import { formatPayoutDestination } from "@/lib/iban";
+import { receivingChannelFor, type ReceivingAccounts } from "@/lib/receiving-accounts";
 import type { RecentDeposit, RecentWithdrawal } from "@/server/queries/investor";
+import { buttonStyles } from "@/components/ui/button";
+import { Popup } from "@/components/ui/popup";
+import { ReceivingDetailsBox } from "./receiving-details";
 
 const cardStyles = "flex items-start justify-between gap-3 rounded-xl bg-raised p-3";
 
 /** `emptyText` replaces the investor's own wording when the admin looks at the history. */
-export async function DepositHistory({ deposits, emptyText }: { deposits: RecentDeposit[]; emptyText?: string }) {
+type DepositHistoryProps = {
+  deposits: RecentDeposit[];
+  emptyText?: string;
+  /** On the investor's own page: pending deposits get a button with where to send the money. */
+  receiving?: ReceivingAccounts;
+};
+
+export async function DepositHistory({ deposits, emptyText, receiving }: DepositHistoryProps) {
   const { messages, format } = await getI18n();
   const columns = messages.columns;
   const text = messages.deposits;
+  const paymentDetails = (deposit: RecentDeposit) => {
+    const channel = receiving && deposit.status === "pending" ? receivingChannelFor(deposit.method, deposit.asset) : null;
+    if (!receiving || !channel) return null;
+    return (
+      <Popup
+        title={messages.receiving.detailsTitle(deposit.reference)}
+        description={messages.receiving.detailsDescription}
+        trigger={messages.receiving.showDetails}
+        triggerClassName={buttonStyles({ variant: "secondary", size: "sm", className: "mt-1.5 whitespace-nowrap" })}
+      >
+        <ReceivingDetailsBox channel={channel} details={receiving[channel]} reference={deposit.reference} />
+      </Popup>
+    );
+  };
 
   if (deposits.length === 0) {
     return <EmptyState title={emptyText ?? text.empty} />;
@@ -45,6 +70,7 @@ export async function DepositHistory({ deposits, emptyText }: { deposits: Recent
                 </span>
               ) : null}
               <DepositStatusBadge status={deposit.status} />
+              {paymentDetails(deposit)}
             </div>
           </li>
         ))}
@@ -78,6 +104,7 @@ export async function DepositHistory({ deposits, emptyText }: { deposits: Recent
                 </TableCell>
                 <TableCell>
                   <DepositStatusBadge status={deposit.status} />
+                  {paymentDetails(deposit)}
                   {deposit.receivedOn ? (
                     <p className="mt-1 text-xs whitespace-nowrap text-subtle">
                       {text.receivedOn(format.calendarDate(deposit.receivedOn))}
@@ -119,7 +146,7 @@ export async function WithdrawalHistory({
                 <Icon name="arrowUpRight" className="size-[18px]" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-fg">{paymentLabel(messages.paymentMethods, withdrawal.method, withdrawal.asset)}</p>
+                <p className="truncate text-sm font-semibold text-fg">{payoutLabel(messages.paymentMethods, messages.savedMethods.internationalBank, withdrawal)}</p>
                 <p className="text-xs text-muted">{format.dateTime(withdrawal.createdAt)}</p>
                 <p className={cn("reference text-xs text-subtle", withdrawal.iban ? "truncate" : "break-all")}>
                   {formatPayoutDestination(withdrawal)}
@@ -159,7 +186,7 @@ export async function WithdrawalHistory({
                   {withdrawal.reference}
                 </TableCell>
                 <TableCell>
-                  <p className="text-xs text-subtle">{paymentLabel(messages.paymentMethods, withdrawal.method, withdrawal.asset)}</p>
+                  <p className="text-xs text-subtle">{payoutLabel(messages.paymentMethods, messages.savedMethods.internationalBank, withdrawal)}</p>
                   <p className={cn("reference max-w-48 text-xs", !withdrawal.iban && "break-all")}>
                     {formatPayoutDestination(withdrawal)}
                   </p>

@@ -99,6 +99,9 @@ describe("withdrawalSchema", () => {
       amount: 50_000,
       accountHolder: "Lee Sample",
       iban: "DE89370400440532013000",
+      accountNumber: null,
+      bic: null,
+      bankName: null,
       idempotencyKey: IDEMPOTENCY_KEY,
     });
   });
@@ -124,6 +127,7 @@ describe("withdrawalSchema", () => {
       asset: "BTC",
       amount: 50_000,
       walletAddress: WALLET,
+      memo: null,
       idempotencyKey: IDEMPOTENCY_KEY,
     });
   });

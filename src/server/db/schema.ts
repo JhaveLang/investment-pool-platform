@@ -72,6 +72,7 @@ export type AuditAction =
   | "payment_method.added"
   | "payment_method.removed"
   | "opening_balance.booked"
+  | "pool.receiving_updated"
   | "payout.plan_skipped"
   | "report.exported"
   | "auth.password_changed"
@@ -222,6 +223,28 @@ export const openingBalances = pgTable("opening_balances", {
   check("opening_balances_first_of_month", sql`extract(day from ${table.balanceDate}) = 1`),
 ]);
 
+/**
+ * Where investors send deposits: the pool's bank account (channel "bank") and one address per deposit coin (channel =
+ * the coin, e.g. "USDT BEP20"). Shown on the deposit page with the request's reference; never sent by email.
+ */
+export const receivingAccounts = pgTable("receiving_accounts", {
+  channel: varchar("channel", { length: 24 }).primaryKey(),
+  accountHolder: varchar("account_holder", { length: 120 }),
+  iban: varchar("iban", { length: 34 }),
+  bic: varchar("bic", { length: 11 }),
+  bankName: varchar("bank_name", { length: 120 }),
+  walletAddress: varchar("wallet_address", { length: 128 }),
+  /** Memo, tag or destination tag some networks and exchanges need besides the address. */
+  memo: varchar("memo", { length: 64 }),
+  updatedByUserId: uuid("updated_by_user_id").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check(
+    "receiving_accounts_destination",
+    sql`(${table.channel} = 'bank') = (${table.iban} is not null) and (${table.channel} = 'bank') = (${table.accountHolder} is not null) and (${table.channel} = 'bank') <> (${table.walletAddress} is not null)`,
+  ),
+]);
+
 /** Fixed-return offer terms used to validate enrollments and calculate maturity credits. */
 export const promoOffers = pgTable(
   "promo_offers",
@@ -350,6 +373,12 @@ export const withdrawals = pgTable(
     iban: varchar("iban", { length: 34 }),
     accountHolder: varchar("account_holder", { length: 120 }),
     walletAddress: varchar("wallet_address", { length: 128 }),
+    /** International bank account without an IBAN: account number with BIC and bank name. */
+    accountNumber: varchar("account_number", { length: 34 }),
+    bic: varchar("bic", { length: 11 }),
+    bankName: varchar("bank_name", { length: 120 }),
+    /** Memo, tag or destination tag some networks and exchanges need besides the address. */
+    memo: varchar("memo", { length: 64 }),
     status: withdrawalStatusEnum("status").notNull().default("pending"),
     /** When payout and fee were booked to the ledger: on approval (before 2026-11-23: on request). */
     debitedAt: timestamp("debited_at", { withTimezone: true }),
@@ -365,7 +394,7 @@ export const withdrawals = pgTable(
     check("withdrawals_fee_non_negative", sql`${table.feeCents} >= 0`),
     check(
       "withdrawals_single_destination",
-      sql`num_nonnulls(${table.iban}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.iban} is not null)`,
+      sql`num_nonnulls(${table.iban}, ${table.accountNumber}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.walletAddress} is null) and (${table.accountNumber} is null or (${table.bic} is not null and ${table.bankName} is not null)) and (${table.memo} is null or ${table.walletAddress} is not null)`,
     ),
     uniqueIndex("withdrawals_account_idempotency_idx").on(table.accountId, table.idempotencyKey),
     index("withdrawals_account_created_idx").on(table.accountId, table.createdAt),
@@ -444,10 +473,16 @@ export const payoutPlans = pgTable("payout_plans", {
   iban: varchar("iban", { length: 34 }),
   accountHolder: varchar("account_holder", { length: 120 }),
   walletAddress: varchar("wallet_address", { length: 128 }),
+  /** International bank account without an IBAN: account number with BIC and bank name. */
+  accountNumber: varchar("account_number", { length: 34 }),
+  bic: varchar("bic", { length: 11 }),
+  bankName: varchar("bank_name", { length: 120 }),
+  /** Memo, tag or destination tag some networks and exchanges need besides the address. */
+  memo: varchar("memo", { length: 64 }),
   startsOn: date("starts_on", { mode: "string" }).notNull(),
 }, (table) => [
   check("plan_amount", sql`(${table.mode} = 'fixed' and ${table.amountCents} is not null and ${table.amountCents} >= 10000 and ${table.amountCents} % 100 = 0) or (${table.mode} = 'rewards' and ${table.amountCents} is null)`),
-  check("plan_destination", sql`num_nonnulls(${table.iban}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.iban} is not null)`),
+  check("plan_destination", sql`num_nonnulls(${table.iban}, ${table.accountNumber}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.walletAddress} is null) and (${table.accountNumber} is null or (${table.bic} is not null and ${table.bankName} is not null)) and (${table.memo} is null or ${table.walletAddress} is not null)`),
 ]);
 
 /**
@@ -464,13 +499,20 @@ export const paymentMethods = pgTable("payment_methods", {
   iban: varchar("iban", { length: 34 }),
   accountHolder: varchar("account_holder", { length: 120 }),
   walletAddress: varchar("wallet_address", { length: 128 }),
+  /** International bank account without an IBAN: account number with BIC and bank name. */
+  accountNumber: varchar("account_number", { length: 34 }),
+  bic: varchar("bic", { length: 11 }),
+  bankName: varchar("bank_name", { length: 120 }),
+  /** Memo, tag or destination tag some networks and exchanges need besides the address. */
+  memo: varchar("memo", { length: 64 }),
   createdAt: createdAt(),
 }, (table) => [
   check(
     "payment_methods_destination",
-    sql`num_nonnulls(${table.iban}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.iban} is not null) and (${table.method} = 'bank_transfer') = (${table.asset} is null)`,
+    sql`num_nonnulls(${table.iban}, ${table.accountNumber}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.walletAddress} is null) and (${table.accountNumber} is null or (${table.bic} is not null and ${table.bankName} is not null)) and (${table.memo} is null or ${table.walletAddress} is not null) and (${table.method} = 'bank_transfer') = (${table.asset} is null)`,
   ),
   uniqueIndex("payment_methods_account_iban_idx").on(table.accountId, table.iban),
+  uniqueIndex("payment_methods_account_number_idx").on(table.accountId, table.accountNumber, table.bic),
   uniqueIndex("payment_methods_account_wallet_idx").on(table.accountId, table.method, table.asset, table.walletAddress),
 ]);
 

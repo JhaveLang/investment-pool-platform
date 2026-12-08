@@ -29,8 +29,25 @@ export function formatIban(value: string): string {
     .trim();
 }
 
-/** Where a payout goes: the IBAN in groups of four for bank transfers, otherwise the wallet address as entered. */
-export function formatPayoutDestination(destination: { iban: string | null; walletAddress: string | null; accountHolder: string | null }): string {
-  if (!destination.iban) return destination.walletAddress ?? "";
-  return [destination.accountHolder, formatIban(destination.iban)].filter(Boolean).join(" · ");
+type DestinationText = {
+  iban: string | null;
+  walletAddress: string | null;
+  accountHolder: string | null;
+  accountNumber?: string | null;
+  bic?: string | null;
+  bankName?: string | null;
+  memo?: string | null;
+};
+
+/**
+ * Where a payout goes, in full for the admin who sends it: holder and IBAN in groups of four; holder, account number,
+ * BIC and bank for an international account; otherwise the wallet address as entered, with its memo or tag.
+ */
+export function formatPayoutDestination(destination: DestinationText): string {
+  if (destination.iban) return [destination.accountHolder, formatIban(destination.iban), destination.bic ? `BIC ${destination.bic}` : null].filter(Boolean).join(" · ");
+  if (destination.accountNumber) {
+    return [destination.accountHolder, `Konto ${destination.accountNumber}`, destination.bic ? `BIC ${destination.bic}` : null, destination.bankName]
+      .filter(Boolean).join(" · ");
+  }
+  return [destination.walletAddress ?? "", destination.memo ? `Memo ${destination.memo}` : null].filter(Boolean).join(" · ");
 }

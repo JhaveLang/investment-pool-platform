@@ -41,7 +41,7 @@ export async function createPromoAction(_previousState: ActionState, formData: F
   const { locale, messages } = await getI18n();
   const values = readValues(formData);
   const parsed = parse(values, locale, messages);
-  if (!("data" in parsed)) return parsed;
+  if ("status" in parsed) return parsed;
   try {
     await createPromoOffer({ ...parsed.data, adminId: admin.id, ipAddress: await getClientIp() });
   } catch (error) {
@@ -66,7 +66,7 @@ export async function savePromoEditsAction(promoId: string, _previousState: Acti
   if (!schemas.promoIdSchema.safeParse(promoId).success) return errorState(messages.validation.invalidRequest);
   const values = readValues(formData);
   const parsed = parse(values, locale, messages);
-  if (!("data" in parsed)) return parsed;
+  if ("status" in parsed) return parsed;
   try {
     const found = await updatePromoOffer({ promoId, ...parsed.data, adminId: admin.id, ipAddress: await getClientIp() });
     if (!found) return errorState(messages.domainErrors.NOT_FOUND);

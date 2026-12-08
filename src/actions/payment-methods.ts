@@ -44,6 +44,10 @@ export async function addPaymentMethodAction(_previousState: ActionState, formDa
     iban: readFormText(formData, "iban"),
     asset: readFormText(formData, "asset"),
     walletAddress: readFormText(formData, "walletAddress"),
+    accountNumber: readFormText(formData, "accountNumber"),
+    bic: readFormText(formData, "bic"),
+    bankName: readFormText(formData, "bankName"),
+    memo: readFormText(formData, "memo"),
   };
   const parsed = getSchemas(locale).paymentMethodSchema.safeParse({ ...values, currentPassword: readFormText(formData, "currentPassword") });
   if (!parsed.success) {
@@ -60,8 +64,8 @@ export async function addPaymentMethodAction(_previousState: ActionState, formDa
       userId: user.id,
       currentPassword: data.currentPassword,
       method: data.method === "bank_transfer"
-        ? { method: data.method, accountHolder: data.accountHolder, iban: data.iban }
-        : { method: data.method, asset: data.asset, walletAddress: data.walletAddress },
+        ? { method: data.method, accountHolder: data.accountHolder, iban: data.iban, accountNumber: data.accountNumber, bic: data.bic, bankName: data.bankName }
+        : { method: data.method, asset: data.asset, walletAddress: data.walletAddress, memo: data.memo },
       ipAddress: await getClientIp(),
     });
     alertInvestor(user, change);

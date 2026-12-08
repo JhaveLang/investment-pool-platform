@@ -265,7 +265,7 @@ async function SavedPaymentMethodsCard({ accountId }: { accountId: string }) {
       <CardContent>
         {methods.length === 0 ? <p className="text-sm text-muted">{messages.savedMethods.adminEmpty}</p> : (
           <ul className="divide-y divide-line">
-            {methods.map(method => <li key={method.id} className="py-2"><SavedMethodLine method={method} names={messages.paymentMethods} /></li>)}
+            {methods.map(method => <li key={method.id} className="py-2"><SavedMethodLine method={method} names={messages.paymentMethods} internationalName={messages.savedMethods.internationalBank} /></li>)}
           </ul>
         )}
       </CardContent>
