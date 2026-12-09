@@ -147,6 +147,7 @@ export async function listRecentDeposits(userId: string, limit = RECENT_REQUESTS
       promoOfferId: deposits.promoOfferId,
       promoOfferName: deposits.promoName,
       promoTermMonths: deposits.promoTermMonths,
+      paymentReportedAt: deposits.paymentReportedAt,
     })
     .from(deposits)
     .innerJoin(accounts, eq(deposits.accountId, accounts.id))

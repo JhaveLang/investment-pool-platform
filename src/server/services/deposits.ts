@@ -133,6 +133,42 @@ export async function createDeposit(input: CreateDepositInput): Promise<Deposit 
  * deposit that could earn in it is still pending, so a deposit reconciled afterwards always
  * starts earning after every booked month.
  */
+export type ReportedDeposit = Pick<Deposit, "id" | "reference" | "amountCents" | "feeCents" | "method" | "asset" | "createdAt" | "depositAccountId"> & {
+  /** False when the deposit had already been reported, so nothing new is announced. */
+  newlyReported: boolean;
+};
+
+/**
+ * The investor says they sent the money for their own pending deposit ("Ich habe das Geld überwiesen"). Recorded once,
+ * with an activity-log entry the admin is notified about; the deposit stays pending until the admin confirms receipt.
+ */
+export async function reportDepositPayment(input: { userId: string; depositId: string; ipAddress: string | null }): Promise<ReportedDeposit> {
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .select({ deposit: deposits })
+      .from(deposits)
+      .innerJoin(accounts, eq(accounts.id, deposits.accountId))
+      .where(and(eq(deposits.id, input.depositId), eq(accounts.userId, input.userId)))
+      .for("update", { of: deposits });
+    if (!row) throw new DomainError("NOT_FOUND");
+    const { deposit } = row;
+    if (deposit.status !== "pending") throw new DomainError("ALREADY_PROCESSED");
+    const summary = { id: deposit.id, reference: deposit.reference, amountCents: deposit.amountCents, feeCents: deposit.feeCents,
+      method: deposit.method, asset: deposit.asset, createdAt: deposit.createdAt, depositAccountId: deposit.depositAccountId };
+    if (deposit.paymentReportedAt) return { ...summary, newlyReported: false };
+    await tx.update(deposits).set({ paymentReportedAt: new Date() }).where(eq(deposits.id, deposit.id));
+    await recordAudit(tx, {
+      actorUserId: input.userId,
+      action: "deposit.payment_reported",
+      entityType: "deposit",
+      entityId: deposit.id,
+      metadata: { amountCents: deposit.amountCents, reference: deposit.reference },
+      ipAddress: input.ipAddress,
+    });
+    return { ...summary, newlyReported: true };
+  });
+}
+
 export async function reconcileDeposit(input: ReconcileDepositInput): Promise<number> {
   return getDb().transaction(async (tx) => {
     const [pendingDeposit] = await tx

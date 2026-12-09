@@ -103,6 +103,8 @@ export type DepositReviewRow = {
   investorEmail: string | null;
   reviewedAt: Date | null;
   reviewNote: string | null;
+  /** When the investor said they sent the money. */
+  paymentReportedAt: Date | null;
   promoName: string | null;
   promoTermMonths: number | null;
   /** The pool account the investor chose to pay into, if any. */
@@ -139,6 +141,7 @@ export async function listDepositsForReview(
         promoTermMonths: deposits.promoTermMonths,
         /** The pool account the investor chose to pay into, to look for the money there. */
         depositAccountLabel: depositAccounts.label,
+        paymentReportedAt: deposits.paymentReportedAt,
       })
       .from(deposits)
       .innerJoin(accounts, eq(deposits.accountId, accounts.id))

@@ -36,6 +36,7 @@ const NotificationsContext = createContext<NotificationsContextValue | null>(nul
 const typeIcons: Record<AdminNotificationType, { icon: IconName; tone: string }> = {
   "withdrawal.requested": { icon: "arrowUpRight", tone: "text-warn" },
   "deposit.created": { icon: "bank", tone: "text-accent-400" },
+  "deposit.payment_reported": { icon: "shieldCheck", tone: "text-gain" },
   "auth.registered": { icon: "users", tone: "text-indigo" },
 };
 
@@ -80,6 +81,8 @@ function describe(notification: AdminNotification, text: Messages["notifications
       return text.withdrawalRequested(name, amount);
     case "deposit.created":
       return text.depositCreated(name, amount);
+    case "deposit.payment_reported":
+      return text.paymentReported(name, amount, notification.reference ?? "");
     case "auth.registered":
       return describeRegistration(notification, text);
   }

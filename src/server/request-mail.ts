@@ -159,6 +159,29 @@ export async function sendRequestMail(
   await Promise.all(deliveries);
 }
 
+/** Tells the team that an investor reports having sent the money for a pending deposit, so they look for it. */
+export async function sendPaymentReportedMail(
+  deposit: RequestSummary,
+  investor: Pick<SessionUser, "fullName" | "email" | "investorCode">,
+): Promise<void> {
+  const team = adminRecipients();
+  if (!team.length) return;
+  const transport = getMailTransport();
+  if (!transport) return;
+  const format = getFormatter("de");
+  const lines = [
+    "Zahlung gemeldet",
+    `Anleger: ${investor.fullName} (${investor.investorCode ?? "—"}) meldet, das Geld überwiesen zu haben.`,
+    `Referenz: ${deposit.reference}`,
+    `Betrag: ${format.currency(deposit.amountCents)}`,
+    `Zahlungsweg: ${paymentLabel(de.paymentMethods, deposit.method, deposit.asset)}`,
+    `Eingebucht: ${format.dateTime(deposit.createdAt)} (Berlin)`,
+    "",
+    "Bitte prüfen Sie den Zahlungseingang und bestätigen Sie die Einzahlung im Adminbereich unter Einzahlungen.",
+  ];
+  await deliver(transport, team, `Zahlung gemeldet · ${deposit.reference}`, lines.join("\n"), deposit.reference);
+}
+
 /** Each account owner gets a private copy of their own committed in-app update. */
 export async function sendInvestorUpdateMail(auditLogId: number): Promise<void> {
   const transport = getMailTransport();

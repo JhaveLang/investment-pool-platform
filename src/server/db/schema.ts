@@ -60,6 +60,7 @@ export type AuditAction =
   | "auth.login_failed"
   | "auth.logout"
   | "deposit.created"
+  | "deposit.payment_reported"
   | "deposit.reconciled"
   | "deposit.rejected"
   | "withdrawal.requested"
@@ -347,6 +348,8 @@ export const deposits = pgTable(
     method: paymentMethodEnum("method").notNull(),
     asset: varchar("asset", { length: 24 }),
     /** The pool account the investor chose to send this deposit to (none for older deposits). */
+    /** When the investor said they sent the money ("Ich habe das Geld überwiesen"); the deposit stays pending until the admin confirms receipt. */
+    paymentReportedAt: timestamp("payment_reported_at", { withTimezone: true }),
     depositAccountId: uuid("deposit_account_id").references(() => depositAccounts.id),
     /** Taken from the amount received (bank 2 %, exchange 3 %); the account is credited amount − fee. */
     feeCents: cents("fee_cents").notNull(),

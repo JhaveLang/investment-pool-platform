@@ -11,11 +11,11 @@ import { rateLimitedState, toErrorState } from "@/server/action-errors";
 import { requireInvestor } from "@/server/auth/guards";
 import { consumeRateLimit, rateLimitRules } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
-import { sendRequestMail } from "@/server/request-mail";
+import { sendPaymentReportedMail, sendRequestMail } from "@/server/request-mail";
 import { findPaymentMethodForUser } from "@/server/services/payment-methods";
 import { getAccountOverview } from "@/server/queries/investor";
 import { getPoolSettings } from "@/server/queries/pool-settings";
-import { createDeposit } from "@/server/services/deposits";
+import { createDeposit, reportDepositPayment } from "@/server/services/deposits";
 import { setPayoutPlan } from "@/server/services/payout-plans";
 import { requestWithdrawal } from "@/server/services/withdrawals";
 
@@ -83,11 +83,26 @@ export async function depositAction(_previousState: ActionState, formData: FormD
     revalidatePath("/", "layout");
     // The form shows where to send the money with this reference.
     return successState(messages.deposits.success(deposit.reference), {
-      reference: deposit.reference, depositAccountId: deposit.depositAccountId ?? "", amountCents: String(deposit.amountCents),
+      reference: deposit.reference, depositAccountId: deposit.depositAccountId ?? "", amountCents: String(deposit.amountCents), depositId: deposit.id,
     });
   } catch (error) {
     const failure = toErrorState(error, messages);
     return failure.status === "error" ? { ...failure, values } : failure;
+  }
+}
+
+/** "Ich habe das Geld überwiesen": the investor reports their pending deposit as sent; the team is told once. */
+export async function reportDepositSentAction(depositId: string): Promise<ActionState> {
+  const user = await requireInvestor();
+  const { messages } = await getI18n();
+  if (!/^[0-9a-f-]{36}$/i.test(depositId)) return errorState(messages.errors.validation);
+  try {
+    const deposit = await reportDepositPayment({ userId: user.id, depositId, ipAddress: await getClientIp() });
+    if (deposit.newlyReported) after(() => sendPaymentReportedMail(deposit, user));
+    revalidatePath("/", "layout");
+    return successState(messages.deposits.paymentReported(deposit.reference));
+  } catch (error) {
+    return toErrorState(error, messages);
   }
 }
 

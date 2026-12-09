@@ -1,5 +1,6 @@
 import { paymentLabel, payoutLabel } from "@/lib/payment-rails";
 import { DepositStatusBadge, WithdrawalStatusBadge } from "@/components/status-badges";
+import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
@@ -10,8 +11,7 @@ import { formatPayoutDestination } from "@/lib/iban";
 import { accountsFor, preferredAccounts, type DepositAccount } from "@/lib/deposit-accounts";
 import type { RecentDeposit, RecentWithdrawal } from "@/server/queries/investor";
 import { buttonStyles } from "@/components/ui/button";
-import { Popup } from "@/components/ui/popup";
-import { DepositAccountBox } from "./deposit-account-box";
+import { PendingDepositDetails } from "./report-sent-button";
 
 const cardStyles = "flex items-start justify-between gap-3 rounded-xl bg-raised p-3";
 
@@ -33,14 +33,13 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
     const fallback = preferredAccounts(accountsFor(depositAccounts, deposit.method, deposit.asset, deposit.amountCents));
     const account = depositAccounts.find((candidate) => candidate.id === deposit.depositAccountId) ?? (fallback.length === 1 ? fallback[0] : undefined);
     return (
-      <Popup
-        title={messages.receiving.detailsTitle(deposit.reference)}
-        description={messages.receiving.detailsDescription}
-        trigger={messages.receiving.showDetails}
-        triggerClassName={buttonStyles({ variant: "secondary", size: "sm", className: "mt-1.5 whitespace-nowrap" })}
-      >
-        <DepositAccountBox account={account} reference={deposit.reference} amountCents={deposit.amountCents} />
-      </Popup>
+      <>
+        {deposit.paymentReportedAt ? <Badge tone="success">{text.paymentReportedBadge}</Badge> : null}
+        <PendingDepositDetails depositId={deposit.id} reference={deposit.reference} reported={Boolean(deposit.paymentReportedAt)}
+          account={account} amountCents={deposit.amountCents} title={messages.receiving.detailsTitle(deposit.reference)}
+          description={messages.receiving.detailsDescription} triggerLabel={messages.receiving.showDetails}
+          triggerClassName={buttonStyles({ variant: "secondary", size: "sm", className: "mt-1.5 whitespace-nowrap" })} />
+      </>
     );
   };
 

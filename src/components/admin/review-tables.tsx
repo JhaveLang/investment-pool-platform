@@ -6,6 +6,7 @@ import {
   rejectWithdrawalAction,
 } from "@/actions/admin";
 import { DepositStatusBadge, WithdrawalStatusBadge } from "@/components/status-badges";
+import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
 import { getI18n } from "@/i18n/server";
@@ -106,6 +107,9 @@ export async function DepositReviewTable({ deposits }: { deposits: DepositReview
               />
               <TableCell>
                 <DepositStatusBadge status={deposit.status} />
+                {deposit.status === "pending" && deposit.paymentReportedAt ? (
+                  <p className="mt-1"><Badge tone="success">{reviewText.paymentReported(format.dateTime(deposit.paymentReportedAt))}</Badge></p>
+                ) : null}
                 <ReviewInfo reviewedAt={deposit.reviewedAt} note={deposit.reviewNote} receivedOn={deposit.receivedOn} />
               </TableCell>
               <TableCell>

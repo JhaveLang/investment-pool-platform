@@ -6,6 +6,7 @@ import type { AuditAction } from "@/server/db/schema";
 export const ADMIN_NOTIFICATION_TYPES = [
   "withdrawal.requested",
   "deposit.created",
+  "deposit.payment_reported",
   "auth.registered",
 ] as const satisfies readonly AuditAction[];
 
@@ -50,6 +51,7 @@ export function notificationHref(notification: Pick<AdminNotification, "type" | 
     case "withdrawal.requested":
       return "/admin/withdrawals";
     case "deposit.created":
+    case "deposit.payment_reported":
       return "/admin/deposits";
     case "auth.registered":
       return notification.investorId ? `/admin/investors/${notification.investorId}` : "/admin/investors";

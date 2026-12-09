@@ -247,8 +247,9 @@ async function DepositCard({ deposit, popIndex }: { deposit: DepositReviewRow; p
             <p className="truncate text-xs text-muted">
               <span className="reference">{deposit.reference}</span>, {format.dateTime(deposit.createdAt)}
             </p>
-            <div className="mt-1.5">
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
               <Badge tone="info">{messages.depositStatus.pending}</Badge>
+              {deposit.paymentReportedAt ? <Badge tone="success">{text.review.paymentReported(format.dateTime(deposit.paymentReportedAt))}</Badge> : null}
             </div>
           </div>
         </div>

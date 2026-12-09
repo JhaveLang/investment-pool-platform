@@ -2,7 +2,9 @@
 
 import { useActionState, useState } from "react";
 import { depositAction } from "@/actions/transactions";
-import { ActionStateAlert } from "@/components/ui/alert";
+import { ActionStateAlert, Alert } from "@/components/ui/alert";
+import { buttonStyles } from "@/components/ui/button";
+import { Popup } from "@/components/ui/popup";
 import { Icon } from "@/components/ui/icon";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormatter, useLocale, useMessages } from "@/i18n/client";
@@ -21,6 +23,7 @@ import { Breakdown, ProjectedBalance } from "./breakdown";
 import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
 import { AccountLogo } from "./account-logo";
 import { DepositAccountBox } from "./deposit-account-box";
+import { ReportSentButton } from "./report-sent-button";
 
 const QUICK_ADDS = [100_000, 500_000, 1_000_000];
 
@@ -75,10 +78,15 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
   const creditedCents = amountCents === null ? 0 : amountCents - feeCents;
 
   return (
+    <div className="flex flex-col gap-5">
+      {submitted?.reference ? (
+        <BookedDeposit key={submitted.reference} reference={submitted.reference} depositId={submitted.depositId ?? ""}
+          bookedMessage={state.status === "success" ? state.message : ""} account={submittedAccount}
+          amountCents={Number(submitted.amountCents) || undefined} />
+      ) : null}
     <form action={formAction} onReset={() => setAmountText("")} noValidate className="flex flex-col gap-5">
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
-      <ActionStateAlert state={state} />
-      {submitted?.reference ? <DepositAccountBox account={submittedAccount} reference={submitted.reference} amountCents={Number(submitted.amountCents) || undefined} /> : null}
+      <ActionStateAlert state={state.status === "success" ? idleActionState : state} />
       {promos.length > 0 ? (
         <label className="block space-y-1.5 text-sm font-medium text-fg">
           <span>{text.promoChoice}</span>
@@ -143,7 +151,6 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
         </fieldset>
       ) : selected ? <input type="hidden" name="depositAccountId" value={selected.id} /> : null}
       {accountHint ? <p className="rounded-lg bg-well px-3.5 py-2.5 text-sm text-muted">{accountHint}</p> : null}
-      {coinChosen && !accountHint && !(submitted?.reference && submittedAccount?.id === selected?.id) && (selected || accountOptions.length === 0) ? <DepositAccountBox account={selected} /> : null}
       <Breakdown
         rows={[
           {
@@ -170,5 +177,32 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
       </p>
       <p className="text-[13px] leading-relaxed text-subtle">{selectedPromo ? text.promoDepositInfo : text.info}</p>
     </form>
+    </div>
+  );
+}
+
+/**
+ * After booking: the payment window opens by itself with the bank details. "Ich habe das Geld überwiesen" reports the
+ * transfer, closes the window and shows the confirmation; until then a button reopens the window.
+ */
+function BookedDeposit({ reference, depositId, bookedMessage, account, amountCents }: {
+  reference: string; depositId: string; bookedMessage: string; account: DepositAccount | undefined; amountCents: number | undefined;
+}) {
+  const { receiving: receivingText } = useMessages();
+  const [reported, setReported] = useState<string | null>(null);
+  if (reported) return <Alert tone="success">{reported}</Alert>;
+  return (
+    <div className="flex flex-col gap-3">
+      <Alert tone="success">{bookedMessage}</Alert>
+      <Popup initiallyOpen title={receivingText.bookedTitle} description={receivingText.bookedDescription(reference)}
+        trigger={<><Icon name="bank" className="size-4" />{receivingText.showDetails}</>} triggerClassName={buttonStyles({ variant: "secondary", size: "sm", className: "self-start" })}>
+        {(close) => (
+          <>
+            <DepositAccountBox account={account} reference={reference} amountCents={amountCents} />
+            {depositId ? <ReportSentButton depositId={depositId} onReported={(message) => { close(); setReported(message); }} /> : null}
+          </>
+        )}
+      </Popup>
+    </div>
   );
 }
