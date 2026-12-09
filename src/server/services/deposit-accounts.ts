@@ -13,6 +13,8 @@ export type DepositAccountInput = (
 ) & {
   /** A new bank logo (data URL), `null` to remove it, `undefined` to keep the current one. Wallets never keep one. */
   logo?: string | null;
+  /** Optional text before the payment reference, e.g. "Private Zahlung"; null for none. */
+  referencePrefix: string | null;
   /** Optional deposit range in cents; null for no limit on that side. */
   minAmountCents: number | null;
   maxAmountCents: number | null;
@@ -25,7 +27,7 @@ type Actor = { adminId: string; ipAddress: string | null };
 function columns(input: DepositAccountInput) {
   const empty = { accountHolder: null, iban: null, accountNumber: null, bic: null, bankName: null, asset: null, walletAddress: null, memo: null };
   const logo = input.kind === "wallet" ? { logo: null } : input.logo === undefined ? {} : { logo: input.logo };
-  return { ...logo, minAmountCents: input.minAmountCents, maxAmountCents: input.maxAmountCents, ...(input.kind === "bank"
+  return { ...logo, referencePrefix: input.referencePrefix, minAmountCents: input.minAmountCents, maxAmountCents: input.maxAmountCents, ...(input.kind === "bank"
     ? { ...empty, kind: input.kind, label: input.label, note: input.note, accountHolder: input.accountHolder, iban: input.iban, accountNumber: input.accountNumber, bic: input.bic, bankName: input.bankName }
     : { ...empty, kind: input.kind, label: input.label, note: input.note, asset: input.asset, walletAddress: input.walletAddress, memo: input.memo }) };
 }

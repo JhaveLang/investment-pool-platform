@@ -18,6 +18,8 @@ export type DepositAccount = {
   note: string | null;
   /** Uploaded bank logo (data URL); wallets show the coin's logo. */
   logo: string | null;
+  /** Optional text the payment reference starts with for this account, e.g. "Private Zahlung". */
+  referencePrefix: string | null;
   /** Optional deposit range in cents: the account is offered only for amounts from `minAmountCents` to `maxAmountCents`. */
   minAmountCents: number | null;
   maxAmountCents: number | null;
@@ -67,6 +69,19 @@ export function accountsFor(
     && (amountCents === undefined || fitsAmount(account, amountCents)));
 }
 
+/**
+ * What the investor writes as the payment reference for a deposit to this account: the deposit's reference, after the
+ * account's own text when it has one ("Private Zahlung EZ-AB12CD34"). The EZ code stays in it so the payment can be
+ * matched to the deposit.
+ */
+export function paymentReference(account: Pick<DepositAccount, "referencePrefix"> | undefined, reference: string): string {
+  const prefix = account?.referencePrefix?.trim();
+  return prefix ? `${prefix} ${reference}` : reference;
+}
+
+/** Characters banks accept in a SEPA payment reference (plus German umlauts), for the account's prefix. */
+export const REFERENCE_PREFIX_PATTERN = /^[A-Za-z0-9ÄÖÜäöüß /?:().,'+-]{1,40}$/;
+
 /** How wide an account's range is; no limit on a side counts as open-ended. */
 const rangeWidth = (account: AmountRange) => (account.maxAmountCents ?? Number.POSITIVE_INFINITY) - (account.minAmountCents ?? 0);
 
@@ -115,10 +130,11 @@ export function isDepositTarget(account: DepositAccount | null | undefined, meth
 }
 
 /** For the activity log and the alert email: label with masked details, e.g. "EU-SEPA · Pool GmbH · DE89 •••• 3000". */
-export function maskDepositAccount(account: Pick<DepositAccount, "label" | "kind" | "accountHolder" | "iban" | "accountNumber" | "bic" | "asset" | "walletAddress" | "memo"> & Partial<AmountRange>): string {
+export function maskDepositAccount(account: Pick<DepositAccount, "label" | "kind" | "accountHolder" | "iban" | "accountNumber" | "bic" | "asset" | "walletAddress" | "memo"> & Partial<AmountRange> & Partial<Pick<DepositAccount, "referencePrefix">>): string {
   const details = account.kind === "bank"
     ? [account.accountHolder, account.iban ? maskIban(account.iban) : account.accountNumber ? maskAccountNumber(account.accountNumber) : null, account.iban ? null : account.bic]
     : [account.asset ? coinLabel(account.asset) : null, account.walletAddress ? maskWalletAddress(account.walletAddress) : null, account.memo ? `Memo ${account.memo}` : null];
   const range = amountRangeLabel({ minAmountCents: account.minAmountCents ?? null, maxAmountCents: account.maxAmountCents ?? null });
-  return [account.label, ...details, range ? `Betrag ${range}` : null].filter(Boolean).join(" · ");
+  const prefix = account.referencePrefix?.trim();
+  return [account.label, ...details, range ? `Betrag ${range}` : null, prefix ? `Verwendungszweck „${prefix} EZ-…“` : null].filter(Boolean).join(" · ");
 }

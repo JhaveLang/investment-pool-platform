@@ -249,6 +249,8 @@ export const depositAccounts = pgTable("deposit_accounts", {
   note: varchar("note", { length: 300 }),
   /** The bank's logo uploaded by the admin, as a data URL (PNG, JPEG, WebP or SVG, at most 64 KB); wallets use the coin's logo. */
   logo: text("logo"),
+  /** Optional text the payment reference starts with, e.g. "Private Zahlung" → "Private Zahlung EZ-AB12CD34". */
+  referencePrefix: varchar("reference_prefix", { length: 40 }),
   /** Optional deposit range: only deposits of at least / at most this amount are offered this account. */
   minAmountCents: bigint("min_amount_cents", { mode: "number" }),
   maxAmountCents: bigint("max_amount_cents", { mode: "number" }),

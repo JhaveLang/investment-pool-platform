@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { accountsFor, amountRangeLabel, BIC_PATTERN, fitsAmount, isDepositTarget, logoBytesMatch, maskDepositAccount, parseAmountRange, preferredAccounts, type DepositAccount } from "./deposit-accounts";
+import { accountsFor, amountRangeLabel, BIC_PATTERN, fitsAmount, isDepositTarget, logoBytesMatch, maskDepositAccount, parseAmountRange, paymentReference, preferredAccounts, REFERENCE_PREFIX_PATTERN, type DepositAccount } from "./deposit-accounts";
+import { giroCodePayload } from "./payment-links";
 
-const base = { logo: null, minAmountCents: null, maxAmountCents: null, accountHolder: null, iban: null, accountNumber: null, bic: null, bankName: null, asset: null, walletAddress: null, memo: null, note: null, active: true, sortOrder: 0 };
+const base = { logo: null, referencePrefix: null, minAmountCents: null, maxAmountCents: null, accountHolder: null, iban: null, accountNumber: null, bic: null, bankName: null, asset: null, walletAddress: null, memo: null, note: null, active: true, sortOrder: 0 };
 const sepa: DepositAccount = { ...base, id: "a", kind: "bank", label: "EU-SEPA", accountHolder: "Pool GmbH", iban: "DE89370400440532013000" };
 const swift: DepositAccount = { ...base, id: "b", kind: "bank", label: "SWIFT 2", accountHolder: "Pool Ltd", accountNumber: "123456789", bic: "BOFAUS3NXXX", bankName: "Bank of America", active: false };
 const btc: DepositAccount = { ...base, id: "c", kind: "wallet", label: "Bitcoin", asset: "BTC", walletAddress: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh" };
@@ -114,5 +115,29 @@ describe("deposit ranges", () => {
     expect(parseAmountRange("abc", "", parse)).toEqual({ field: "minAmount", error: "invalid" });
     expect(parseAmountRange("", "0", parse)).toEqual({ field: "maxAmount", error: "invalid" });
     expect(parseAmountRange("800", "750", parse)).toEqual({ field: "maxAmount", error: "order" });
+  });
+});
+
+describe("paymentReference", () => {
+  const privat: DepositAccount = { ...sepa, referencePrefix: "Private Zahlung" };
+
+  it("puts the account's text before the deposit reference, keeping the EZ code", () => {
+    expect(paymentReference(privat, "EZ-AB12CD34")).toBe("Private Zahlung EZ-AB12CD34");
+    expect(paymentReference(sepa, "EZ-AB12CD34")).toBe("EZ-AB12CD34");
+    expect(paymentReference({ referencePrefix: "  " }, "EZ-1")).toBe("EZ-1");
+    expect(paymentReference(undefined, "EZ-1")).toBe("EZ-1");
+  });
+
+  it("allows only characters banks accept in a reference", () => {
+    expect(REFERENCE_PREFIX_PATTERN.test("Private Zahlung")).toBe(true);
+    expect(REFERENCE_PREFIX_PATTERN.test("Rückzahlung Darlehen 1/2")).toBe(true);
+    expect(REFERENCE_PREFIX_PATTERN.test("Zahlung <script>")).toBe(false);
+    expect(REFERENCE_PREFIX_PATTERN.test("x".repeat(41))).toBe(false);
+  });
+
+  it("is what the GiroCode carries and what the activity log records", () => {
+    const code = giroCodePayload({ name: "Josef Koch", iban: "DE89370400440532013000", amountCents: 50_000, reference: paymentReference(privat, "EZ-AB12CD34") })!;
+    expect(code.split("\n")[10]).toBe("Private Zahlung EZ-AB12CD34");
+    expect(maskDepositAccount(privat)).toBe("EU-SEPA · Pool GmbH · DE89 •••• 3000 · Verwendungszweck „Private Zahlung EZ-…“");
   });
 });

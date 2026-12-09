@@ -9,7 +9,7 @@ import { AccountLogo } from "./account-logo";
 import { QrCode } from "@/components/ui/qr-code";
 import { buttonStyles } from "@/components/ui/button";
 import { giroCodePayload, walletLink } from "@/lib/payment-links";
-import type { DepositAccount } from "@/lib/deposit-accounts";
+import { paymentReference, type DepositAccount } from "@/lib/deposit-accounts";
 import { formatIban } from "@/lib/iban";
 import { coinLabel } from "@/lib/payment-rails";
 
@@ -18,7 +18,7 @@ function Row({ label, value, copy, mono = false }: { label: string; value: React
     <div className="flex items-start justify-between gap-3 py-2">
       <div className="min-w-0">
         <dt className="text-xs text-muted">{label}</dt>
-        <dd className={mono ? "reference text-sm break-all text-fg" : "text-sm font-medium break-words text-fg"}>{value}</dd>
+        <dd className={mono ? "reference text-sm wrap-anywhere text-fg" : "text-sm font-medium break-words text-fg"}>{value}</dd>
       </div>
       {copy ? <CopyButton value={copy} label={label} /> : null}
     </div>
@@ -49,7 +49,10 @@ export function DepositAccountBox({ account, reference, amountCents }: DepositAc
       </div>
     );
   }
-  const referenceRow = <Row label={text.reference} value={reference ?? <span className="font-normal text-muted">{text.referencePending}</span>} copy={reference} mono={Boolean(reference)} />;
+  // The reference to write on the transfer: the account's own text first, if it has one ("Private Zahlung EZ-…").
+  const quoted = reference ? paymentReference(account, reference) : undefined;
+  const pending = account.referencePrefix ? text.referencePendingWithPrefix(account.referencePrefix) : text.referencePending;
+  const referenceRow = <Row label={text.reference} value={quoted ?? <span className="font-normal text-muted">{pending}</span>} copy={quoted} mono={Boolean(quoted)} />;
   return (
     <section aria-label={text.payTitle} className="rounded-lg bg-well p-4">
       <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-fg">
@@ -99,7 +102,7 @@ function PayInApp({ account, reference, amountCents }: Pick<DepositAccountBoxPro
   if (account.kind === "bank") {
     if (!account.iban) return null;
     const giroCode = reference && amountCents ? giroCodePayload({
-      name: account.accountHolder ?? "", iban: account.iban, bic: account.bic, amountCents, reference,
+      name: account.accountHolder ?? "", iban: account.iban, bic: account.bic, amountCents, reference: paymentReference(account, reference),
     }) : null;
     if (!giroCode) return <p className="mt-3 text-xs text-muted">{text.giroCodeAfterSubmit}</p>;
     return (

@@ -120,6 +120,8 @@ function DepositAccountForm({ account, onSaved }: { account?: DepositAccount; on
       <FormField name="maxAmount" id={`deposit-max-${id}`} label={text.maxAmount} inputMode="decimal" autoComplete="off"
         defaultValue={values.maxAmount ?? amountInput(account?.maxAmountCents)} error={errors.maxAmount} />
       <p className="-mt-2 text-xs text-subtle sm:col-span-2">{text.amountRangeHint}</p>
+      <FormField name="referencePrefix" id={`deposit-prefix-${id}`} label={text.referencePrefix} hint={text.referencePrefixHint} maxLength={40}
+        autoComplete="off" defaultValue={value("referencePrefix")} error={errors.referencePrefix} className="sm:col-span-2" />
       <FormField name="note" id={`deposit-note-${id}`} label={text.note} hint={text.noteHint} maxLength={300} defaultValue={value("note")} error={errors.note}
         className="sm:col-span-2" />
       </div>
