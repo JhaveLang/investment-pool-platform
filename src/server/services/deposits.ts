@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
-import { accountsFor } from "@/lib/deposit-accounts";
+import { accountsFor, preferredAccounts } from "@/lib/deposit-accounts";
 import { todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
 import { depositFeeCents, type PaymentMethod } from "@/lib/fees";
@@ -49,18 +49,17 @@ function creditedCents(deposit: Deposit): number {
  */
 /**
  * The account a deposit is sent to: the investor's choice, or the only one offered. Only accounts whose deposit range
- * fits the amount are offered; when the method has accounts but none fits, the deposit is refused.
+ * fits the amount are offered, and of those the narrowest range wins (see `preferredAccounts`); when the method has
+ * accounts but none fits, the deposit is refused. A choice that fits but isn't the required account (e.g. from a form
+ * opened before the amount changed) is replaced by the required one; the confirmation shows the account to pay into.
  */
 async function resolveDepositAccount(tx: DbTransaction, method: PaymentMethod, asset: string | null, chosenId: string | null, amountCents: number) {
   const active = await tx.select().from(depositAccounts).where(eq(depositAccounts.active, true));
   const forMethod = accountsFor(active, method, asset);
-  const available = accountsFor(active, method, asset, amountCents);
+  const available = preferredAccounts(accountsFor(active, method, asset, amountCents));
   if (forMethod.length > 0 && available.length === 0) throw new DomainError("DEPOSIT_ACCOUNT_AMOUNT");
-  if (chosenId) {
-    const chosen = available.find((candidate) => candidate.id === chosenId);
-    if (!chosen) throw new DomainError(forMethod.some((candidate) => candidate.id === chosenId) ? "DEPOSIT_ACCOUNT_AMOUNT" : "DEPOSIT_ACCOUNT_REQUIRED");
-    return chosen;
-  }
+  const chosen = chosenId ? available.find((candidate) => candidate.id === chosenId) : undefined;
+  if (chosen) return chosen;
   if (available.length > 1) throw new DomainError("DEPOSIT_ACCOUNT_REQUIRED");
   return available[0] ?? null;
 }

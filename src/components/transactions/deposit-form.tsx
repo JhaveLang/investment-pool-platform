@@ -10,7 +10,7 @@ import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-
 import { depositFeeCents, FEE_PERCENT } from "@/lib/fees";
 import { parseAmountToCents } from "@/lib/money";
 import type { AmountLimits } from "@/lib/pool-settings";
-import { accountsFor, amountRangeLabel, type DepositAccount } from "@/lib/deposit-accounts";
+import { accountsFor, amountRangeLabel, preferredAccounts, type DepositAccount } from "@/lib/deposit-accounts";
 import { coinLabel } from "@/lib/payment-rails";
 import { cn } from "@/lib/cn";
 import type { PromoOffer } from "@/server/db/schema";
@@ -48,11 +48,12 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
   const [coin, setCoin] = useState(values.asset ?? "");
   const [chosenId, setChosenId] = useState(values.depositAccountId ?? "");
   const amountCents = parseAmountToCents(amountText, locale);
-  // Accounts for the chosen method, coin and amount (an account with a deposit range shows only for amounts inside it);
-  // one is preselected, several are a choice. None until a coin is chosen.
+  // Accounts for the chosen method, coin and amount: an account with a deposit range shows only for amounts inside it,
+  // and the narrowest fitting range is required (e.g. the 400–750 € account for 500 €). One is preselected, several
+  // equally general ones are a choice. None until a coin is chosen.
   const coinChosen = method === "bank_transfer" || (Boolean(coin) && coin !== "other");
   const forMethod = coinChosen ? accountsFor(accounts, method, coin) : [];
-  const accountOptions = coinChosen ? accountsFor(accounts, method, coin, amountCents) : [];
+  const accountOptions = coinChosen ? preferredAccounts(accountsFor(accounts, method, coin, amountCents)) : [];
   const accountHint = forMethod.length > 0 && accountOptions.length === 0
     ? (amountCents === null ? receivingText.enterAmountFirst : receivingText.noAccountForAmount)
     : null;

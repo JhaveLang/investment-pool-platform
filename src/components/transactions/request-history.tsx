@@ -7,7 +7,7 @@ import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
 import { addCalendarMonths } from "@/lib/calendar";
 import { formatPayoutDestination } from "@/lib/iban";
-import { accountsFor, type DepositAccount } from "@/lib/deposit-accounts";
+import { accountsFor, preferredAccounts, type DepositAccount } from "@/lib/deposit-accounts";
 import type { RecentDeposit, RecentWithdrawal } from "@/server/queries/investor";
 import { buttonStyles } from "@/components/ui/button";
 import { Popup } from "@/components/ui/popup";
@@ -30,7 +30,7 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
   const paymentDetails = (deposit: RecentDeposit) => {
     if (!depositAccounts || deposit.status !== "pending") return null;
     // The account chosen with the deposit; for older deposits, the only active account for its method and coin.
-    const fallback = accountsFor(depositAccounts, deposit.method, deposit.asset, deposit.amountCents);
+    const fallback = preferredAccounts(accountsFor(depositAccounts, deposit.method, deposit.asset, deposit.amountCents));
     const account = depositAccounts.find((candidate) => candidate.id === deposit.depositAccountId) ?? (fallback.length === 1 ? fallback[0] : undefined);
     return (
       <Popup

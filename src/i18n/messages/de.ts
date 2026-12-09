@@ -1268,7 +1268,7 @@ export const de = {
     memo: "Memo / Tag (optional)",
     minAmount: "Mindestbetrag in € (optional)",
     maxAmount: "Höchstbetrag in € (optional)",
-    amountRangeHint: "Nur Einzahlungen in diesem Bereich bekommen dieses Konto angezeigt. Leer lassen für alle Beträge.",
+    amountRangeHint: "Nur Einzahlungen in diesem Bereich bekommen dieses Konto angezeigt. Passen mehrere Konten, gilt das mit dem engeren Bereich (z. B. 400–750 € vor „bis 1.000 €“). Leer lassen für alle Beträge.",
     amountInvalid: "Bitte einen Betrag größer als 0 eingeben, z. B. 750 oder 750,00.",
     amountOrder: "Der Höchstbetrag muss mindestens so hoch sein wie der Mindestbetrag.",
     rangeLabel: (range: string) => `Für Einzahlungen ${range}`,

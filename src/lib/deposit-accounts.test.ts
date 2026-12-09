@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountsFor, amountRangeLabel, BIC_PATTERN, fitsAmount, isDepositTarget, logoBytesMatch, maskDepositAccount, parseAmountRange, type DepositAccount } from "./deposit-accounts";
+import { accountsFor, amountRangeLabel, BIC_PATTERN, fitsAmount, isDepositTarget, logoBytesMatch, maskDepositAccount, parseAmountRange, preferredAccounts, type DepositAccount } from "./deposit-accounts";
 
 const base = { logo: null, minAmountCents: null, maxAmountCents: null, accountHolder: null, iban: null, accountNumber: null, bic: null, bankName: null, asset: null, walletAddress: null, memo: null, note: null, active: true, sortOrder: 0 };
 const sepa: DepositAccount = { ...base, id: "a", kind: "bank", label: "EU-SEPA", accountHolder: "Pool GmbH", iban: "DE89370400440532013000" };
@@ -67,13 +67,29 @@ describe("deposit ranges", () => {
   const second: DepositAccount = { ...sepa, id: "second", label: "Konto 2", minAmountCents: 40_000, maxAmountCents: 75_000 };
   const both = [first, second];
   const ids = (amountCents: number | null) => accountsFor(both, "bank_transfer", null, amountCents).map((account) => account.id);
+  const offered = (amountCents: number) => preferredAccounts(accountsFor(both, "bank_transfer", null, amountCents)).map((account) => account.id);
 
-  it("shows the second account only for 400–750 € and the first up to 1.000 €", () => {
+  it("lets the second account fit only 400–750 € and the first up to 1.000 €", () => {
     expect(ids(30_000)).toEqual(["first"]);
     expect(ids(40_000)).toEqual(["first", "second"]);
     expect(ids(75_000)).toEqual(["first", "second"]);
     expect(ids(75_001)).toEqual(["first"]);
     expect(ids(100_001)).toEqual([]);
+  });
+
+  it("requires the second account for 400–750 € and the first otherwise", () => {
+    expect(offered(30_000)).toEqual(["first"]);
+    expect(offered(40_000)).toEqual(["second"]);
+    expect(offered(50_000)).toEqual(["second"]);
+    expect(offered(75_000)).toEqual(["second"]);
+    expect(offered(75_001)).toEqual(["first"]);
+    expect(offered(100_000)).toEqual(["first"]);
+  });
+
+  it("keeps equally general accounts a choice", () => {
+    const plain = { ...sepa, id: "plain" };
+    expect(preferredAccounts([sepa, plain]).map((account) => account.id)).toEqual(["a", "plain"]);
+    expect(preferredAccounts([sepa, second]).map((account) => account.id)).toEqual(["second"]);
   });
 
   it("offers no account with a range until the amount is known, and ignores ranges when no amount is given", () => {

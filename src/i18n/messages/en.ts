@@ -1253,7 +1253,7 @@ export const en: Messages = {
     memo: "Memo / tag (optional)",
     minAmount: "Minimum amount in € (optional)",
     maxAmount: "Maximum amount in € (optional)",
-    amountRangeHint: "Only deposits in this range are shown this account. Leave empty for any amount.",
+    amountRangeHint: "Only deposits in this range are shown this account. If several accounts fit, the one with the narrower range is used (e.g. 400–750 € before “up to 1,000 €”). Leave empty for any amount.",
     amountInvalid: "Please enter an amount above 0, e.g. 750 or 750.00.",
     amountOrder: "The maximum must be at least the minimum.",
     rangeLabel: (range: string) => `For deposits ${range}`,

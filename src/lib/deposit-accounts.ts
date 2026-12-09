@@ -67,6 +67,20 @@ export function accountsFor(
     && (amountCents === undefined || fitsAmount(account, amountCents)));
 }
 
+/** How wide an account's range is; no limit on a side counts as open-ended. */
+const rangeWidth = (account: AmountRange) => (account.maxAmountCents ?? Number.POSITIVE_INFINITY) - (account.minAmountCents ?? 0);
+
+/**
+ * Of the accounts that fit a deposit, the one(s) with the narrowest range: an account set up for a specific range takes
+ * those deposits over a more general one (e.g. 400–750 € over "up to 1.000 €"). Accounts with equally wide ranges, such
+ * as two without any range, stay a choice.
+ */
+export function preferredAccounts<T extends AmountRange>(fitting: readonly T[]): T[] {
+  if (fitting.length < 2) return [...fitting];
+  const narrowest = Math.min(...fitting.map(rangeWidth));
+  return fitting.filter((account) => rangeWidth(account) === narrowest);
+}
+
 const euroAmount = (cents: number) =>
   new Intl.NumberFormat("de-DE", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(cents / 100);
 
