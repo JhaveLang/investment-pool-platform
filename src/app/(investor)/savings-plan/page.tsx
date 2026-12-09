@@ -20,7 +20,7 @@ export default async function SavingsPlanPage() {
         <CardHeader title={messages.savings.title} description={messages.savings.description} icon="clock" />
         <CardContent>
           <SavingsPlanPanel
-            plan={saved ? { id: saved.plan.id, amountCents: saved.plan.amountCents, dayOfMonth: saved.plan.dayOfMonth, reference: saved.plan.reference, startsOn: saved.plan.startsOn } : null}
+            plan={saved ? { id: saved.plan.id, amountCents: saved.plan.amountCents, dayOfMonth: saved.plan.dayOfMonth, reference: saved.plan.reference, startsOn: saved.plan.startsOn, orderConfirmedAt: saved.plan.orderConfirmedAt?.toISOString() ?? null } : null}
             account={saved?.account ?? null} payments={saved?.payments ?? 0} lastReceivedOn={saved?.lastReceivedOn ?? null} />
         </CardContent>
       </Card>

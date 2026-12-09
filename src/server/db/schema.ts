@@ -63,6 +63,7 @@ export type AuditAction =
   | "deposit.payment_reported"
   | "savings_plan.created"
   | "savings_plan.deleted"
+  | "savings_plan.order_confirmed"
   | "deposit.reconciled"
   | "deposit.rejected"
   | "withdrawal.requested"
@@ -359,6 +360,8 @@ export const savingsPlans = pgTable(
     /** First execution date. */
     startsOn: date("starts_on", { mode: "string" }).notNull(),
     createdAt: createdAt(),
+    /** When the client confirmed they set up the standing order at their bank ("Ich habe den Dauerauftrag eingerichtet"). */
+    orderConfirmedAt: timestamp("order_confirmed_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [

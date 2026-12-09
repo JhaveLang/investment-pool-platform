@@ -1,0 +1,1 @@
+ALTER TABLE "savings_plans" ADD COLUMN "order_confirmed_at" timestamp with time zone;

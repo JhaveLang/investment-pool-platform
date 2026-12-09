@@ -50,6 +50,13 @@ export default async function AdminSavingsPlansPage() {
                     <TableCell className="whitespace-nowrap">
                       <p className="font-medium text-fg">{text.monthly(format.currency(plan.amountCents), plan.dayOfMonth)}</p>
                       <p className="reference text-xs text-muted">{plan.code}</p>
+                      {plan.deletedAt ? null : (
+                        <p className="mt-1">
+                          {plan.orderConfirmedAt
+                            ? <Badge tone="success">{text.orderConfirmed(format.dateTime(plan.orderConfirmedAt))}</Badge>
+                            : <Badge tone="neutral">{text.orderOpen}</Badge>}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell><span className="reference text-xs">{plan.reference}</span></TableCell>
                     <TableCell className="text-sm">{plan.accountLabel}</TableCell>

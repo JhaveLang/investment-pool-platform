@@ -69,6 +69,27 @@ export async function deleteSavingsPlan(input: Actor & { userId: string; planId:
 }
 
 /**
+ * The client confirms they set up the standing order at their bank. Recorded once (a second click changes nothing),
+ * so the admin sees which plans have an order in place.
+ */
+export async function confirmSavingsOrder(input: Actor & { userId: string; planId: string }): Promise<{ plan: SavingsPlan; newlyConfirmed: boolean }> {
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx.select({ plan: savingsPlans }).from(savingsPlans)
+      .innerJoin(accounts, eq(accounts.id, savingsPlans.accountId))
+      .where(and(eq(savingsPlans.id, input.planId), eq(accounts.userId, input.userId), isNull(savingsPlans.deletedAt)))
+      .for("update", { of: savingsPlans });
+    if (!row) throw new DomainError("NOT_FOUND");
+    if (row.plan.orderConfirmedAt) return { plan: row.plan, newlyConfirmed: false };
+    const [plan] = await tx.update(savingsPlans).set({ orderConfirmedAt: new Date() }).where(eq(savingsPlans.id, row.plan.id)).returning();
+    await recordAudit(tx, {
+      actorUserId: input.userId, action: "savings_plan.order_confirmed", entityType: "savings_plan", entityId: plan.id,
+      metadata: { code: plan.code, amountCents: plan.amountCents, dayOfMonth: plan.dayOfMonth }, ipAddress: input.ipAddress,
+    });
+    return { plan, newlyConfirmed: true };
+  });
+}
+
+/**
  * The admin records a standing-order payment that arrived ("Eingang erfassen"): one confirmed deposit for the plan's
  * amount with the receipt date, booked like a confirmed bank deposit but credited in full without a fee (returns from
  * the 7th day after receipt). Works for a deleted plan too, since the bank may still send. Returns the audit id for the

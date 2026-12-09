@@ -10,7 +10,7 @@ import { requireAdmin, requireInvestor } from "@/server/auth/guards";
 import { consumeRateLimit, rateLimitRules } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
 import { sendInvestorUpdateMail, sendSavingsPlanMail } from "@/server/request-mail";
-import { bookSavingsPayment, createSavingsPlan, deleteSavingsPlan } from "@/server/services/savings-plans";
+import { bookSavingsPayment, confirmSavingsOrder, createSavingsPlan, deleteSavingsPlan } from "@/server/services/savings-plans";
 
 /** Investor: set up a savings plan (amount and day of the month) for a standing order at their own bank. */
 export async function createSavingsPlanAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
@@ -47,6 +47,19 @@ export async function deleteSavingsPlanAction(planId: string): Promise<ActionSta
     after(() => sendSavingsPlanMail("deleted", plan, user));
     revalidatePath("/", "layout");
     return successState(messages.savings.deleted);
+  } catch (error) {
+    return toErrorState(error, messages);
+  }
+}
+
+/** Investor: "Ich habe den Dauerauftrag eingerichtet" for their active plan. */
+export async function confirmSavingsOrderAction(planId: string): Promise<ActionState> {
+  const user = await requireInvestor();
+  const { messages } = await getI18n();
+  try {
+    await confirmSavingsOrder({ userId: user.id, planId, ipAddress: await getClientIp() });
+    revalidatePath("/", "layout");
+    return successState(messages.savings.orderConfirmed);
   } catch (error) {
     return toErrorState(error, messages);
   }

@@ -44,6 +44,7 @@ export async function listSavingsPlans() {
     .select({
       id: savingsPlans.id, code: savingsPlans.code, reference: savingsPlans.reference, amountCents: savingsPlans.amountCents,
       dayOfMonth: savingsPlans.dayOfMonth, startsOn: savingsPlans.startsOn, createdAt: savingsPlans.createdAt, deletedAt: savingsPlans.deletedAt,
+      orderConfirmedAt: savingsPlans.orderConfirmedAt,
       userId: users.id, investorName: users.fullName, investorCode: users.investorCode, accountLabel: depositAccounts.label,
       lastReceivedOn: lastPayment.lastReceivedOn, payments: lastPayment.payments,
     })

@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { en } from "@/i18n/messages/en";
 import { DomainError } from "@/lib/errors";
-import { bookSavingsPaymentAction, createSavingsPlanAction, deleteSavingsPlanAction } from "./savings-plans";
+import { bookSavingsPaymentAction, confirmSavingsOrderAction, createSavingsPlanAction, deleteSavingsPlanAction } from "./savings-plans";
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), remove: vi.fn(), book: vi.fn(), after: vi.fn(), limit: vi.fn() }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), remove: vi.fn(), book: vi.fn(), confirm: vi.fn(), after: vi.fn(), limit: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/server", () => ({ after: mocks.after }));
@@ -15,7 +15,7 @@ vi.mock("@/server/auth/guards", () => ({
 vi.mock("@/server/request", () => ({ getClientIp: async () => null }));
 vi.mock("@/server/rate-limit", () => ({ consumeRateLimit: mocks.limit, rateLimitRules: { moneyMovementPerUser: {} } }));
 vi.mock("@/server/request-mail", () => ({ sendSavingsPlanMail: vi.fn(), sendInvestorUpdateMail: vi.fn() }));
-vi.mock("@/server/services/savings-plans", () => ({ createSavingsPlan: mocks.create, deleteSavingsPlan: mocks.remove, bookSavingsPayment: mocks.book }));
+vi.mock("@/server/services/savings-plans", () => ({ createSavingsPlan: mocks.create, deleteSavingsPlan: mocks.remove, bookSavingsPayment: mocks.book, confirmSavingsOrder: mocks.confirm }));
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -60,4 +60,11 @@ it("books a received payment with its date and notifies the investor; refuses a 
   expect(mocks.book).toHaveBeenCalledWith({ adminId: "admin-1", planId: "plan-1", receivedOn: "2026-12-09", ipAddress: null });
   expect((await bookSavingsPaymentAction("plan-1", { status: "idle" }, form({ receivedOn: "" }))).status).toBe("error");
   expect(mocks.book).toHaveBeenCalledTimes(1);
+});
+
+it("confirms the investor's own standing order; someone else's plan is refused", async () => {
+  mocks.confirm.mockResolvedValueOnce({ plan: { id: "plan-1" }, newlyConfirmed: true }).mockRejectedValueOnce(new DomainError("NOT_FOUND"));
+  expect(await confirmSavingsOrderAction("plan-1")).toEqual({ status: "success", message: en.savings.orderConfirmed });
+  expect(mocks.confirm).toHaveBeenCalledWith({ userId: "investor-1", planId: "plan-1", ipAddress: null });
+  expect((await confirmSavingsOrderAction("plan-2")).status).toBe("error");
 });
