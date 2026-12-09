@@ -119,6 +119,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             <Icon name="list" className="size-4" />
             {messages.nav.transactions}
           </Link>
+          <Link href="/savings-plan" className={buttonStyles({ variant: "secondary", size: "sm" })}>
+            <Icon name="clock" className="size-4" />
+            {messages.savings.tab}
+          </Link>
           <Link href="/transfer" className={buttonStyles({ variant: "secondary", size: "sm" })}>
             <Icon name="swap" className="size-4" />
             {messages.transfers.tab}

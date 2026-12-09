@@ -121,6 +121,10 @@ export async function BalanceHero({ overview, trend, latestRate, changeSinceSign
           <Icon name="arrowUp" className="size-[18px]" />
           {messages.nav.withdraw}
         </Link>
+        <Link href="/savings-plan" className={buttonStyles({ variant: "secondary", className: "col-span-2 h-12" })}>
+          <Icon name="clock" className="size-[18px]" />
+          {messages.savings.tab}
+        </Link>
       </div>
     </section>
   );

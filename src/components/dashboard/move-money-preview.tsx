@@ -30,7 +30,7 @@ export async function MoveMoneyPreview({ availableCents }: { availableCents: num
         action={<Badge tone="success">{text.creditedInstantly}</Badge>}
       />
       <div className="flex flex-col gap-4 px-5 pb-5">
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-2 gap-1">
           <Link href="/deposit" className={segmentStyles(true)}>
             {messages.nav.deposit}
           </Link>
@@ -39,6 +39,9 @@ export async function MoveMoneyPreview({ availableCents }: { availableCents: num
           </Link>
           <Link href="/transfer" className={segmentStyles(false)}>
             {messages.transfers.tab}
+          </Link>
+          <Link href="/savings-plan" className={segmentStyles(false)}>
+            {messages.savings.tab}
           </Link>
         </div>
         <div>
