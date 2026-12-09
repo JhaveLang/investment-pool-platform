@@ -85,6 +85,17 @@ export async function listMonthlyReturns(accountId?: string): Promise<MonthlyRet
   return rows.reverse();
 }
 
+/**
+ * Every booked month's result, oldest first. The landing page shows these publicly, so this selects the rate only:
+ * never the pool's totals or the number of accounts.
+ */
+export async function listBookedReturnRates(): Promise<{ month: IsoMonth; ratePpm: number }[]> {
+  return getDb()
+    .select({ month: periodMonth, ratePpm: returnPeriods.ratePpm })
+    .from(returnPeriods)
+    .orderBy(returnPeriods.periodStart);
+}
+
 /** The pool's most recently booked month and its result, or `null` before the first booking. */
 export async function getLatestReturnRate(): Promise<{ month: IsoMonth; ratePpm: number } | null> {
   const [latest] = await getDb()

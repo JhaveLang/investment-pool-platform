@@ -3,6 +3,7 @@ import Link from "next/link";
 import teamCall from "@/assets/team-call-hd.webp";
 import { AccrualPlot, depositTimeline } from "@/components/public/accrual-plot";
 import { HeroBackdrop } from "@/components/public/hero-backdrop";
+import { PoolPerformance } from "@/components/public/pool-performance";
 import { RulesTimeline } from "@/components/public/rules-timeline";
 import { getAccountLink } from "@/components/public/site-header";
 import { publicContainer } from "@/components/public/site-layout";
@@ -12,7 +13,9 @@ import { SITE } from "@/config/site";
 import { getI18n } from "@/i18n/server";
 import { todayIsoDate } from "@/lib/calendar";
 import { cn } from "@/lib/cn";
+import { poolResults } from "@/lib/pool-performance";
 import { ACCRUAL_DELAY_DAYS, MINIMUM_TERM_DAYS, PAYOUT_DEADLINE_DAYS } from "@/lib/returns";
+import { listBookedReturnRates } from "@/server/queries/charts";
 import { listPublicNews } from "@/server/queries/news";
 
 const LATEST_NEWS = 3;
@@ -24,7 +27,11 @@ const LATEST_NEWS = 3;
 export default async function HomePage() {
   const { messages, format, locale } = await getI18n();
   const text = messages.site;
-  const [account, latest] = await Promise.all([getAccountLink(), listPublicNews(locale, { limit: LATEST_NEWS })]);
+  const [account, latest, booked] = await Promise.all([
+    getAccountLink(),
+    listPublicNews(locale, { limit: LATEST_NEWS }),
+    listBookedReturnRates(),
+  ]);
   const auth = messages.auth;
   const days = depositTimeline(todayIsoDate());
   const facts: Array<{ icon: IconName; color: string; title: string; detail: string }> = [
@@ -163,6 +170,8 @@ export default async function HomePage() {
           </div>
         </article>
       </section>
+
+      <PoolPerformance results={poolResults(booked)} />
 
       <section className={cn(publicContainer, "pb-12 lg:pb-16")}>
         <h2 className="font-display text-[28px] leading-[34px] font-bold text-accent-300">{text.howItWorks}</h2>
