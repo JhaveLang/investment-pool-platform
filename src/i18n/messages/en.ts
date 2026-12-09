@@ -409,6 +409,10 @@ export const en: Messages = {
     reportSentPending: "Reporting …",
     reportSentHint: "Click once you have sent the transfer. We then check for the incoming payment.",
     paymentReportedBadge: "Transfer reported",
+    successTitle: "Deposit successfully reported",
+    successBody: (amount: string, reference: string) =>
+      `Thank you! Your transfer of ${amount} (reference ${reference}) is reported. As soon as the money arrives, we credit it to your account and let you know.`,
+    successDone: "Done",
     paymentReported: (reference: string) =>
       `Deposit successfully reported. We credit it to your account as soon as the money has arrived. Reference: ${reference}`,
     credited: (amount: string) => `${amount} after fee`,

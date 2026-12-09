@@ -419,6 +419,10 @@ export const de = {
     reportSentPending: "Wird gemeldet …",
     reportSentHint: "Klicken Sie, sobald Sie die Überweisung abgeschickt haben. Wir prüfen dann den Zahlungseingang.",
     paymentReportedBadge: "Überweisung gemeldet",
+    successTitle: "Einzahlung erfolgreich gemeldet",
+    successBody: (amount: string, reference: string) =>
+      `Vielen Dank! Ihre Überweisung über ${amount} (Referenz ${reference}) ist gemeldet. Sobald das Geld eingegangen ist, schreiben wir es Ihrem Konto gut und benachrichtigen Sie.`,
+    successDone: "Fertig",
     paymentReported: (reference: string) =>
       `Einzahlung erfolgreich gemeldet. Wir schreiben sie Ihrem Konto gut, sobald das Geld eingegangen ist. Referenz: ${reference}`,
     credited: (amount: string) => `${amount} nach Gebühr`,

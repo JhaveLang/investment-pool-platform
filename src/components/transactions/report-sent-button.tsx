@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { reportDepositSentAction } from "@/actions/transactions";
 import { Icon } from "@/components/ui/icon";
 import { Popup } from "@/components/ui/popup";
 import type { DepositAccount } from "@/lib/deposit-accounts";
 import { DepositAccountBox } from "./deposit-account-box";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { useMessages } from "@/i18n/client";
+import { useFormatter, useMessages } from "@/i18n/client";
+import { SuccessDialog } from "@/components/ui/success-dialog";
 import { idleActionState } from "@/lib/action-state";
 
 /**
@@ -41,16 +42,24 @@ export function PendingDepositDetails({ depositId, reference, reported, account,
   depositId: string; reference: string; reported: boolean; account: DepositAccount | undefined; amountCents: number;
   title: string; description: string; triggerLabel: string; triggerClassName: string;
 }) {
+  const text = useMessages().deposits;
+  const format = useFormatter();
+  const [showSuccess, setShowSuccess] = useState(false);
   return (
-    <Popup title={title} description={description} trigger={triggerLabel} triggerClassName={triggerClassName}>
-      {(close) => (
-        <>
-          <CloseWhenReported reported={reported} close={close} />
-          <DepositAccountBox account={account} reference={reference} amountCents={amountCents} />
-          {reported ? null : <ReportSentButton depositId={depositId} onReported={() => close()} />}
-        </>
-      )}
-    </Popup>
+    <>
+      <Popup title={title} description={description} trigger={triggerLabel} triggerClassName={triggerClassName}>
+        {(close) => (
+          <>
+            <CloseWhenReported reported={reported} close={() => { close(); setShowSuccess(true); }} />
+            <DepositAccountBox account={account} reference={reference} amountCents={amountCents} />
+            {reported ? null : <ReportSentButton depositId={depositId} onReported={() => { close(); setShowSuccess(true); }} />}
+          </>
+        )}
+      </Popup>
+      <SuccessDialog open={showSuccess} title={text.successTitle} closeLabel={text.successDone} onClose={() => setShowSuccess(false)}>
+        {text.successBody(format.currency(amountCents), reference)}
+      </SuccessDialog>
+    </>
   );
 }
 

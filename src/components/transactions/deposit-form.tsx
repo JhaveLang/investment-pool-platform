@@ -24,6 +24,7 @@ import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-pick
 import { AccountLogo } from "./account-logo";
 import { DepositAccountBox } from "./deposit-account-box";
 import { ReportSentButton } from "./report-sent-button";
+import { SuccessDialog } from "@/components/ui/success-dialog";
 
 const QUICK_ADDS = [100_000, 500_000, 1_000_000];
 
@@ -188,9 +189,16 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
 function BookedDeposit({ reference, depositId, bookedMessage, account, amountCents }: {
   reference: string; depositId: string; bookedMessage: string; account: DepositAccount | undefined; amountCents: number | undefined;
 }) {
-  const { receiving: receivingText } = useMessages();
+  const { receiving: receivingText, deposits: text } = useMessages();
+  const format = useFormatter();
   const [reported, setReported] = useState<string | null>(null);
-  if (reported) return <Alert tone="success">{reported}</Alert>;
+  const [showSuccess, setShowSuccess] = useState(false);
+  const success = (
+    <SuccessDialog open={showSuccess} title={text.successTitle} closeLabel={text.successDone} onClose={() => setShowSuccess(false)}>
+      {text.successBody(format.currency(amountCents ?? 0), reference)}
+    </SuccessDialog>
+  );
+  if (reported) return <>{success}<Alert tone="success">{reported}</Alert></>;
   return (
     <div className="flex flex-col gap-3">
       <Alert tone="success">{bookedMessage}</Alert>
@@ -199,7 +207,7 @@ function BookedDeposit({ reference, depositId, bookedMessage, account, amountCen
         {(close) => (
           <>
             <DepositAccountBox account={account} reference={reference} amountCents={amountCents} />
-            {depositId ? <ReportSentButton depositId={depositId} onReported={(message) => { close(); setReported(message); }} /> : null}
+            {depositId ? <ReportSentButton depositId={depositId} onReported={(message) => { close(); setReported(message); setShowSuccess(true); }} /> : null}
           </>
         )}
       </Popup>
