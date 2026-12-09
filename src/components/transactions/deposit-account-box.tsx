@@ -54,14 +54,16 @@ export function DepositAccountBox({ account, reference, amountCents }: DepositAc
   const pending = account.referencePrefix ? text.referencePendingWithPrefix(account.referencePrefix) : text.referencePending;
   const referenceRow = <Row label={text.reference} value={quoted ?? <span className="font-normal text-muted">{pending}</span>} copy={quoted} mono={Boolean(quoted)} />;
   return (
-    <section aria-label={text.payTitle} className="rounded-lg bg-well p-4">
+    <section aria-label={text.payTitle} className="@container rounded-lg bg-well p-4">
       <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-fg">
         <AccountLogo account={account} className="size-6" />
         {text.payTitle}
       </p>
       <p className="mt-1 text-sm text-muted">{text.toAccount(account.label)}{reference ? ` · ${text.payAfterSubmit}` : ""}</p>
       {account.note ? <p className="mt-1 text-xs text-subtle">{account.note}</p> : null}
-      <dl className="mt-2 divide-y divide-line">
+      {/* Wide enough (e.g. the payment window on a computer): details on the left, the QR code on the right. */}
+      <div className="grid gap-x-6 @2xl:grid-cols-[minmax(0,1fr)_auto]">
+      <dl className="mt-2 min-w-0 divide-y divide-line">
         {account.kind === "bank" ? (
           <>
             <Row label={text.recipient} value={account.accountHolder} copy={account.accountHolder} />
@@ -82,6 +84,7 @@ export function DepositAccountBox({ account, reference, amountCents }: DepositAc
         )}
       </dl>
       <PayInApp account={account} reference={reference} amountCents={amountCents} />
+      </div>
       {account.kind === "wallet" && account.asset ? (
         <p className="mt-2 flex gap-2 text-xs text-warn">
           <Icon name="shieldCheck" className="mt-0.5 size-3.5 shrink-0" />
@@ -104,9 +107,9 @@ function PayInApp({ account, reference, amountCents }: Pick<DepositAccountBoxPro
     const giroCode = reference && amountCents ? giroCodePayload({
       name: account.accountHolder ?? "", iban: account.iban, bic: account.bic, amountCents, reference: paymentReference(account, reference),
     }) : null;
-    if (!giroCode) return <p className="mt-3 text-xs text-muted">{text.giroCodeAfterSubmit}</p>;
+    if (!giroCode) return <p className="mt-3 text-xs text-muted @2xl:max-w-56">{text.giroCodeAfterSubmit}</p>;
     return (
-      <div className="mt-3 border-t border-line pt-3">
+      <div className="mt-3 border-t border-line pt-3 @2xl:mt-2 @2xl:w-56 @2xl:border-t-0 @2xl:border-l @2xl:pt-0 @2xl:pl-6">
         <p className="text-sm font-semibold text-fg">{text.payWithBankApp}</p>
         <p className="mt-1 mb-2 text-xs text-muted">{text.giroCodeHint}</p>
         <QrCode value={giroCode} label={text.giroCodeLabel} download={{ fileName: `girocode-${reference}.png`, label: text.saveQr }} />
@@ -116,7 +119,7 @@ function PayInApp({ account, reference, amountCents }: Pick<DepositAccountBoxPro
   if (!account.walletAddress || !account.asset) return null;
   const link = walletLink(account.asset, account.walletAddress);
   return (
-    <div className="mt-3 border-t border-line pt-3">
+    <div className="mt-3 border-t border-line pt-3 @2xl:mt-2 @2xl:w-56 @2xl:border-t-0 @2xl:border-l @2xl:pt-0 @2xl:pl-6">
       <p className="text-sm font-semibold text-fg">{text.payWithWallet}</p>
       <p className="mt-1 mb-2 text-xs text-muted">{text.walletQrHint}</p>
       <div className="flex flex-wrap items-end gap-4">

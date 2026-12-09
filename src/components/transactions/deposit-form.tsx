@@ -202,7 +202,7 @@ function BookedDeposit({ reference, depositId, bookedMessage, account, amountCen
   return (
     <div className="flex flex-col gap-3">
       <Alert tone="success">{bookedMessage}</Alert>
-      <Popup initiallyOpen title={receivingText.bookedTitle} description={receivingText.bookedDescription(reference)}
+      <Popup size="form" initiallyOpen title={receivingText.bookedTitle} description={receivingText.bookedDescription(reference)}
         trigger={<><Icon name="bank" className="size-4" />{receivingText.showDetails}</>} triggerClassName={buttonStyles({ variant: "secondary", size: "sm", className: "self-start" })}>
         {(close) => (
           <>

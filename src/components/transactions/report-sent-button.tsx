@@ -47,7 +47,7 @@ export function PendingDepositDetails({ depositId, reference, reported, account,
   const [showSuccess, setShowSuccess] = useState(false);
   return (
     <>
-      <Popup title={title} description={description} trigger={triggerLabel} triggerClassName={triggerClassName}>
+      <Popup size="form" title={title} description={description} trigger={triggerLabel} triggerClassName={triggerClassName}>
         {(close) => (
           <>
             <CloseWhenReported reported={reported} close={() => { close(); setShowSuccess(true); }} />
