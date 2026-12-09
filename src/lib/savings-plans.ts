@@ -23,6 +23,13 @@ export function nextExpectedDate(plan: { dayOfMonth: number; startsOn: IsoDate }
   return nextExecutionDate(plan.dayOfMonth, addDays(lastReceivedOn, 1));
 }
 
+/** Savings-plan payments are credited in full, without the bank-deposit fee (as on the former Konten site). */
+export const SAVINGS_FEE_PERCENT = 0;
+
+export function savingsFeeCents(amountCents: number): number {
+  return Math.floor((amountCents * SAVINGS_FEE_PERCENT) / 100);
+}
+
 /** Banks move a standing order to the next business day and transfers take up to a business day: allow a few days. */
 export const SAVINGS_GRACE_DAYS = 4;
 

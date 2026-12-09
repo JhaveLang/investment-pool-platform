@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOverdue, nextExecutionDate, nextExpectedDate, SAVINGS_DAYS } from "./savings-plans";
+import { isOverdue, nextExecutionDate, nextExpectedDate, SAVINGS_DAYS, savingsFeeCents } from "./savings-plans";
 
 describe("savings plan dates", () => {
   it("offers only days that exist in every month", () => {
@@ -20,6 +20,11 @@ describe("savings plan dates", () => {
     expect(nextExpectedDate(plan, "2026-12-07")).toBe("2027-01-05");
     // December's payment arriving late on 2 January still leaves January's own payment due on the 5th.
     expect(nextExpectedDate({ dayOfMonth: 28, startsOn: "2026-12-28" }, "2027-01-02")).toBe("2027-01-28");
+  });
+
+  it("credits savings-plan payments in full, without a fee", () => {
+    expect(savingsFeeCents(30_000)).toBe(0);
+    expect(savingsFeeCents(100_000)).toBe(0);
   });
 
   it("calls a payment late only after a few days' grace", () => {

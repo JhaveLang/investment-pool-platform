@@ -9,7 +9,7 @@ import { Popup } from "@/components/ui/popup";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormatter, useMessages } from "@/i18n/client";
 import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-state";
-import { depositFeeCents } from "@/lib/fees";
+import { savingsFeeCents } from "@/lib/savings-plans";
 
 /** "Eingang erfassen": the standing-order payment arrived; book and confirm it with its receipt date. */
 export function SavingsPaymentButton({ planId, investorName, amountCents, today }: {
@@ -33,12 +33,12 @@ function RecordForm({ planId, amountCents, today, onBooked }: { planId: string; 
   }, [state, onBooked]);
   const errors = fieldErrorsOf(state);
   const values = submittedValuesOf(state);
-  const fee = depositFeeCents(amountCents, "bank_transfer");
+  const fee = savingsFeeCents(amountCents);
   return (
     <form action={formAction} noValidate className="flex flex-col gap-4">
       <ActionStateAlert state={state} />
       <p className="rounded-lg bg-well px-3.5 py-2.5 text-sm text-fg">
-        {text.recordSummary(format.currency(amountCents), format.currency(fee), format.currency(amountCents - fee))}
+        {text.recordSummary(format.currency(amountCents), format.currency(amountCents - fee))}
       </p>
       <label className={labelStyles}>
         {text.receivedOn}

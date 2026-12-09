@@ -14,7 +14,6 @@ import { DetailRow } from "@/components/transactions/deposit-account-box";
 import { useFormatter, useMessages } from "@/i18n/client";
 import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-state";
 import type { DepositAccount } from "@/lib/deposit-accounts";
-import { depositFeeCents } from "@/lib/fees";
 import { formatIban } from "@/lib/iban";
 import { SAVINGS_DAYS } from "@/lib/savings-plans";
 
@@ -72,7 +71,6 @@ function SetUpForm({ onSaved }: { onSaved: () => void }) {
 function ActivePlan({ plan, account, payments, lastReceivedOn }: { plan: Plan; account: DepositAccount; payments: number; lastReceivedOn: string | null }) {
   const { savings: text, receiving } = useMessages();
   const format = useFormatter();
-  const fee = depositFeeCents(plan.amountCents, "bank_transfer");
   const [state, formAction] = useActionState(deleteSavingsPlanAction.bind(null, plan.id), idleActionState);
   const { formRef, dialogRef, onSubmit, confirm } = useConfirmation(true);
   return (
@@ -107,7 +105,7 @@ function ActivePlan({ plan, account, payments, lastReceivedOn }: { plan: Plan; a
           <DetailRow label={text.firstExecution} value={format.calendarDate(plan.startsOn)} />
           <DetailRow label={receiving.reference} value={plan.reference} copy={plan.reference} mono />
         </dl>
-        <p className="mt-2 text-xs text-subtle">{text.feeNote(format.currency(fee), format.currency(plan.amountCents - fee))}</p>
+        <p className="mt-2 text-xs text-subtle">{text.creditNote(format.currency(plan.amountCents))}</p>
       </section>
     </div>
   );

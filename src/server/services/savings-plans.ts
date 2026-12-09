@@ -4,8 +4,7 @@ import { accountsFor, paymentReference, preferredAccounts } from "@/lib/deposit-
 import { randomUUID } from "node:crypto";
 import { addDays, todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
-import { depositFeeCents } from "@/lib/fees";
-import { nextExecutionDate } from "@/lib/savings-plans";
+import { nextExecutionDate, savingsFeeCents } from "@/lib/savings-plans";
 import { getDb } from "@/server/db/client";
 import { accounts, depositAccounts, deposits, savingsPlans, type SavingsPlan } from "@/server/db/schema";
 import { getPoolSettings } from "@/server/queries/pool-settings";
@@ -71,8 +70,8 @@ export async function deleteSavingsPlan(input: Actor & { userId: string; planId:
 
 /**
  * The admin records a standing-order payment that arrived ("Eingang erfassen"): one confirmed deposit for the plan's
- * amount with the receipt date, booked like a confirmed bank deposit (fee as for bank deposits, returns from the 7th
- * day after receipt). Works for a deleted plan too, since the bank may still send. Returns the audit id for the
+ * amount with the receipt date, booked like a confirmed bank deposit but credited in full without a fee (returns from
+ * the 7th day after receipt). Works for a deleted plan too, since the bank may still send. Returns the audit id for the
  * investor's notification.
  */
 export async function bookSavingsPayment(input: Actor & { adminId: string; planId: string; receivedOn: IsoDate }): Promise<{ auditId: number; reference: string; amountCents: number }> {
@@ -87,7 +86,7 @@ export async function bookSavingsPayment(input: Actor & { adminId: string; planI
     const [duplicate] = await tx.select({ id: deposits.id }).from(deposits)
       .where(and(eq(deposits.savingsPlanId, plan.id), eq(deposits.receivedOn, input.receivedOn)));
     if (duplicate) throw new DomainError("ALREADY_PROCESSED");
-    const fee = depositFeeCents(plan.amountCents, "bank_transfer");
+    const fee = savingsFeeCents(plan.amountCents);
     await assertPrincipalRoom(tx, account.id, plan.amountCents - fee);
     const now = new Date();
     const [deposit] = await tx.insert(deposits).values({
