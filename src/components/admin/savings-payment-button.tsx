@@ -12,13 +12,13 @@ import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-
 import { savingsFeeCents } from "@/lib/savings-plans";
 
 /** "Eingang erfassen": the standing-order payment arrived; book and confirm it with its receipt date. */
-export function SavingsPaymentButton({ planId, investorName, amountCents, today }: {
-  planId: string; investorName: string; amountCents: number; today: string;
+export function SavingsPaymentButton({ planId, investorName, amountCents, today, fullWidth = false }: {
+  planId: string; investorName: string; amountCents: number; today: string; fullWidth?: boolean;
 }) {
   const text = useMessages().adminSavings;
   return (
     <Popup title={text.recordTitle(investorName)} description={text.recordDescription} trigger={text.record}
-      triggerClassName={buttonStyles({ size: "sm", variant: "approve", className: "whitespace-nowrap" })}>
+      triggerClassName={buttonStyles({ size: fullWidth ? "md" : "sm", variant: "approve", className: fullWidth ? "w-full" : "whitespace-nowrap" })}>
       {(close) => <RecordForm planId={planId} amountCents={amountCents} today={today} onBooked={close} />}
     </Popup>
   );

@@ -90,7 +90,7 @@ function ActivePlan({ plan, account, payments, lastReceivedOn, openWindow }: {
   return (
     <div className="flex flex-col gap-4">
       <ActionStateAlert state={state} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
         <div>
           <p className="label-caps text-muted">{text.active}</p>
           <p className="font-display text-xl font-semibold text-fg">{text.monthly(format.currency(plan.amountCents), plan.dayOfMonth)}</p>
@@ -103,15 +103,11 @@ function ActivePlan({ plan, account, payments, lastReceivedOn, openWindow }: {
               : <Badge tone="warning">{text.orderOpen}</Badge>}
           </p>
         </div>
-        <form ref={formRef} action={formAction} onSubmit={onSubmit}>
-          <SubmitButton size="sm" variant="danger" pendingLabel={text.deleting}>{text.delete}</SubmitButton>
-          <ConfirmDialog dialogRef={dialogRef} title={text.deleteTitle} confirmLabel={text.delete} cancelLabel={text.cancel} onConfirm={confirm}>
-            {text.deleteBody}
-          </ConfirmDialog>
-        </form>
       </div>
+      {/* The main action first; deleting comes after it (side by side from tablet width). */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <Popup size="form" initiallyOpen={openWindow} title={text.windowTitle} description={text.windowDescription}
-        trigger={<><Icon name="bank" className="size-4" />{text.showDetails}</>} triggerClassName={buttonStyles({ size: "md", className: "self-start" })}>
+        trigger={<><Icon name="bank" className="size-4" />{text.showDetails}</>} triggerClassName={buttonStyles({ size: "md", className: "w-full sm:w-auto" })}>
         {(close) => (
           <>
             <CloseWhenConfirmed confirmed={confirmed} onConfirmed={() => { close(); setShowSuccess(true); }} />
@@ -120,6 +116,13 @@ function ActivePlan({ plan, account, payments, lastReceivedOn, openWindow }: {
           </>
         )}
       </Popup>
+        <form ref={formRef} action={formAction} onSubmit={onSubmit} className="self-start sm:self-auto">
+          <SubmitButton size="sm" variant="danger" pendingLabel={text.deleting}>{text.delete}</SubmitButton>
+          <ConfirmDialog dialogRef={dialogRef} title={text.deleteTitle} confirmLabel={text.delete} cancelLabel={text.cancel} onConfirm={confirm}>
+            {text.deleteBody}
+          </ConfirmDialog>
+        </form>
+      </div>
       <SuccessDialog open={showSuccess} title={text.successTitle} closeLabel={text.successDone} onClose={() => setShowSuccess(false)}>
         {text.successBody(format.currency(plan.amountCents), format.calendarDate(plan.startsOn))}
       </SuccessDialog>

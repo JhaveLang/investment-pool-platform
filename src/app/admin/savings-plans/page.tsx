@@ -26,6 +26,41 @@ export default async function AdminSavingsPlansPage() {
       <PageHeader title={text.title} description={text.subtitle} />
       <Card>
         {plans.length === 0 ? <EmptyState title={text.empty} /> : (
+          <>
+          {/* Phones: one card per plan, with "Eingang erfassen" in reach instead of off to the right of a wide table. */}
+          <ul className="flex flex-col gap-2 p-3 md:hidden">
+            {plans.map((plan) => {
+              const expectedOn = nextExpectedDate(plan, plan.lastReceivedOn ?? null);
+              return (
+                <li key={plan.id} className="flex flex-col gap-2 rounded-xl bg-raised p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link prefetch={false} href={`/admin/investors/${plan.userId}`} className="font-semibold text-fg hover:underline">{plan.investorName}</Link>
+                      <p className="reference text-xs text-muted">{plan.investorCode ?? "—"} · {plan.code}</p>
+                    </div>
+                    <p className="shrink-0 text-right font-display font-semibold text-fg">{text.monthly(format.currency(plan.amountCents), plan.dayOfMonth)}</p>
+                  </div>
+                  <p className="reference text-xs break-words text-muted">{plan.reference} · {plan.accountLabel}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {plan.deletedAt ? <Badge tone="neutral">{text.deletedOn(format.dateTime(plan.deletedAt))}</Badge> : (
+                      <>
+                        {plan.orderConfirmedAt
+                          ? <Badge tone="success">{text.orderConfirmed(format.calendarDate(plan.orderConfirmedAt.toISOString().slice(0, 10)))}</Badge>
+                          : <Badge tone="neutral">{text.orderOpen}</Badge>}
+                        {isOverdue(expectedOn, today) ? <Badge tone="warning">{text.overdue}</Badge> : null}
+                      </>
+                    )}
+                  </div>
+                  <dl className="grid grid-cols-2 gap-2 text-xs">
+                    <div><dt className="text-muted">{text.next}</dt><dd className="text-fg">{plan.deletedAt ? "—" : format.calendarDate(expectedOn)}</dd></div>
+                    <div><dt className="text-muted">{text.last}</dt><dd className="text-fg">{plan.lastReceivedOn ? `${format.calendarDate(plan.lastReceivedOn)} (${plan.payments})` : text.none}</dd></div>
+                  </dl>
+                  <SavingsPaymentButton planId={plan.id} investorName={plan.investorName} amountCents={plan.amountCents} today={today} fullWidth />
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden md:block">
           <Table>
             <thead>
               <tr>
@@ -79,6 +114,8 @@ export default async function AdminSavingsPlansPage() {
               })}
             </TableBody>
           </Table>
+          </div>
+          </>
         )}
       </Card>
     </>
