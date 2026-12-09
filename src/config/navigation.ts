@@ -26,7 +26,7 @@ export function isNavItemActive(item: NavItem, pathname: string): boolean {
 // Deposit and withdraw share one "Geld bewegen" entry; both pages switch between each other.
 export const investorNavItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: "grid" },
-  { href: "/deposit", labelKey: "moveMoney", icon: "swap", alsoActiveOn: ["/withdraw", "/transfer"] },
+  { href: "/deposit", labelKey: "moveMoney", icon: "swap", alsoActiveOn: ["/withdraw", "/transfer", "/savings-plan"] },
   { href: "/transactions", labelKey: "transactions", icon: "list" },
   { href: "/promos", labelKey: "promos", icon: "percent" },
 ];
@@ -35,6 +35,7 @@ export const adminNavItems: NavItem[] = [
   { href: "/admin", labelKey: "adminOverview", icon: "grid", exact: true },
   { href: "/admin/deposits", labelKey: "adminDeposits", icon: "inbox" },
   { href: "/admin/withdrawals", labelKey: "adminWithdrawals", icon: "send" },
+  { href: "/admin/savings-plans", labelKey: "adminSavingsPlans", icon: "clock" },
   { href: "/admin/investors", labelKey: "adminInvestors", icon: "users" },
   { href: "/admin/returns", labelKey: "adminReturns", icon: "trendingUp" },
   { href: "/admin/pool", labelKey: "adminPool", icon: "bank" },

@@ -13,7 +13,8 @@ import { paymentReference, type DepositAccount } from "@/lib/deposit-accounts";
 import { formatIban } from "@/lib/iban";
 import { coinLabel } from "@/lib/payment-rails";
 
-function Row({ label, value, copy, mono = false }: { label: string; value: ReactNode; copy?: string | null; mono?: boolean }) {
+/** One labelled detail with a copy button, as in the payment details (also used for the standing-order details). */
+export function DetailRow({ label, value, copy, mono = false }: { label: string; value: ReactNode; copy?: string | null; mono?: boolean }) {
   return (
     <div className="flex items-start justify-between gap-3 py-2">
       <div className="min-w-0">
@@ -52,7 +53,7 @@ export function DepositAccountBox({ account, reference, amountCents }: DepositAc
   // The reference to write on the transfer: the account's own text first, if it has one ("Private Zahlung EZ-…").
   const quoted = reference ? paymentReference(account, reference) : undefined;
   const pending = account.referencePrefix ? text.referencePendingWithPrefix(account.referencePrefix) : text.referencePending;
-  const referenceRow = <Row label={text.reference} value={quoted ?? <span className="font-normal text-muted">{pending}</span>} copy={quoted} mono={Boolean(quoted)} />;
+  const referenceRow = <DetailRow label={text.reference} value={quoted ?? <span className="font-normal text-muted">{pending}</span>} copy={quoted} mono={Boolean(quoted)} />;
   return (
     <section aria-label={text.payTitle} className="@container rounded-lg bg-well p-4">
       <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-fg">
@@ -66,19 +67,19 @@ export function DepositAccountBox({ account, reference, amountCents }: DepositAc
       <dl className="mt-2 min-w-0 divide-y divide-line">
         {account.kind === "bank" ? (
           <>
-            <Row label={text.recipient} value={account.accountHolder} copy={account.accountHolder} />
+            <DetailRow label={text.recipient} value={account.accountHolder} copy={account.accountHolder} />
             {account.iban
-              ? <Row label={text.iban} value={formatIban(account.iban)} copy={account.iban} mono />
-              : <Row label={text.accountNumberLabel} value={account.accountNumber} copy={account.accountNumber} mono />}
-            {account.bic ? <Row label="BIC / SWIFT" value={account.bic} copy={account.bic} mono /> : null}
-            {account.bankName ? <Row label={text.bankLabel} value={account.bankName} /> : null}
+              ? <DetailRow label={text.iban} value={formatIban(account.iban)} copy={account.iban} mono />
+              : <DetailRow label={text.accountNumberLabel} value={account.accountNumber} copy={account.accountNumber} mono />}
+            {account.bic ? <DetailRow label="BIC / SWIFT" value={account.bic} copy={account.bic} mono /> : null}
+            {account.bankName ? <DetailRow label={text.bankLabel} value={account.bankName} /> : null}
             {referenceRow}
           </>
         ) : (
           <>
-            <Row label={text.network} value={account.asset ? coinLabel(account.asset) : "—"} />
-            <Row label={text.walletAddress} value={account.walletAddress} copy={account.walletAddress} mono />
-            {account.memo ? <Row label={text.memoLabel} value={account.memo} copy={account.memo} mono /> : null}
+            <DetailRow label={text.network} value={account.asset ? coinLabel(account.asset) : "—"} />
+            <DetailRow label={text.walletAddress} value={account.walletAddress} copy={account.walletAddress} mono />
+            {account.memo ? <DetailRow label={text.memoLabel} value={account.memo} copy={account.memo} mono /> : null}
             {referenceRow}
           </>
         )}

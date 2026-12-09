@@ -260,6 +260,20 @@
       "when": 1796799302526,
       "tag": "0036_deposit_payment_reported",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796801638694,
+      "tag": "0037_withdrawal_paid_outside",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796803124287,
+      "tag": "0038_savings_plans",
+      "breakpoints": true
     }
   ]
 }

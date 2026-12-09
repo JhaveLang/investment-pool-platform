@@ -1,0 +1,4 @@
+ALTER TABLE "withdrawals" DROP CONSTRAINT "withdrawals_single_destination";--> statement-breakpoint
+ALTER TABLE "withdrawals" ADD COLUMN "paid_outside" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "withdrawals" ADD CONSTRAINT "withdrawals_single_destination" CHECK (("withdrawals"."paid_outside" and num_nonnulls("withdrawals"."iban", "withdrawals"."account_number", "withdrawals"."wallet_address", "withdrawals"."memo") = 0)
+        or (num_nonnulls("withdrawals"."iban", "withdrawals"."account_number", "withdrawals"."wallet_address") = 1 and ("withdrawals"."method" = 'bank_transfer') = ("withdrawals"."wallet_address" is null) and ("withdrawals"."account_number" is null or ("withdrawals"."bic" is not null and "withdrawals"."bank_name" is not null)) and ("withdrawals"."memo" is null or "withdrawals"."wallet_address" is not null)));

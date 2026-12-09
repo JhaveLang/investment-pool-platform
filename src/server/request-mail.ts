@@ -7,7 +7,7 @@ import { formatIsoDate, getFormatter } from "@/lib/format";
 import { describeRegistration, describeInvestorNotification, type InvestorNotification } from "@/lib/notifications";
 import { payoutDeadline } from "@/lib/returns";
 import type { SessionUser } from "./auth/session";
-import type { Deposit } from "./db/schema";
+import type { Deposit, SavingsPlan } from "./db/schema";
 import { getAdminNotification, listInvestorsForNotification } from "./queries/notifications";
 
 type RequestSummary = Pick<Deposit, "reference" | "amountCents" | "feeCents" | "method" | "createdAt"> & { asset?: string | null };
@@ -157,6 +157,33 @@ export async function sendRequestMail(
     deliveries.push(deliver(transport, team, `${title} · ${reference}`, lines.join("\n"), reference));
   }
   await Promise.all(deliveries);
+}
+
+/** Tells the team that a client set up or deleted a savings plan (standing order at their own bank). */
+export async function sendSavingsPlanMail(
+  kind: "created" | "deleted",
+  plan: Pick<SavingsPlan, "code" | "amountCents" | "dayOfMonth" | "reference" | "startsOn">,
+  investor: Pick<SessionUser, "fullName" | "investorCode">,
+): Promise<void> {
+  const team = adminRecipients();
+  if (!team.length) return;
+  const transport = getMailTransport();
+  if (!transport) return;
+  const format = getFormatter("de");
+  const title = kind === "created" ? "Sparplan eingerichtet" : "Sparplan gelöscht";
+  const lines = [
+    title,
+    `Anleger: ${investor.fullName} (${investor.investorCode ?? "—"})`,
+    `Sparplan: ${plan.code}`,
+    `Betrag: ${format.currency(plan.amountCents)} monatlich am ${plan.dayOfMonth}.`,
+    `Verwendungszweck: ${plan.reference}`,
+    kind === "created"
+      ? `Erste Ausführung: ${format.calendarDate(plan.startsOn)}`
+      : "Der Dauerauftrag bei der Bank des Anlegers kann trotzdem weiterlaufen; eingehende Zahlungen lassen sich unter Sparpläne erfassen.",
+    "",
+    "Übersicht im Adminbereich unter Sparpläne.",
+  ];
+  await deliver(transport, team, `${title} · ${plan.code}`, lines.join("\n"), plan.code);
 }
 
 /** Tells the team that an investor reports having sent the money for a pending deposit, so they look for it. */

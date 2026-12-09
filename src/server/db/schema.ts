@@ -61,6 +61,8 @@ export type AuditAction =
   | "auth.logout"
   | "deposit.created"
   | "deposit.payment_reported"
+  | "savings_plan.created"
+  | "savings_plan.deleted"
   | "deposit.reconciled"
   | "deposit.rejected"
   | "withdrawal.requested"
@@ -336,6 +338,38 @@ export const promoBookings = pgTable(
 );
 
 
+/**
+ * A client's savings plan ("Sparplan"): a standing order set up at their own bank that sends the same amount every
+ * month. The account to pay into and the full payment reference are saved at setup, because the bank order is fixed.
+ * Deleting only ends the plan here (soft delete); it never touches deposits already booked or the order at the bank.
+ */
+export const savingsPlans = pgTable(
+  "savings_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id").notNull().references(() => accounts.id),
+    amountCents: cents("amount_cents").notNull(),
+    /** Execution day of the standing order, 1–28, so it exists in every month. */
+    dayOfMonth: integer("day_of_month").notNull(),
+    /** Fixed code of the plan, e.g. "SP-AB12CD34". */
+    code: varchar("code", { length: 16 }).notNull().unique(),
+    /** The exact payment reference for the standing order, e.g. "Private Zahlung SP-AB12CD34". */
+    reference: varchar("reference", { length: 64 }).notNull(),
+    depositAccountId: uuid("deposit_account_id").notNull().references(() => depositAccounts.id),
+    /** First execution date. */
+    startsOn: date("starts_on", { mode: "string" }).notNull(),
+    createdAt: createdAt(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    check("savings_plans_amount_positive", sql`${table.amountCents} > 0`),
+    check("savings_plans_day_range", sql`${table.dayOfMonth} between 1 and 28`),
+    /** One active plan per account. */
+    uniqueIndex("savings_plans_one_active_idx").on(table.accountId).where(sql`${table.deletedAt} is null`),
+    index("savings_plans_deposit_account_idx").on(table.depositAccountId),
+  ],
+);
+
 export const deposits = pgTable(
   "deposits",
   {
@@ -350,6 +384,8 @@ export const deposits = pgTable(
     /** The pool account the investor chose to send this deposit to (none for older deposits). */
     /** When the investor said they sent the money ("Ich habe das Geld überwiesen"); the deposit stays pending until the admin confirms receipt. */
     paymentReportedAt: timestamp("payment_reported_at", { withTimezone: true }),
+    /** Set for a standing-order payment booked by the admin from a savings plan ("Eingang erfassen"). */
+    savingsPlanId: uuid("savings_plan_id").references((): AnyPgColumn => savingsPlans.id),
     depositAccountId: uuid("deposit_account_id").references(() => depositAccounts.id),
     /** Taken from the amount received (bank 2 %, exchange 3 %); the account is credited amount − fee. */
     feeCents: cents("fee_cents").notNull(),
@@ -387,6 +423,7 @@ export const deposits = pgTable(
     /** The activity log names its entity by id as text; live updates look the deposit up by it. */
     index("deposits_id_text_idx").on(sql`(${table.id}::text)`),
     index("deposits_promo_offer_id_idx").on(table.promoOfferId),
+    index("deposits_savings_plan_idx").on(table.savingsPlanId, table.receivedOn),
   ],
 );
 
@@ -415,6 +452,8 @@ export const withdrawals = pgTable(
     /** Memo, tag or destination tag some networks and exchanges need besides the address. */
     memo: varchar("memo", { length: 64 }),
     status: withdrawalStatusEnum("status").notNull().default("pending"),
+    /** Paid out by hand before or outside the platform and recorded by the admin afterwards; has no stored destination. */
+    paidOutside: boolean("paid_outside").notNull().default(false),
     /** When payout and fee were booked to the ledger: on approval (before 2026-11-23: on request). */
     debitedAt: timestamp("debited_at", { withTimezone: true }),
     idempotencyKey: uuid("idempotency_key").notNull(),
@@ -429,7 +468,8 @@ export const withdrawals = pgTable(
     check("withdrawals_fee_non_negative", sql`${table.feeCents} >= 0`),
     check(
       "withdrawals_single_destination",
-      sql`num_nonnulls(${table.iban}, ${table.accountNumber}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.walletAddress} is null) and (${table.accountNumber} is null or (${table.bic} is not null and ${table.bankName} is not null)) and (${table.memo} is null or ${table.walletAddress} is not null)`,
+      sql`(${table.paidOutside} and num_nonnulls(${table.iban}, ${table.accountNumber}, ${table.walletAddress}, ${table.memo}) = 0)
+        or (num_nonnulls(${table.iban}, ${table.accountNumber}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.walletAddress} is null) and (${table.accountNumber} is null or (${table.bic} is not null and ${table.bankName} is not null)) and (${table.memo} is null or ${table.walletAddress} is not null))`,
     ),
     uniqueIndex("withdrawals_account_idempotency_idx").on(table.accountId, table.idempotencyKey),
     index("withdrawals_account_created_idx").on(table.accountId, table.createdAt),
@@ -726,6 +766,7 @@ export type UserRole = (typeof userRoleEnum.enumValues)[number];
 export type InvestorStatus = "active" | "deactivated";
 export type Account = typeof accounts.$inferSelect;
 export type Deposit = typeof deposits.$inferSelect;
+export type SavingsPlan = typeof savingsPlans.$inferSelect;
 export type DepositStatus = (typeof depositStatusEnum.enumValues)[number];
 export type Withdrawal = typeof withdrawals.$inferSelect;
 export type WithdrawalStatus = (typeof withdrawalStatusEnum.enumValues)[number];

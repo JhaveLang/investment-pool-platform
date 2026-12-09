@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { maskDepositAccount } from "@/lib/deposit-accounts";
 import { DomainError } from "@/lib/errors";
 import { getDb } from "@/server/db/client";
-import { depositAccounts, deposits } from "@/server/db/schema";
+import { depositAccounts, deposits, savingsPlans } from "@/server/db/schema";
 import { recordAudit } from "./audit";
 
 /** What the admin enters, normalised by `depositAccountSchema`. */
@@ -76,6 +76,7 @@ export async function deleteDepositAccount(id: string, actor: Actor): Promise<De
     const [current] = await tx.select().from(depositAccounts).where(eq(depositAccounts.id, id)).for("update");
     if (!current) throw new DomainError("NOT_FOUND");
     if ((await tx.$count(deposits, eq(deposits.depositAccountId, id))) > 0) throw new DomainError("DEPOSIT_ACCOUNT_IN_USE");
+    if ((await tx.$count(savingsPlans, eq(savingsPlans.depositAccountId, id))) > 0) throw new DomainError("DEPOSIT_ACCOUNT_IN_USE");
     await tx.delete(depositAccounts).where(eq(depositAccounts.id, id));
     const account = maskDepositAccount(current);
     await recordAudit(tx, { actorUserId: actor.adminId, action: "deposit_account.deleted", entityType: "pool", entityId: id, metadata: { account }, ipAddress: actor.ipAddress });

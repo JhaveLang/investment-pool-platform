@@ -10,7 +10,7 @@ export async function MoveMoneyHeader({
   active,
   overview,
 }: {
-  active: "deposit" | "withdraw" | "transfer";
+  active: "deposit" | "withdraw" | "transfer" | "savings";
   overview: Pick<AccountOverview, "balanceCents" | "availableCents">;
 }) {
   const { messages, format } = await getI18n();
@@ -18,12 +18,13 @@ export async function MoveMoneyHeader({
     { key: "deposit", href: "/deposit", label: messages.deposits.switchLabel, icon: "arrowDownLeft" },
     { key: "withdraw", href: "/withdraw", label: messages.withdrawals.switchLabel, icon: "arrowUpRight" },
     { key: "transfer", href: "/transfer", label: messages.transfers.tab, icon: "swap" },
+    { key: "savings", href: "/savings-plan", label: messages.savings.tab, icon: "clock" },
   ] as const;
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{tabs.find(tab => tab.key === active)?.label}</h1>
-      <nav aria-label={messages.nav.moveMoney} className="grid grid-cols-3 gap-1 lg:max-w-xl">
+      <nav aria-label={messages.nav.moveMoney} className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:max-w-2xl">
         {tabs.map((tab) => {
           const isActive = tab.key === active;
           return (

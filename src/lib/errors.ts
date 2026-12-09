@@ -36,7 +36,9 @@ export type DomainErrorCode =
   | "PAYMENT_METHOD_REQUIRED"
   | "DEPOSIT_ACCOUNT_IN_USE"
   | "DEPOSIT_ACCOUNT_REQUIRED"
-  | "DEPOSIT_ACCOUNT_AMOUNT";
+  | "DEPOSIT_ACCOUNT_AMOUNT"
+  | "SAVINGS_PLAN_EXISTS"
+  | "SAVINGS_DAY_INVALID";
 
 /**
  * An expected business rule violation. Server actions translate the code into a

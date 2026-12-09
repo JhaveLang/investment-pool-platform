@@ -1,0 +1,32 @@
+import { addDays, addMonths, monthOf, type IsoDate } from "./calendar";
+
+/** Standing-order days the plan offers: 1–28, which exist in every month (the 29th–31st would move in short months). */
+export const SAVINGS_DAYS = Array.from({ length: 28 }, (_unused, index) => index + 1);
+
+/** The plan's day in `month` ("2026-12", 5 → "2026-12-05"). */
+function dayIn(month: string, day: number): IsoDate {
+  return `${month}-${String(day).padStart(2, "0")}`;
+}
+
+/** The first execution on `day` on or after `from`: the day this month if it hasn't passed, otherwise next month. */
+export function nextExecutionDate(day: number, from: IsoDate): IsoDate {
+  const thisMonth = dayIn(monthOf(from), day);
+  return thisMonth >= from ? thisMonth : dayIn(addMonths(monthOf(from), 1), day);
+}
+
+/**
+ * When the next standing-order payment is due: the first execution if nothing was booked yet, otherwise the plan's day
+ * after the last booked payment (a payment that arrives a few days late still counts for its own month).
+ */
+export function nextExpectedDate(plan: { dayOfMonth: number; startsOn: IsoDate }, lastReceivedOn: IsoDate | null): IsoDate {
+  if (!lastReceivedOn) return plan.startsOn;
+  return nextExecutionDate(plan.dayOfMonth, addDays(lastReceivedOn, 1));
+}
+
+/** Banks move a standing order to the next business day and transfers take up to a business day: allow a few days. */
+export const SAVINGS_GRACE_DAYS = 4;
+
+/** Whether the expected payment is clearly late (more than the grace days after its date). */
+export function isOverdue(expectedOn: IsoDate, today: IsoDate): boolean {
+  return addDays(expectedOn, SAVINGS_GRACE_DAYS) < today;
+}

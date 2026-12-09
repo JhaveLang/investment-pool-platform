@@ -108,7 +108,7 @@ export async function postLedgerEntry(tx: DbTransaction, posting: LedgerPosting)
 const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /** Human-friendly booking reference, e.g. "EZ-7KQ2M9XA" (EZ = Einzahlung, AZ = Auszahlung). */
-export function generateReference(prefix: "EZ" | "AZ"): string {
+export function generateReference(prefix: "EZ" | "AZ" | "SP"): string {
   const suffix = Array.from(randomBytes(8), (byte) => REFERENCE_ALPHABET[byte % REFERENCE_ALPHABET.length]).join("");
   return `${prefix}-${suffix}`;
 }

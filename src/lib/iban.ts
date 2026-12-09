@@ -49,5 +49,7 @@ export function formatPayoutDestination(destination: DestinationText): string {
     return [destination.accountHolder, `Konto ${destination.accountNumber}`, destination.bic ? `BIC ${destination.bic}` : null, destination.bankName]
       .filter(Boolean).join(" · ");
   }
-  return [destination.walletAddress ?? "", destination.memo ? `Memo ${destination.memo}` : null].filter(Boolean).join(" · ");
+  // A payout recorded by the admin after paying it by hand stores no destination.
+  if (!destination.walletAddress) return "Außerhalb des Systems ausgezahlt";
+  return [destination.walletAddress, destination.memo ? `Memo ${destination.memo}` : null].filter(Boolean).join(" · ");
 }
