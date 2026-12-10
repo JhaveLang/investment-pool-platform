@@ -1,9 +1,9 @@
-import { niceScale } from "@/components/charts/geometry";
+import { smoothLinePath } from "@/components/charts/geometry";
 import { publicContainer } from "@/components/public/site-layout";
 import { INTL_LOCALES } from "@/i18n/config";
 import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
-import { EARLY_RANGE, summarizeByYear, yearRows, type MonthlyResult, type YearRow } from "@/lib/pool-performance";
+import { EARLY_RANGE, summarizeByYear, trendScale, yearRows, type MonthlyResult } from "@/lib/pool-performance";
 
 const MONTH_NUMBERS = Array.from({ length: 12 }, (_unused, index) => String(index + 1).padStart(2, "0"));
 
@@ -11,16 +11,15 @@ type Labels = {
   rate: (ratePpm: number) => string;
   monthName: (isoMonth: string) => string;
   shortMonth: (isoMonth: string) => string;
-  narrowMonth: (isoMonth: string) => string;
   axis: (ratePpm: number) => string;
-  open: string;
-  average: string;
-  chartLabel: (year: string) => string;
+  trendLabel: string;
+  axisNote: (from: string, to: string) => string;
 };
 
 /**
- * The pool's monthly results on the landing page: a summary per year, one zero-based column chart per year on a shared
- * scale, and every value as a table. Rendered on the server; hover and keyboard focus show a month's value with CSS only.
+ * The pool's monthly results on the landing page: a summary per year, one line through every month like a price chart
+ * (the axis zoomed to the results, and labelled so), and every value as a table. Rendered on the server; hover, tap and
+ * keyboard focus show a month's value with CSS only.
  */
 export async function PoolPerformance({ results }: { results: readonly MonthlyResult[] }) {
   const { messages, locale } = await getI18n();
@@ -28,7 +27,7 @@ export async function PoolPerformance({ results }: { results: readonly MonthlyRe
   const intlLocale = INTL_LOCALES[locale];
   const rateFormat = new Intl.NumberFormat(intlLocale, { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rangeFormat = new Intl.NumberFormat(intlLocale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const axisFormat = new Intl.NumberFormat(intlLocale, { style: "percent", maximumFractionDigits: 0 });
+  const axisFormat = new Intl.NumberFormat(intlLocale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const monthFormat = (options: Intl.DateTimeFormatOptions) => {
     const formatter = new Intl.DateTimeFormat(intlLocale, { ...options, timeZone: "UTC" });
     return (isoMonth: string) => formatter.format(new Date(`${isoMonth}-01T00:00:00Z`));
@@ -37,18 +36,15 @@ export async function PoolPerformance({ results }: { results: readonly MonthlyRe
     rate: (ratePpm) => rateFormat.format(ratePpm / 1_000_000),
     monthName: monthFormat({ month: "long", year: "numeric" }),
     shortMonth: monthFormat({ month: "short" }),
-    narrowMonth: monthFormat({ month: "narrow" }),
     axis: (ratePpm) => axisFormat.format(ratePpm / 1_000_000),
-    open: text.open,
-    average: text.average,
-    chartLabel: text.chartLabel,
+    trendLabel: text.trendLabel,
+    axisNote: text.axisNote,
   };
   const monthYear = monthFormat({ month: "short", year: "numeric" });
 
   const rows = yearRows(results);
   const summaries = summarizeByYear(results);
   const latest = results.at(-1);
-  const scale = niceScale(Math.max(...results.map((result) => result.ratePpm)), 3);
   const averages = new Map(summaries.map((summary) => [summary.year, summary.averagePpm]));
 
   return (
@@ -95,11 +91,7 @@ export async function PoolPerformance({ results }: { results: readonly MonthlyRe
           </li>
         </ul>
 
-        <div className="mt-8 flex flex-col gap-8">
-          {rows.map((row) => (
-            <YearChart key={row.year} row={row} averagePpm={averages.get(row.year) ?? 0} scale={scale} labels={labels} />
-          ))}
-        </div>
+        <TrendChart results={results} labels={labels} />
 
         <details className="mt-8 rounded-2xl border border-line">
           <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-accent-400">{text.table}</summary>
@@ -147,66 +139,75 @@ export async function PoolPerformance({ results }: { results: readonly MonthlyRe
   );
 }
 
-function YearChart({ row, averagePpm, scale, labels }: {
-  row: YearRow;
-  averagePpm: number;
-  scale: { max: number; ticks: number[] };
-  labels: Labels;
-}) {
-  const height = (ratePpm: number) => `${(Math.max(0, ratePpm) / scale.max) * 100}%`;
+function TrendChart({ results, labels }: { results: readonly MonthlyResult[]; labels: Labels }) {
+  const scale = trendScale(results.map((result) => result.ratePpm));
+  const count = results.length;
+  const top = (ratePpm: number) => ((scale.maxPpm - ratePpm) / (scale.maxPpm - scale.minPpm)) * 100;
+  // Each month sits in the middle of its column, so the hover columns and the line line up.
+  const points = results.map((result, index) => ({ x: ((index + 0.5) / count) * 100, y: top(result.ratePpm) }));
+  const line = smoothLinePath(points);
+  const first = points[0];
+  const last = points[count - 1];
+  const area = `${line} L${last.x} 100 L${first.x} 100 Z`;
+  const yearStarts = results.flatMap((result, index) => (index > 0 && result.month.endsWith("-01") ? [index] : []));
+  const columns = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` };
+  const plotHeight = "h-60 sm:h-72";
+
   return (
-    <figure>
-      <figcaption className="flex items-baseline justify-between gap-3">
-        <span className="font-display text-lg font-bold text-fg">{row.year}</span>
-        <span className="text-sm text-muted">
-          {labels.average} <span className="font-semibold text-fg">{labels.rate(averagePpm)}</span>
-        </span>
-      </figcaption>
-      <div className="mt-3 grid grid-cols-[2rem_1fr] gap-x-2">
-        <div aria-hidden="true" className="relative h-36 sm:h-44">
+    <figure className="mt-8 pt-2">
+      <figcaption className="sr-only">{labels.trendLabel}</figcaption>
+      <div className="grid grid-cols-[3rem_1fr] gap-x-2">
+        <div aria-hidden="true" className={cn("relative", plotHeight)}>
           {scale.ticks.map((tick) => (
-            <span key={tick} className="absolute right-0 translate-y-1/2 text-[11px] leading-none text-subtle" style={{ bottom: height(tick) }}>
+            <span key={tick} className="absolute right-0 -translate-y-1/2 text-[11px] leading-none text-subtle" style={{ top: `${top(tick)}%` }}>
               {labels.axis(tick)}
             </span>
           ))}
         </div>
-        <div className="relative h-36 sm:h-44">
+        <div className={cn("relative", plotHeight)}>
           {scale.ticks.map((tick) => (
-            <span
-              key={tick}
-              aria-hidden="true"
-              className={cn("absolute inset-x-0 border-t", tick === 0 ? "border-line-strong" : "border-line")}
-              style={{ bottom: height(tick) }}
-            />
+            <span key={tick} aria-hidden="true" className="absolute inset-x-0 border-t border-line" style={{ top: `${top(tick)}%` }} />
           ))}
-          <ol aria-label={labels.chartLabel(row.year)} className="relative grid h-full grid-cols-12 gap-0.5">
-            {row.months.map((ratePpm, index) => {
-              const month = `${row.year}-${MONTH_NUMBERS[index]}`;
-              const label = `${labels.monthName(month)}: ${ratePpm === null ? labels.open : labels.rate(ratePpm)}`;
+          {/* Where a new year starts, with the years named at the top. */}
+          <span aria-hidden="true" className="absolute top-1 left-1 text-[11px] font-semibold text-muted">{results[0].month.slice(0, 4)}</span>
+          {yearStarts.map((index) => (
+            <span key={index} aria-hidden="true" className="absolute inset-y-0 border-l border-dashed border-line-strong" style={{ left: `${(index / count) * 100}%` }}>
+              <span className="absolute top-1 left-1 text-[11px] font-semibold text-muted">{results[index].month.slice(0, 4)}</span>
+            </span>
+          ))}
+          <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible motion-safe:animate-draw-in">
+            <defs>
+              <linearGradient id="pool-trend-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--color-chart-free)" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="var(--color-chart-free)" stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
+            <path d={area} fill="url(#pool-trend-fill)" />
+            <path d={line} fill="none" stroke="var(--color-chart-free)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+          {/* The latest month, marked and labelled at the end of the line. */}
+          <span aria-hidden="true" className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart-free ring-2 ring-surface" style={{ left: `${last.x}%`, top: `${last.y}%` }} />
+          <span aria-hidden="true" className="absolute -translate-x-full -translate-y-[160%] text-xs font-semibold whitespace-nowrap text-fg" style={{ left: `${last.x}%`, top: `${last.y}%` }}>
+            {labels.rate(results[count - 1].ratePpm)}
+          </span>
+          <ol aria-label={labels.trendLabel} className="absolute inset-0 grid" style={columns}>
+            {results.map((result, index) => {
+              const label = `${labels.monthName(result.month)}: ${labels.rate(result.ratePpm)}`;
               return (
-                <li
-                  key={month}
-                  tabIndex={0}
-                  aria-label={label}
-                  className="group relative flex h-full cursor-default items-end justify-center rounded-sm outline-offset-2"
-                >
-                  {ratePpm === null ? (
-                    <span className="h-0.5 w-full max-w-6 rounded-full bg-line-strong" />
-                  ) : ratePpm < 0 ? (
-                    <span className="h-1 w-full max-w-6 rounded-full bg-loss" />
-                  ) : (
-                    <span
-                      className="w-full max-w-6 rounded-t-[4px] bg-chart-free transition-colors group-hover:bg-accent-400 group-focus:bg-accent-400"
-                      style={{ height: height(ratePpm) }}
-                    />
-                  )}
+                <li key={result.month} tabIndex={0} aria-label={label} className="group relative h-full cursor-default rounded-sm outline-offset-2">
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px bg-line-strong group-hover:block group-focus:block" />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-1/2 hidden size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-400 ring-2 ring-surface group-hover:block group-focus:block"
+                    style={{ top: `${points[index].y}%` }}
+                  />
                   <span
                     aria-hidden="true"
                     className={cn(
                       "pointer-events-none absolute z-10 hidden rounded-lg bg-fg px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-lg group-hover:block group-focus:block",
-                      index < 2 ? "left-0" : index > 9 ? "right-0" : "left-1/2 -translate-x-1/2",
+                      index < 3 ? "left-0" : index > count - 4 ? "right-0" : "left-1/2 -translate-x-1/2",
                     )}
-                    style={{ bottom: `calc(${height(ratePpm ?? 0)} + 6px)` }}
+                    style={{ top: `calc(${points[index].y}% - 2.6rem)` }}
                   >
                     {label}
                   </span>
@@ -216,15 +217,20 @@ function YearChart({ row, averagePpm, scale, labels }: {
           </ol>
         </div>
         <span />
-        <ol aria-hidden="true" className="mt-1.5 grid grid-cols-12 gap-0.5 text-center text-[11px] text-subtle">
-          {MONTH_NUMBERS.map((monthNumber) => (
-            <li key={monthNumber}>
-              <span className="sm:hidden">{labels.narrowMonth(`${row.year}-${monthNumber}`)}</span>
-              <span className="hidden sm:inline">{labels.shortMonth(`${row.year}-${monthNumber}`)}</span>
-            </li>
-          ))}
+        {/* Month names every quarter (January with the year); on phones January and July only. */}
+        <ol aria-hidden="true" className="mt-1.5 grid text-center text-[11px] text-subtle" style={columns}>
+          {results.map((result) => {
+            const month = result.month.slice(5, 7);
+            const shown = ["01", "04", "07", "10"].includes(month);
+            return (
+              <li key={result.month} className={cn("whitespace-nowrap", month === "04" || month === "10" ? "hidden sm:block" : "")}>
+                {shown ? (month === "01" ? `${labels.shortMonth(result.month)} ${result.month.slice(2, 4)}` : labels.shortMonth(result.month)) : ""}
+              </li>
+            );
+          })}
         </ol>
       </div>
+      <p className="mt-3 text-xs text-subtle">{labels.axisNote(labels.axis(scale.minPpm), labels.axis(scale.maxPpm))}</p>
     </figure>
   );
 }

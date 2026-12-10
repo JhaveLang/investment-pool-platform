@@ -85,6 +85,8 @@ export const en: Messages = {
       earlyCaption: "per month (range)",
       earlyNote: "Only the range was published for these years, not single values.",
       chartLabel: (year: string) => `Monthly returns ${year}`,
+      trendLabel: "Monthly return since January 2025, month by month",
+      axisNote: (from: string, to: string) => `The axis runs from ${from} to ${to}, so the month-to-month movement is visible.`,
       table: "All monthly values as a table",
       month: "Month",
       disclaimer: "Past results are no guarantee of future returns.",

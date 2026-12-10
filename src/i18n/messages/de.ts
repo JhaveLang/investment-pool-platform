@@ -93,6 +93,8 @@ export const de = {
       earlyCaption: "pro Monat (Spanne)",
       earlyNote: "Für diese Jahre wurde nur die Spanne veröffentlicht, keine Einzelwerte.",
       chartLabel: (year: string) => `Monatsrenditen ${year}`,
+      trendLabel: "Monatsrendite seit Januar 2025, Monat für Monat",
+      axisNote: (from: string, to: string) => `Die Achse reicht von ${from} bis ${to}, damit die Schwankungen von Monat zu Monat sichtbar sind.`,
       table: "Alle Monatswerte als Tabelle",
       month: "Monat",
       disclaimer: "Vergangene Ergebnisse sind keine Garantie für künftige Renditen.",

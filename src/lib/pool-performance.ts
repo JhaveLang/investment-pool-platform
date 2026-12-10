@@ -73,3 +73,23 @@ export function yearRows(results: readonly MonthlyResult[]): YearRow[] {
   }
   return [...rows].sort(([first], [second]) => second.localeCompare(first)).map(([year, months]) => ({ year, months }));
 }
+
+export type TrendScale = { minPpm: number; maxPpm: number; ticks: number[] };
+
+/**
+ * The axis of the results line: zoomed to the values so their month-to-month movement shows, with half a step of room
+ * above and below, in round steps (0.1 or 0.2 percentage points for results close together) and at most seven ticks.
+ */
+export function trendScale(values: readonly number[]): TrendScale {
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const steps = [1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000];
+  for (const step of steps) {
+    const minPpm = Math.floor((low - step / 2) / step) * step;
+    const maxPpm = Math.ceil((high + step / 2) / step) * step;
+    if ((maxPpm - minPpm) / step <= 6) {
+      return { minPpm, maxPpm, ticks: Array.from({ length: (maxPpm - minPpm) / step + 1 }, (_unused, index) => minPpm + index * step) };
+    }
+  }
+  return { minPpm: low, maxPpm: high, ticks: [low, high] };
+}

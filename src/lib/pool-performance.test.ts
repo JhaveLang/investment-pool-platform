@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PUBLISHED_RESULTS, poolResults, summarizeByYear, yearRows } from "./pool-performance";
+import { PUBLISHED_RESULTS, poolResults, summarizeByYear, trendScale, yearRows } from "./pool-performance";
 
 describe("pool performance", () => {
   it("has every published month from January 2025 to October 2026", () => {
@@ -29,5 +29,13 @@ describe("pool performance", () => {
     expect(current.months[10]).toBe(46_600);
     expect(current.months[11]).toBeNull();
     expect(previous.months.every((rate) => rate !== null)).toBe(true);
+  });
+
+  it("zooms the line's axis to the results in round steps, with room above and below", () => {
+    // 4.66 % to 5.12 %: an axis from 4.6 % to 5.2 % in 0.1-point steps.
+    const scale = trendScale(poolResults([{ month: "2026-11", ratePpm: 46_600 }]).map((result) => result.ratePpm));
+    expect(scale).toEqual({ minPpm: 46_000, maxPpm: 52_000, ticks: [46_000, 47_000, 48_000, 49_000, 50_000, 51_000, 52_000] });
+    // A wide spread (e.g. a loss month) gets wider steps, never more than seven ticks.
+    expect(trendScale([-20_000, 50_000]).ticks.length).toBeLessThanOrEqual(7);
   });
 });
