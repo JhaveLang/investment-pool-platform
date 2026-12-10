@@ -158,6 +158,9 @@ function StandingOrderDetails({ plan, account }: { plan: Plan; account: DepositA
           <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-muted">
             {text.steps.map((step) => <li key={step}>{step}</li>)}
           </ol>
+          {account.iban && !account.iban.toUpperCase().startsWith("DE") ? (
+            <p className="mt-3 text-xs leading-relaxed text-muted">{text.foreignIban(account.iban.slice(0, 2).toUpperCase())}</p>
+          ) : null}
           <p className="mt-3 text-xs text-subtle">{text.creditNote(format.currency(plan.amountCents))}</p>
         </div>
       </div>

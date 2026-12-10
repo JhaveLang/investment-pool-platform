@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { inputStyles } from "@/components/ui/form-field";
 import { LiveSearchInput } from "@/components/ui/live-search-input";
 import { PageHeader } from "@/components/ui/page-header";
+import { PendingResults, PendingResultsScope } from "@/components/ui/pending-results";
 import { Pagination } from "@/components/ui/pagination";
 import { getI18n, pageMetadata } from "@/i18n/server";
 import { cn } from "@/lib/cn";
@@ -102,6 +103,8 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
         }
       />
       <InvestorCodeEditor>
+        {/* Picking a month or status, searching or paging dims the table under a "Loading" notice until the new list is in. */}
+        <PendingResultsScope path="/admin/investors">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div className="flex max-w-full flex-wrap items-end gap-3">
             <StatusFilter
@@ -145,12 +148,15 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
         <p className="mb-3 text-xs text-subtle">
           {upcoming ? text.statementPeriod.upcoming : text.statementPeriod.hint}
         </p>
-        <Card>
-          <InvestorTable investors={result.rows} clientsByReferrer={clientsByReferrer} period={period} statements={statements} konten={konten} />
-          {result.totalCount > 0 && (
-            <Pagination result={result} basePath="/admin/investors" query={{ q: search, status, month: monthQuery }} />
-          )}
-        </Card>
+        <PendingResults>
+          <Card>
+            <InvestorTable investors={result.rows} clientsByReferrer={clientsByReferrer} period={period} statements={statements} konten={konten} />
+            {result.totalCount > 0 && (
+              <Pagination result={result} basePath="/admin/investors" query={{ q: search, status, month: monthQuery }} />
+            )}
+          </Card>
+        </PendingResults>
+        </PendingResultsScope>
       </InvestorCodeEditor>
     </>
   );

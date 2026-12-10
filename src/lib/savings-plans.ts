@@ -15,6 +15,17 @@ export function nextExecutionDate(day: number, from: IsoDate): IsoDate {
 }
 
 /**
+ * Banks don't run a new standing order on the day it is set up, and some need a business day's notice: the first
+ * execution is at least this many days after the plan is created.
+ */
+export const SAVINGS_LEAD_DAYS = 2;
+
+/** The plan's first execution when it is set up on `today`: its day, at least `SAVINGS_LEAD_DAYS` ahead. */
+export function firstExecutionDate(day: number, today: IsoDate): IsoDate {
+  return nextExecutionDate(day, addDays(today, SAVINGS_LEAD_DAYS));
+}
+
+/**
  * When the next standing-order payment is due: the first execution if nothing was booked yet, otherwise the plan's day
  * after the last booked payment (a payment that arrives a few days late still counts for its own month).
  */
@@ -30,8 +41,11 @@ export function savingsFeeCents(amountCents: number): number {
   return Math.floor((amountCents * SAVINGS_FEE_PERCENT) / 100);
 }
 
-/** Banks move a standing order to the next business day and transfers take up to a business day: allow a few days. */
-export const SAVINGS_GRACE_DAYS = 4;
+/**
+ * Banks move a standing order on a weekend or holiday to the next business day, and a transfer takes up to one more
+ * business day. Over Easter or Christmas that adds up to five days (due Good Friday → executed Tuesday → in Wednesday).
+ */
+export const SAVINGS_GRACE_DAYS = 5;
 
 /** Whether the expected payment is clearly late (more than the grace days after its date). */
 export function isOverdue(expectedOn: IsoDate, today: IsoDate): boolean {

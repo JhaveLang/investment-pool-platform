@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
 import { getI18n } from "@/i18n/server";
+import { addDays } from "@/lib/calendar";
 import { statementPeriodLabel, type StatementPeriod } from "@/lib/statement-period";
 import type { KontenRow } from "@/lib/konten-figures";
 import type { StatementFigures } from "@/lib/statements";
@@ -41,6 +42,10 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
   const actions = messages.admin.investorActions;
   const exportText = messages.admin.investorExport;
   const label = statementPeriodLabel(period, format);
+  // The balance columns are named by their day: the month's first ("1. November") and the next month's first
+  // ("1. Dezember"), or today ("Stand 10. Dezember") while the month is still running.
+  const dayAfter = addDays(period.to, 1);
+  const closingHeader = dayAfter.endsWith("-01") ? format.dayMonthName(dayAfter) : monthText.balanceAsOf(format.dayMonthName(period.to));
 
   if (investors.length === 0) {
     return <EmptyState title={messages.admin.investorsEmpty} />;
@@ -51,11 +56,10 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
         <tr>
           <TableHeaderCell>{columns.investorId}</TableHeaderCell>
           <TableHeaderCell>{columns.investor}</TableHeaderCell>
-          <TableHeaderCell className="text-right">{columns.balance}</TableHeaderCell>
-          <TableHeaderCell className="text-right">{messages.admin.statementPeriod.openingOn(format.calendarDate(period.from))}</TableHeaderCell>
+          <TableHeaderCell className="text-right">{format.dayMonthName(period.from)}</TableHeaderCell>
           <TableHeaderCell className="text-right">{monthText.returnFor(label)}</TableHeaderCell>
           <TableHeaderCell>{monthText.miscFor(label)}</TableHeaderCell>
-          <TableHeaderCell className="text-right">{monthText.closingBalance}</TableHeaderCell>
+          <TableHeaderCell className="text-right">{closingHeader}</TableHeaderCell>
           <TableHeaderCell className={pinnedActions}>{columns.actions}</TableHeaderCell>
         </tr>
       </thead>
@@ -80,9 +84,6 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
                 />
               }
             >
-              <TableCell className="amount text-right font-medium whitespace-nowrap text-fg">
-                {format.currency(investor.balanceCents)}
-              </TableCell>
               {published ? (
                 <>
                   <TableCell className="text-right whitespace-nowrap text-fg">

@@ -4,7 +4,7 @@ import { accountsFor, paymentReference, preferredAccounts } from "@/lib/deposit-
 import { randomUUID } from "node:crypto";
 import { addDays, todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
-import { nextExecutionDate, savingsFeeCents } from "@/lib/savings-plans";
+import { firstExecutionDate, savingsFeeCents } from "@/lib/savings-plans";
 import { getDb } from "@/server/db/client";
 import { accounts, depositAccounts, deposits, savingsPlans, type SavingsPlan } from "@/server/db/schema";
 import { getPoolSettings } from "@/server/queries/pool-settings";
@@ -37,7 +37,7 @@ export async function createSavingsPlan(input: Actor & { userId: string; amountC
     const code = generateReference("SP");
     const [plan] = await tx.insert(savingsPlans).values({
       accountId: account.id, amountCents: input.amountCents, dayOfMonth: input.dayOfMonth, code,
-      reference: paymentReference(target, code), depositAccountId: target.id, startsOn: nextExecutionDate(input.dayOfMonth, todayIsoDate()),
+      reference: paymentReference(target, code), depositAccountId: target.id, startsOn: firstExecutionDate(input.dayOfMonth, todayIsoDate()),
     }).returning();
     await recordAudit(tx, {
       actorUserId: input.userId, action: "savings_plan.created", entityType: "savings_plan", entityId: plan.id,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOverdue, nextExecutionDate, nextExpectedDate, SAVINGS_DAYS, savingsFeeCents } from "./savings-plans";
+import { firstExecutionDate, isOverdue, nextExecutionDate, nextExpectedDate, SAVINGS_DAYS, savingsFeeCents } from "./savings-plans";
 
 describe("savings plan dates", () => {
   it("offers only days that exist in every month", () => {
@@ -27,8 +27,18 @@ describe("savings plan dates", () => {
     expect(savingsFeeCents(100_000)).toBe(0);
   });
 
-  it("calls a payment late only after a few days' grace", () => {
-    expect(isOverdue("2026-12-05", "2026-12-09")).toBe(false);
-    expect(isOverdue("2026-12-05", "2026-12-10")).toBe(true);
+  it("calls a payment late only after a few days' grace, enough for Easter and Christmas", () => {
+    expect(isOverdue("2026-12-05", "2026-12-10")).toBe(false);
+    expect(isOverdue("2026-12-05", "2026-12-11")).toBe(true);
+    // Due Good Friday 2027 (26 March): executed Tuesday 30 March, credited Wednesday 31 March, which is not late yet.
+    expect(isOverdue("2027-03-26", "2027-03-31")).toBe(false);
+  });
+
+  it("never sets up a first execution for today or tomorrow: banks need notice", () => {
+    expect(firstExecutionDate(9, "2026-12-09")).toBe("2027-01-09");
+    expect(firstExecutionDate(10, "2026-12-09")).toBe("2027-01-10");
+    expect(firstExecutionDate(11, "2026-12-09")).toBe("2026-12-11");
+    expect(firstExecutionDate(1, "2026-12-30")).toBe("2027-01-01");
+    expect(firstExecutionDate(1, "2026-12-31")).toBe("2027-02-01");
   });
 });

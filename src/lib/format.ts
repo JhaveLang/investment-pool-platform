@@ -29,6 +29,8 @@ export type Formatter = {
   monthShort: (isoMonth: string) => string;
   /** Calendar date string "2026-09-26" → "26.09." (de) / "26 Sep" (en), for compact lists */
   dayMonth: (isoDate: string) => string;
+  /** Calendar date string "2026-12-01" → "1. Dezember" (de) / "1 December" (en), e.g. for a balance on a month's first */
+  dayMonthName: (isoDate: string) => string;
   /** Signed rate in parts per million: 23500 → "+2,35 %" (de) / "+2.35%" (en) */
   rate: (ratePpm: number) => string;
   /** Plain percentage: 2 → "2 %" (de) / "2%" (en) */
@@ -76,6 +78,7 @@ function createFormatter(locale: Locale): Formatter {
   const calendarDateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium", timeZone: "UTC" });
   const monthFormat = new Intl.DateTimeFormat(intlLocale, { month: "long", year: "numeric", timeZone: "UTC" });
   const monthShortFormat = new Intl.DateTimeFormat(intlLocale, { month: "short", year: "numeric", timeZone: "UTC" });
+  const dayMonthNameFormat = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "long", timeZone: "UTC" });
   const dayMonthFormat = new Intl.DateTimeFormat(intlLocale, {
     day: "2-digit",
     month: locale === "de" ? "2-digit" : "short",
@@ -103,6 +106,7 @@ function createFormatter(locale: Locale): Formatter {
     month: (isoMonth) => monthFormat.format(calendarToUtcDate(isoMonth)),
     monthShort: (isoMonth) => monthShortFormat.format(calendarToUtcDate(isoMonth)),
     dayMonth: (isoDate) => dayMonthFormat.format(calendarToUtcDate(isoDate)),
+    dayMonthName: (isoDate) => dayMonthNameFormat.format(calendarToUtcDate(isoDate)),
     rate: (ratePpm) => rateFormat.format(ratePpm / 1_000_000),
     percent: (value) => percentFormat.format(value / 100),
   };
