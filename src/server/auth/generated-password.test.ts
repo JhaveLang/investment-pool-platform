@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GENERATED_PASSWORD_ALPHABET, generatePassword } from "./generated-password";
+import { ACCESS_PASSWORD_ALPHABET, GENERATED_PASSWORD_ALPHABET, generateAccessPassword, generatePassword } from "./generated-password";
 
 describe("generatePassword", () => {
   it("returns three groups of four unambiguous characters", () => {
@@ -21,5 +21,21 @@ describe("generatePassword", () => {
   it("produces a different password each time", () => {
     const passwords = new Set(Array.from({ length: 500 }, () => generatePassword()));
     expect(passwords.size).toBe(500);
+  });
+});
+
+describe("generateAccessPassword", () => {
+  it("creates ten capital letters and digits, always both, without look-alikes", () => {
+    const seen = new Set<string>();
+    for (let index = 0; index < 500; index++) {
+      const password = generateAccessPassword();
+      expect(password).toMatch(/^[A-Z2-9]{10}$/);
+      expect(password).toMatch(/[A-Z]/);
+      expect(password).toMatch(/\d/);
+      expect(password).not.toMatch(/[01OI]/);
+      seen.add(password);
+    }
+    expect(seen.size).toBe(500);
+    expect(ACCESS_PASSWORD_ALPHABET).toHaveLength(32);
   });
 });

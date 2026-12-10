@@ -12,3 +12,17 @@ export function generatePassword(groups = 3, groupLength = 4): string {
     Array.from({ length: groupLength }, () => GENERATED_PASSWORD_ALPHABET[randomInt(GENERATED_PASSWORD_ALPHABET.length)]).join(""),
   ).join("-");
 }
+
+/** Capital letters and digits only, as the go-live email promises ("Große Buchstaben und Zahlen"); no 0/O or 1/I. */
+export const ACCESS_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/**
+ * A random first password for the go-live email, e.g. `K7RM4QX9TP`: ten characters (50 bits) from a cryptographically
+ * secure source, always with both letters and digits, and no separators so it can be typed as one word.
+ */
+export function generateAccessPassword(length = 10): string {
+  for (;;) {
+    const password = Array.from({ length }, () => ACCESS_PASSWORD_ALPHABET[randomInt(ACCESS_PASSWORD_ALPHABET.length)]).join("");
+    if (/[A-Z]/.test(password) && /\d/.test(password)) return password;
+  }
+}

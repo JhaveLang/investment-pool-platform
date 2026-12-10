@@ -41,7 +41,7 @@ const settings = z.object({
   from: z.email(),
 });
 
-function getMailTransport() {
+export function getMailTransport() {
   const env = process.env;
   if (!env.SMTP_HOST && !env.ADMIN_NOTIFICATION_EMAIL) return null;
 

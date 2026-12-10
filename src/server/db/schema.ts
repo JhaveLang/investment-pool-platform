@@ -64,6 +64,9 @@ export type AuditAction =
   | "savings_plan.created"
   | "savings_plan.deleted"
   | "savings_plan.order_confirmed"
+  | "invitation.credentials_created"
+  | "invitation.sent"
+  | "invitation.exported"
   | "deposit.reconciled"
   | "deposit.rejected"
   | "withdrawal.requested"
@@ -148,6 +151,28 @@ export const investorStarters = pgTable("investor_starters", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   ciphertext: text("ciphertext").notNull(),
 });
+
+/**
+ * The go-live email with each investor's sign-in details. The password itself lives only as the encrypted starter
+ * (`investor_starters`), which the database removes on first sign-in, a password change or deactivation.
+ */
+export const investorInvitations = pgTable(
+  "investor_invitations",
+  {
+    userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+    /** When the random first password for the email was created. */
+    credentialsCreatedAt: timestamp("credentials_created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Set while a send run delivers the email; a claim older than a few minutes (an aborted run) may be taken again. */
+    sendingAt: timestamp("sending_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    sentTo: varchar("sent_to", { length: 255 }),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: varchar("last_error", { length: 120 }),
+  },
+  (table) => [index("investor_invitations_sent_at_idx").on(table.sentAt)],
+);
+
+export type InvestorInvitation = typeof investorInvitations.$inferSelect;
 
 export const sessions = pgTable(
   "sessions",

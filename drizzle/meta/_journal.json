@@ -281,6 +281,13 @@
       "when": 1796805432302,
       "tag": "0039_savings_order_confirmed",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796883577093,
+      "tag": "0040_investor_invitations",
+      "breakpoints": true
     }
   ]
 }

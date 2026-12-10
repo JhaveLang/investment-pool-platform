@@ -1,4 +1,5 @@
 import Form from "next/form";
+import Link from "@/components/ui/navigation-link";
 import { InvestorCodeEditor, InvestorCodeSaveBar } from "@/components/admin/investor-code-editor";
 import { CreateInvestorButton } from "@/components/admin/create-investor-button";
 import { InvestorTable } from "@/components/admin/investor-table";
@@ -7,6 +8,7 @@ import { StatusFilter } from "@/components/admin/status-filter";
 import { AutoSubmitSelect } from "@/components/ui/auto-submit-select";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Icon } from "@/components/ui/icon";
 import { inputStyles } from "@/components/ui/form-field";
 import { LiveSearchInput } from "@/components/ui/live-search-input";
 import { PageHeader } from "@/components/ui/page-header";
@@ -98,6 +100,10 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
               defaultTo={exportTo}
               hidden={{ status: explicitStatus ? status : undefined, q: search }}
             />
+            <Link href="/admin/investors/access" className={buttonStyles({ variant: "secondary" })}>
+              <Icon name="send" className="size-4" />
+              {messages.invitations.open}
+            </Link>
             <CreateInvestorButton initiallyOpen={firstParam(params.new) === "1"} />
           </>
         }
