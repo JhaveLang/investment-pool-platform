@@ -15,13 +15,13 @@ import {
 import { DomainError } from "@/lib/errors";
 import { getSchemas } from "@/lib/validation";
 import { rateLimitedState, toErrorState } from "@/server/action-errors";
-import { generatePassword } from "@/server/auth/generated-password";
 import { requireAdmin, requireUser } from "@/server/auth/guards";
 import { getCurrentSessionId } from "@/server/auth/session";
 import { consumeRateLimits, rateLimitRules } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
 import {
   changeOwnPassword,
+  issueInvestorPassword,
   setInvestorPassword,
   setInvestorStatus,
   updateInvestorCodes,
@@ -262,8 +262,9 @@ export type GeneratedPasswordResult = { status: "success"; password: string; sto
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Admin creates a random starting password for an investor (e.g. to hand out sign-in details). Like a typed reset it
- * replaces any current password and signs the investor out everywhere. Only the encrypted starter survives closing the popup until sign-in.
+ * Admin creates an investor's starting password in the team's pattern (investor ID + running number, e.g. 01AB02007),
+ * e.g. to hand out sign-in details. Like a typed reset it replaces any current password and signs the investor out
+ * everywhere. Only the encrypted starter survives closing the popup until sign-in.
  */
 export async function createInvestorPasswordAction(userId: string): Promise<GeneratedPasswordResult> {
   const admin = await requireAdmin();
@@ -271,16 +272,15 @@ export async function createInvestorPasswordAction(userId: string): Promise<Gene
   if (!UUID_PATTERN.test(userId)) {
     return { status: "error", message: messages.errors.validation };
   }
-  const password = generatePassword();
-  let stored;
+  let issued;
   try {
-    stored = await setInvestorPassword({ adminId: admin.id, userId, newPassword: password, ipAddress: await getClientIp() });
+    issued = await issueInvestorPassword({ adminId: admin.id, userId, ipAddress: await getClientIp() });
   } catch (error) {
     const failure = toErrorState(error, messages);
     return { status: "error", message: failure.status === "error" ? failure.message : messages.errors.generic };
   }
   revalidatePath("/admin/investors", "layout");
-  return { status: "success", password, stored };
+  return { status: "success", password: issued.password, stored: issued.stored };
 }
 
 /** Admin deactivates an investor (no sign-in, signed out everywhere) or activates them again. */

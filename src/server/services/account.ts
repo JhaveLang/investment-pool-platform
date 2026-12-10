@@ -1,11 +1,12 @@
 import "server-only";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { DomainError } from "@/lib/errors";
-import { saveStarter } from "./investor-starters";
+import { nextRunningNumber, saveStarter } from "./investor-starters";
+import { accessPassword } from "@/server/auth/generated-password";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { getDb } from "@/server/db/client";
 import { INVESTOR_CODE_CONSTRAINT, isUniqueViolation } from "@/server/db/errors";
-import { sessions, users } from "@/server/db/schema";
+import { investorInvitations, sessions, users } from "@/server/db/schema";
 import { findPendingApplication, lockRegistrationEmail } from "./auth";
 import { recordAudit } from "./audit";
 
@@ -270,6 +271,44 @@ export async function setInvestorPassword(input: SetInvestorPasswordInput) {
       ipAddress: input.ipAddress,
     });
     return saveStarter(tx, input.userId, passwordHash, input.newPassword);
+  });
+}
+
+/**
+ * Admin creates an investor's first password in the team's pattern (investor ID + the next running number, e.g.
+ * 01AB02007), replacing any current one and signing the investor out everywhere. It also counts as the investor's
+ * sign-in details on the Online-Zugang page, so creating them there won't replace it; an email sent earlier had the old
+ * password, so it can be sent again.
+ */
+export async function issueInvestorPassword(input: { adminId: string; userId: string; ipAddress: string | null }) {
+  return getDb().transaction(async (tx) => {
+    const [investor] = await tx
+      .select({ fullName: users.fullName, investorCode: users.investorCode })
+      .from(users)
+      .where(and(eq(users.id, input.userId), eq(users.role, "investor"), isNull(users.deactivatedAt)))
+      .for("update")
+      .limit(1);
+    if (!investor?.investorCode) {
+      throw new DomainError("NOT_FOUND");
+    }
+    const password = accessPassword(investor.investorCode, await nextRunningNumber(tx));
+    const passwordHash = await hashPassword(password);
+    await tx.update(users).set({ passwordHash }).where(eq(users.id, input.userId));
+    await tx.delete(sessions).where(eq(sessions.userId, input.userId));
+    await recordAudit(tx, {
+      actorUserId: input.adminId,
+      action: "user.password_reset",
+      entityType: "user",
+      entityId: input.userId,
+      metadata: { investorName: investor.fullName, investorCode: investor.investorCode },
+      ipAddress: input.ipAddress,
+    });
+    const stored = await saveStarter(tx, input.userId, passwordHash, password);
+    await tx.insert(investorInvitations).values({ userId: input.userId }).onConflictDoUpdate({
+      target: investorInvitations.userId,
+      set: { credentialsCreatedAt: sql`now()`, sentAt: null, sentTo: null, sendingAt: null, lastError: null },
+    });
+    return { password, stored };
   });
 }
 

@@ -11,7 +11,7 @@ import { contactEmail } from "@/server/db/contact-email";
 import { auditLogs, investorInvitations, investorStarters, sessions, users } from "@/server/db/schema";
 import { getMailTransport } from "@/server/request-mail";
 import { recordAudit } from "./audit";
-import { saveStarter } from "./investor-starters";
+import { nextRunningNumber, saveStarter } from "./investor-starters";
 
 /** Passwords are hashed in groups, so one request stays well inside the server's time limit. */
 const CREATE_CHUNK = 20;
@@ -131,11 +131,6 @@ async function storePassword(tx: DbTransaction, userId: string, password: string
 
 type Actor = { adminId: string; ipAddress: string | null };
 
-/** The next running number for a first password: 0, 1, 2 … across all runs (a number is never given out twice). */
-async function nextRunningNumber(tx: DbTransaction): Promise<number> {
-  const result = await tx.execute<{ value: string }>(sql`select nextval('access_password_numbers') as value`);
-  return Number(result.rows[0].value);
-}
 
 /**
  * Creates random first passwords for the next group of investors who have none from this step yet and haven't signed
