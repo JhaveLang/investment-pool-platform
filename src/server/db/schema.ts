@@ -10,6 +10,7 @@ import {
   integer,
   jsonb,
   pgEnum,
+  pgSequence,
   pgTable,
   primaryKey,
   text,
@@ -179,6 +180,9 @@ export const investorInvitations = pgTable(
 );
 
 export type InvestorInvitation = typeof investorInvitations.$inferSelect;
+
+/** The running number in first passwords (investor ID + 000, 001, 002 …); never reused, even after a rollback. */
+export const accessPasswordNumbers = pgSequence("access_password_numbers", { startWith: 0, minValue: 0, increment: 1 });
 
 export const sessions = pgTable(
   "sessions",

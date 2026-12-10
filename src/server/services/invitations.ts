@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-o
 import { buildCsv } from "@/lib/csv";
 import { todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { INVITATION_DAILY_LIMIT, INVITATION_SUBJECT, invitationMailText, invitationsEndOn } from "@/lib/invitation-mail";
-import { generateAccessPassword } from "@/server/auth/generated-password";
+import { accessPassword } from "@/server/auth/generated-password";
 import { readStarter, starterKeys } from "@/server/auth/password-handoff";
 import { hashPassword } from "@/server/auth/password";
 import { getDb, type DbTransaction } from "@/server/db/client";
@@ -131,6 +131,12 @@ async function storePassword(tx: DbTransaction, userId: string, password: string
 
 type Actor = { adminId: string; ipAddress: string | null };
 
+/** The next running number for a first password: 0, 1, 2 … across all runs (a number is never given out twice). */
+async function nextRunningNumber(tx: DbTransaction): Promise<number> {
+  const result = await tx.execute<{ value: string }>(sql`select nextval('access_password_numbers') as value`);
+  return Number(result.rows[0].value);
+}
+
 /**
  * Creates random first passwords for the next group of investors who have none from this step yet and haven't signed
  * in. Replaces any older, never used password. Returns how many were created and how many are still missing.
@@ -145,15 +151,10 @@ export async function createMissingCredentials({ adminId, ipAddress }: Actor): P
     .where(missing)
     .orderBy(asc(users.investorCode))
     .limit(CREATE_CHUNK);
-  // Hashing is the slow part (scrypt); Node runs these on its thread pool, in parallel.
-  const prepared = await Promise.all(candidates.map(async (candidate) => {
-    const password = generateAccessPassword();
-    return { ...candidate, password, passwordHash: await hashPassword(password) };
-  }));
-
   const created = await getDb().transaction(async (tx) => {
     const codes: string[] = [];
-    for (const investor of prepared) {
+    // In ID order, so the running numbers follow the investor IDs.
+    for (const investor of candidates) {
       const [claimed] = await tx.insert(investorInvitations).values({ userId: investor.id })
         .onConflictDoNothing().returning({ userId: investorInvitations.userId });
       if (!claimed) continue; // Another run took this investor first.
@@ -162,7 +163,8 @@ export async function createMissingCredentials({ adminId, ipAddress }: Actor): P
         await tx.delete(investorInvitations).where(eq(investorInvitations.userId, investor.id));
         continue;
       }
-      await storePassword(tx, investor.id, investor.password, investor.passwordHash);
+      const password = accessPassword(investor.investorCode ?? "", await nextRunningNumber(tx));
+      await storePassword(tx, investor.id, password, await hashPassword(password));
       codes.push(investor.investorCode ?? "");
     }
     if (codes.length > 0) {
@@ -179,11 +181,11 @@ export async function createMissingCredentials({ adminId, ipAddress }: Actor): P
 /** A new first password for one investor (e.g. the test account, or a lost email). The email can then be sent again. */
 export async function renewCredentials({ adminId, ipAddress, userId }: Actor & { userId: string }) {
   assertKey();
-  const password = generateAccessPassword();
-  const passwordHash = await hashPassword(password);
   await getDb().transaction(async (tx) => {
     const [investor] = await tx.select({ code: users.investorCode }).from(users).where(and(eq(users.id, userId), activeInvestor)).for("update");
     if (!investor) throw new InvitationError("NOT_FOUND");
+    const password = accessPassword(investor.code ?? "", await nextRunningNumber(tx));
+    const passwordHash = await hashPassword(password);
     await tx.insert(investorInvitations).values({ userId })
       .onConflictDoUpdate({ target: investorInvitations.userId, set: { credentialsCreatedAt: sql`now()`, sentAt: null, sentTo: null, sendingAt: null, lastError: null } });
     await storePassword(tx, userId, password, passwordHash);

@@ -1438,8 +1438,8 @@ export const de = {
     createTitle: "1. Zugangsdaten erzeugen",
     createText: (count: number) =>
       count === 0
-        ? "Alle Anleger, die sich noch nicht angemeldet haben, haben ein zufälliges Passwort."
-        : `${count} Anleger haben noch kein zufälliges Passwort. Ältere, nie benutzte Passwörter werden dabei ersetzt.`,
+        ? "Alle Anleger, die sich noch nicht angemeldet haben, haben ihr Passwort (Anleger-ID + fortlaufende Nummer ab 000)."
+        : `${count} Anleger haben noch kein Passwort aus Anleger-ID + fortlaufender Nummer (ab 000). Ältere, nie benutzte Passwörter werden dabei ersetzt.`,
     create: "Zugangsdaten erzeugen",
     creating: (done: number, total: number) => `Wird erzeugt … ${done} / ${total}`,
     created: (count: number) => `${count} Zugangsdaten erzeugt.`,

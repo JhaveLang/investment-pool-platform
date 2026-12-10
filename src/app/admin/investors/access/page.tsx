@@ -11,7 +11,7 @@ import { getInvitationOverview, invitationDates } from "@/server/services/invita
 export const generateMetadata = pageMetadata((messages) => messages.invitations.title);
 
 /** Example values for the preview; each real email gets the investor's own. */
-const SAMPLE = { investorCode: "01AB02", password: "K7RM4QX9TP" };
+const SAMPLE = { investorCode: "01AB02", password: "01AB02123" };
 
 export default async function InvestorAccessPage() {
   await requireAdmin();

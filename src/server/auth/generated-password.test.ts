@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCESS_PASSWORD_ALPHABET, GENERATED_PASSWORD_ALPHABET, generateAccessPassword, generatePassword } from "./generated-password";
+import { GENERATED_PASSWORD_ALPHABET, accessPassword, generatePassword } from "./generated-password";
 
 describe("generatePassword", () => {
   it("returns three groups of four unambiguous characters", () => {
@@ -24,18 +24,11 @@ describe("generatePassword", () => {
   });
 });
 
-describe("generateAccessPassword", () => {
-  it("creates ten capital letters and digits, always both, without look-alikes", () => {
-    const seen = new Set<string>();
-    for (let index = 0; index < 500; index++) {
-      const password = generateAccessPassword();
-      expect(password).toMatch(/^[A-Z2-9]{10}$/);
-      expect(password).toMatch(/[A-Z]/);
-      expect(password).toMatch(/\d/);
-      expect(password).not.toMatch(/[01OI]/);
-      seen.add(password);
-    }
-    expect(seen.size).toBe(500);
-    expect(ACCESS_PASSWORD_ALPHABET).toHaveLength(32);
+describe("accessPassword", () => {
+  it("is the investor ID followed by a three-digit running number", () => {
+    expect(accessPassword("01AB02", 0)).toBe("01AB02000");
+    expect(accessPassword("01ab03", 1)).toBe("01AB03001");
+    expect(accessPassword("09MK04", 123)).toBe("09MK04123");
+    expect(accessPassword("09MK04", 1000)).toBe("09MK041000");
   });
 });

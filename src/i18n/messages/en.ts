@@ -1423,8 +1423,8 @@ export const en: Messages = {
     createTitle: "1. Create sign-in details",
     createText: (count: number) =>
       count === 0
-        ? "Every investor who hasn't signed in yet has a random password."
-        : `${count} investors don't have a random password yet. Older, never used passwords are replaced.`,
+        ? "Every investor who hasn't signed in yet has their password (investor ID + running number from 000)."
+        : `${count} investors don't have a password from investor ID + running number (from 000) yet. Older, never used passwords are replaced.`,
     create: "Create sign-in details",
     creating: (done: number, total: number) => `Creating … ${done} / ${total}`,
     created: (count: number) => `${count} sign-in details created.`,
