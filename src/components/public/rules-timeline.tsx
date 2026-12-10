@@ -26,7 +26,7 @@ export function RulesTimeline({ days }: { days: AccrualDay[] }) {
         </span>
       </figcaption>
       <div className="relative my-2 rounded focus-within:outline-2 focus-within:outline-accent-400">
-        <AccrualPlot days={days} selectedDay={selectedDay} />
+        <AccrualPlot days={days} selectedDay={selectedDay} labels={{ day: text.selectedDay, earning: text.earningDays }} />
         <input
           id="accrual-day"
           type="range"
