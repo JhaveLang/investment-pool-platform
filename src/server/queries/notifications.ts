@@ -1,4 +1,5 @@
 import "server-only";
+import { contactEmail } from "@/server/db/contact-email";
 import { and, desc, eq, gt, inArray, max, sql, type SQL } from "drizzle-orm";
 import {
   ADMIN_NOTIFICATION_TYPES,
@@ -97,7 +98,7 @@ async function selectInvestorNotifications(filter: SQL, limit: number): Promise<
         action: auditLogs.action,
         createdAt: auditLogs.createdAt,
         userId: accounts.userId,
-        email: users.email,
+        email: contactEmail,
         investorCode: users.investorCode,
         depositReference: deposits.reference,
         creditedCents: sql<number | null>`${deposits.amountCents} - ${deposits.feeCents}`.mapWith(Number),
@@ -120,7 +121,7 @@ async function selectInvestorNotifications(filter: SQL, limit: number): Promise<
         id: auditLogs.id,
         createdAt: auditLogs.createdAt,
         userId: accounts.userId,
-        email: users.email,
+        email: contactEmail,
         investorCode: users.investorCode,
         month: sql<string>`to_char(${returnPeriods.periodStart}, 'YYYY-MM')`,
         returnCents: ledgerEntries.amountCents,

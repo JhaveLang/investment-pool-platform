@@ -80,7 +80,7 @@ export default async function AdminInvestorViewPage({ params, searchParams }: Pa
       </Link>
       <PageHeader
         title={investor.fullName}
-        description={[`${messages.columns.investorId} ${investor.investorCode}`, investor.email, !investor.loginReady && messages.auth.pendingSetup].filter(Boolean).join(" · ")}
+        description={[`${messages.columns.investorId} ${investor.investorCode}`, investor.email ?? (investor.sharedEmail && messages.admin.investorDetail.sharedEmailShort(investor.sharedEmail)), !investor.loginReady && messages.auth.pendingSetup].filter(Boolean).join(" · ")}
         actions={
           <>
             {investor.deactivatedAt ? <Badge>{messages.investorStatus.deactivated}</Badge> : null}

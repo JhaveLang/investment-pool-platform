@@ -46,7 +46,7 @@ export default async function AdminInvestorEditPage({ params }: PageProps<"/admi
       </Link>
       <PageHeader
         title={text.editTitle(investor.fullName)}
-        description={[`${messages.columns.investorId} ${investor.investorCode}`, investor.email, !investor.loginReady && messages.auth.pendingSetup].filter(Boolean).join(" · ")}
+        description={[`${messages.columns.investorId} ${investor.investorCode}`, investor.email ?? (investor.sharedEmail && text.sharedEmailShort(investor.sharedEmail)), !investor.loginReady && messages.auth.pendingSetup].filter(Boolean).join(" · ")}
         actions={deactivatedOn === null ? null : <Badge>{messages.investorStatus.deactivated}</Badge>}
       />
       <div className="grid gap-4 lg:gap-6 wide:grid-cols-[440px_minmax(0,1fr)] wide:items-start">
@@ -75,6 +75,7 @@ export default async function AdminInvestorEditPage({ params }: PageProps<"/admi
                 action={updateInvestorAction.bind(null, investor.id)}
                 fullName={investor.fullName}
                 email={investor.email}
+                sharedEmail={investor.sharedEmail}
                 investorCode={investor.investorCode}
               />
             </CardContent>

@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "shared_email" varchar(255);--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_one_email_kind" CHECK ("users"."email" IS NULL OR "users"."shared_email" IS NULL);

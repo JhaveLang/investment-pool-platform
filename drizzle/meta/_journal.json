@@ -288,6 +288,13 @@
       "when": 1796883577093,
       "tag": "0040_investor_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796886025155,
+      "tag": "0041_shared_email",
+      "breakpoints": true
     }
   ]
 }

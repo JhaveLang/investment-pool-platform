@@ -106,11 +106,16 @@ export async function sendRegistrationMail(eventId: number): Promise<void> {
   await deliver(transport, team, subject, describeRegistration(registration, de.notifications), eventId);
 }
 
+/** Where an investor's emails go: their own address, or the one they share with another account. */
+function mailbox(investor: { email: string | null; sharedEmail?: string | null }): string | null {
+  return investor.email ?? investor.sharedEmail ?? null;
+}
+
 /** Called only after a new deposit or withdrawal has committed. */
 export async function sendRequestMail(
   kind: "deposit" | "withdrawal",
   request: RequestSummary,
-  investor: Pick<SessionUser, "fullName" | "email" | "investorCode">,
+  investor: Pick<SessionUser, "fullName" | "email" | "sharedEmail" | "investorCode">,
 ): Promise<void> {
   const transport = getMailTransport();
   if (!transport) return;
@@ -128,7 +133,7 @@ export async function sendRequestMail(
     deposit ? `Gutschrift nach Bestätigung: ${format.currency(amountCents - feeCents)}`
       : `Gesamtbelastung bei Freigabe: ${format.currency(amountCents + feeCents)}`,
   ];
-  const lines = [title, `Anleger: ${investor.fullName} (${investor.email ?? "keine E-Mail-Adresse hinterlegt"})`, ...details];
+  const lines = [title, `Anleger: ${investor.fullName} (${mailbox(investor) ?? "keine E-Mail-Adresse hinterlegt"})`, ...details];
   if (!deposit) {
     lines.push(`Auszahlung fällig bis: ${format.calendarDate(payoutDeadline(formatIsoDate(createdAt)))}`);
   }
@@ -149,9 +154,10 @@ export async function sendRequestMail(
     investorSignoff,
   ];
   const team = adminRecipients();
-  // Investors who sign in by investor ID only have no address for a receipt; the team is still notified.
-  const deliveries = investor.email
-    ? [deliver(transport, [investor.email], `${receiptTitle} · ${reference}`, receipt.join("\n"), reference)]
+  // Investors without any address get no receipt; the team is still notified.
+  const address = mailbox(investor);
+  const deliveries = address
+    ? [deliver(transport, [address], `${receiptTitle} · ${reference}`, receipt.join("\n"), reference)]
     : [];
   if (team.length) {
     deliveries.push(deliver(transport, team, `${title} · ${reference}`, lines.join("\n"), reference));
@@ -261,11 +267,12 @@ export async function sendTransferReceipts(receipt: {
  */
 export async function sendPaymentMethodMail(change: {
   kind: "added" | "removed";
-  investor: { email: string | null; fullName: string; investorCode: string | null };
+  investor: { email: string | null; sharedEmail?: string | null; fullName: string; investorCode: string | null };
   method: { method: "bank_transfer" | "crypto" | "exchange"; asset: string | null; destination: string };
 }): Promise<void> {
   const transport = getMailTransport();
-  if (!transport || !change.investor.email) return;
+  const address = mailbox(change.investor);
+  if (!transport || !address) return;
   const added = change.kind === "added";
   const title = added ? "Neue Auszahlungsmethode gespeichert" : "Auszahlungsmethode entfernt";
   const body = [
@@ -284,7 +291,7 @@ export async function sendPaymentMethodMail(change: {
     "",
     investorSignoff,
   ];
-  await deliver(transport, [change.investor.email], title, body.join("\n"), `payment-method:${change.kind}`);
+  await deliver(transport, [address], title, body.join("\n"), `payment-method:${change.kind}`);
 }
 
 const DEPOSIT_ACCOUNT_ACTIONS = {

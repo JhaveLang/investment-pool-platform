@@ -135,6 +135,7 @@ export async function updateInvestorAction(
   const values = {
     fullName: readFormText(formData, "fullName"),
     email: readFormText(formData, "email"),
+    sharedEmail: readFormText(formData, "sharedEmail"),
     investorCode: readFormText(formData, "investorCode"),
   };
   const parsed = getSchemas(locale).adminUpdateInvestorSchema.safeParse({ userId, ...values });
@@ -148,6 +149,7 @@ export async function updateInvestorAction(
       userId: parsed.data.userId,
       fullName: parsed.data.fullName,
       email: parsed.data.email,
+      sharedEmail: parsed.data.sharedEmail,
       investorCode: parsed.data.investorCode,
       ipAddress: await getClientIp(),
     });

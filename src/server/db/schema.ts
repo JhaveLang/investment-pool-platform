@@ -127,6 +127,11 @@ export const users = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     email: varchar("email", { length: 255 }).unique(),
+    /**
+     * An address this investor shares with another account (a spouse, a partner, their own second account). Emails go
+     * there; it is never a login name, so the investor signs in with the investor ID. Only for accounts without `email`.
+     */
+    sharedEmail: varchar("shared_email", { length: 255 }),
     /** Public investor ID like 01GR01 or INV-0042, editable by the admin; null only for non-investors. */
     investorCode: varchar("investor_code", { length: 20 }).unique("users_investor_code_unique"),
     passwordHash: text("password_hash"),
@@ -143,6 +148,7 @@ export const users = pgTable(
     check("users_investor_code_required", sql`${table.role} <> 'investor' OR ${table.investorCode} IS NOT NULL`),
     check("users_admin_credentials", sql`${table.role} <> 'admin' OR (${table.email} IS NOT NULL AND ${table.passwordHash} IS NOT NULL)`),
     check("users_only_investors_deactivated", sql`${table.role} = 'investor' OR ${table.deactivatedAt} IS NULL`),
+    check("users_one_email_kind", sql`${table.email} IS NULL OR ${table.sharedEmail} IS NULL`),
   ],
 );
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { contactEmail } from "@/server/db/contact-email";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { DomainError } from "@/lib/errors";
@@ -20,7 +21,7 @@ async function lockReview(tx: DbTransaction, userId: string) {
 
 async function inspectTransfer(tx: DbTransaction, userId: string, recipientCode: string, amountCents: number) {
   const owners = await tx.select({
-    userId: users.id, accountId: accounts.id, code: users.investorCode, name: users.fullName, email: users.email,
+    userId: users.id, accountId: accounts.id, code: users.investorCode, name: users.fullName, email: contactEmail,
   }).from(users).innerJoin(accounts, eq(accounts.userId, users.id))
     .where(and(eq(users.role, "investor"), isNull(users.deactivatedAt),
       or(eq(users.id, userId), eq(users.investorCode, recipientCode))))

@@ -230,6 +230,8 @@ export type InvestorRow = {
   investorCode: string;
   fullName: string;
   email: string | null;
+  /** An address shared with another account: emails go there, sign-in is with the investor ID. */
+  sharedEmail: string | null;
   balanceCents: number;
   createdAt: Date;
   lastLoginAt: Date | null;
@@ -244,6 +246,7 @@ const investorRowColumns = {
   investorCode: sql<string>`${users.investorCode}`,
   fullName: users.fullName,
   email: users.email,
+  sharedEmail: users.sharedEmail,
   balanceCents: accounts.balanceCents,
   createdAt: users.createdAt,
   lastLoginAt: users.lastLoginAt,
@@ -272,6 +275,7 @@ function investorListFilter({ status, search, period }: InvestorListFilter): SQL
       ? or(
           ilike(users.fullName, searchPattern),
           ilike(users.email, searchPattern),
+          ilike(users.sharedEmail, searchPattern),
           ilike(users.investorCode, toContainsPattern(normalizeInvestorCodeQuery(search ?? ""))),
         )
       : undefined,

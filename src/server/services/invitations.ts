@@ -7,6 +7,7 @@ import { generateAccessPassword } from "@/server/auth/generated-password";
 import { readStarter, starterKeys } from "@/server/auth/password-handoff";
 import { hashPassword } from "@/server/auth/password";
 import { getDb, type DbTransaction } from "@/server/db/client";
+import { contactEmail } from "@/server/db/contact-email";
 import { auditLogs, investorInvitations, investorStarters, sessions, users } from "@/server/db/schema";
 import { getMailTransport } from "@/server/request-mail";
 import { recordAudit } from "./audit";
@@ -46,6 +47,8 @@ export type InvitationRow = {
   investorCode: string;
   fullName: string;
   email: string | null;
+  /** The address is shared with another account (the investor signs in with the ID). */
+  shared: boolean;
   status: InvitationStatus;
   sentAt: Date | null;
   lastError: string | null;
@@ -62,8 +65,9 @@ function statusOf(row: { lastLoginAt: Date | null; hasInvitation: boolean; hasSt
 async function loadRows() {
   return getDb()
     .select({
-      userId: users.id, investorCode: users.investorCode, fullName: users.fullName, email: users.email, lastLoginAt: users.lastLoginAt,
+      userId: users.id, investorCode: users.investorCode, fullName: users.fullName, email: contactEmail, lastLoginAt: users.lastLoginAt,
       passwordHash: users.passwordHash, hasInvitation: sql<boolean>`${investorInvitations.userId} is not null`,
+      shared: sql<boolean>`${users.email} is null and ${users.sharedEmail} is not null`,
       ciphertext: investorStarters.ciphertext, sentAt: investorInvitations.sentAt, lastError: investorInvitations.lastError,
     })
     .from(users)
@@ -93,7 +97,7 @@ export type InvitationOverview = {
 export async function getInvitationOverview(): Promise<InvitationOverview> {
   const [loaded, today] = await Promise.all([loadRows(), sentToday(getDb())]);
   const rows = loaded.map((row) => ({
-    userId: row.userId, investorCode: row.investorCode ?? "", fullName: row.fullName, email: row.email, sentAt: row.sentAt, lastError: row.lastError,
+    userId: row.userId, investorCode: row.investorCode ?? "", fullName: row.fullName, email: row.email, shared: row.shared, sentAt: row.sentAt, lastError: row.lastError,
     status: statusOf({ ...row, hasStarter: row.ciphertext !== null && row.passwordHash !== null }),
   }));
   const counts = { signed_in: 0, no_credentials: 0, no_email: 0, error: 0, sent: 0, ready: 0 };
@@ -256,7 +260,7 @@ async function remainingToSend(): Promise<number> {
   const [row] = await getDb().select({ count: sql<number>`count(*)::int` }).from(investorInvitations)
     .innerJoin(users, eq(users.id, investorInvitations.userId))
     .innerJoin(investorStarters, eq(investorStarters.userId, users.id))
-    .where(and(awaitingAccess, isNotNull(users.email), isNull(investorInvitations.sentAt), isNull(investorInvitations.lastError)));
+    .where(and(awaitingAccess, isNotNull(contactEmail), isNull(investorInvitations.sentAt), isNull(investorInvitations.lastError)));
   return row?.count ?? 0;
 }
 
@@ -272,11 +276,11 @@ export async function sendNextInvitations(actor: Actor): Promise<SendResult> {
     const room = Math.min(SEND_CHUNK, dailyLimit() - (await sentToday(tx)));
     if (room <= 0) return [];
     const next = await tx
-      .select({ userId: users.id, investorCode: users.investorCode, fullName: users.fullName, email: users.email, passwordHash: users.passwordHash, ciphertext: investorStarters.ciphertext })
+      .select({ userId: users.id, investorCode: users.investorCode, fullName: users.fullName, email: contactEmail, passwordHash: users.passwordHash, ciphertext: investorStarters.ciphertext })
       .from(investorInvitations)
       .innerJoin(users, eq(users.id, investorInvitations.userId))
       .innerJoin(investorStarters, eq(investorStarters.userId, users.id))
-      .where(and(awaitingAccess, isNotNull(users.email), isNull(investorInvitations.sentAt), isNull(investorInvitations.lastError),
+      .where(and(awaitingAccess, isNotNull(contactEmail), isNull(investorInvitations.sentAt), isNull(investorInvitations.lastError),
         or(isNull(investorInvitations.sendingAt), lt(investorInvitations.sendingAt, STALE_CLAIM))))
       .orderBy(asc(users.investorCode))
       .limit(room)
@@ -300,7 +304,7 @@ export async function sendNextInvitations(actor: Actor): Promise<SendResult> {
 export async function sendInvitationTo(actor: Actor & { userId: string }): Promise<void> {
   const setup = mailSetup();
   const load = () => getDb()
-    .select({ userId: users.id, investorCode: users.investorCode, fullName: users.fullName, email: users.email, passwordHash: users.passwordHash, ciphertext: investorStarters.ciphertext, invited: investorInvitations.userId })
+    .select({ userId: users.id, investorCode: users.investorCode, fullName: users.fullName, email: contactEmail, passwordHash: users.passwordHash, ciphertext: investorStarters.ciphertext, invited: investorInvitations.userId })
     .from(users)
     .leftJoin(investorStarters, eq(investorStarters.userId, users.id))
     .leftJoin(investorInvitations, eq(investorInvitations.userId, users.id))

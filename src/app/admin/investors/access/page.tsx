@@ -39,7 +39,7 @@ export default async function InvestorAccessPage() {
       </div>
       <InvitationPanel
         rows={overview.rows.map((row) => ({
-          userId: row.userId, investorCode: row.investorCode, fullName: row.fullName, email: row.email, status: row.status,
+          userId: row.userId, investorCode: row.investorCode, fullName: row.fullName, email: row.email, shared: row.shared, status: row.status,
           sentOn: row.sentAt ? format.dateTime(row.sentAt) : null, lastError: row.lastError,
         }))}
         counts={overview.counts}

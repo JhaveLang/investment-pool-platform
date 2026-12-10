@@ -13,6 +13,8 @@ export type SessionUser = {
   id: string;
   /** `null` for investors who sign in with their investor ID only. */
   email: string | null;
+  /** An address shared with another account; emails go there when `email` is null. */
+  sharedEmail?: string | null;
   fullName: string;
   investorCode: string | null;
   role: UserRole;
@@ -53,7 +55,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   }
 
   const [sessionUser] = await getDb()
-    .select({ id: users.id, email: users.email, fullName: users.fullName, investorCode: users.investorCode, role: users.role })
+    .select({ id: users.id, email: users.email, sharedEmail: users.sharedEmail, fullName: users.fullName, investorCode: users.investorCode, role: users.role })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
     .where(

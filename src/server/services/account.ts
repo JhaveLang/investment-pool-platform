@@ -80,12 +80,15 @@ type UpdateInvestorProfileInput = {
   adminId: string;
   userId: string;
   fullName: string;
-  email: string;
+  /** The login email (one account only), or null. */
+  email: string | null;
+  /** An address shared with another account, used for emails only; null when the investor has an own email. */
+  sharedEmail: string | null;
   investorCode: string;
   ipAddress: string | null;
 };
 
-type FieldChange = { from: string | null; to: string };
+type FieldChange = { from: string | null; to: string | null };
 
 /**
  * Edits an investor's name, email and investor ID. The ID is only a display code (records reference the user id),
@@ -95,9 +98,9 @@ type FieldChange = { from: string | null; to: string };
 export async function updateInvestorProfile(input: UpdateInvestorProfileInput): Promise<"updated" | "unchanged"> {
   try {
     return await getDb().transaction(async (tx) => {
-      await lockRegistrationEmail(tx, input.email);
+      if (input.email) await lockRegistrationEmail(tx, input.email);
       const [investor] = await tx
-        .select({ fullName: users.fullName, email: users.email, investorCode: users.investorCode })
+        .select({ fullName: users.fullName, email: users.email, sharedEmail: users.sharedEmail, investorCode: users.investorCode })
         .from(users)
         .where(and(eq(users.id, input.userId), eq(users.role, "investor")))
         .for("update")
@@ -106,24 +109,27 @@ export async function updateInvestorProfile(input: UpdateInvestorProfileInput): 
         throw new DomainError("NOT_FOUND");
       }
 
-      const changes: { fullName?: FieldChange; email?: FieldChange; investorCode?: FieldChange } = {};
+      const changes: { fullName?: FieldChange; email?: FieldChange; sharedEmail?: FieldChange; investorCode?: FieldChange } = {};
       if (investor.fullName !== input.fullName) {
         changes.fullName = { from: investor.fullName, to: input.fullName };
       }
       if (investor.email !== input.email) {
-        if (await findPendingApplication(tx, input.email)) throw new DomainError("EMAIL_TAKEN");
+        if (input.email && (await findPendingApplication(tx, input.email))) throw new DomainError("EMAIL_TAKEN");
         changes.email = { from: investor.email, to: input.email };
+      }
+      if (investor.sharedEmail !== input.sharedEmail) {
+        changes.sharedEmail = { from: investor.sharedEmail, to: input.sharedEmail };
       }
       if (investor.investorCode !== input.investorCode) {
         changes.investorCode = { from: investor.investorCode, to: input.investorCode };
       }
-      if (!changes.fullName && !changes.email && !changes.investorCode) {
+      if (!changes.fullName && !changes.email && !changes.sharedEmail && !changes.investorCode) {
         return "unchanged";
       }
 
       await tx
         .update(users)
-        .set({ fullName: input.fullName, email: input.email, investorCode: input.investorCode })
+        .set({ fullName: input.fullName, email: input.email, sharedEmail: input.sharedEmail, investorCode: input.investorCode })
         .where(eq(users.id, input.userId));
       await recordAudit(tx, {
         actorUserId: input.adminId,

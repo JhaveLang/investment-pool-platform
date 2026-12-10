@@ -20,6 +20,7 @@ export type InvitationPanelRow = {
   investorCode: string;
   fullName: string;
   email: string | null;
+  shared: boolean;
   status: InvitationStatus;
   sentOn: string | null;
   lastError: string | null;
@@ -221,7 +222,10 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, preview }: I
                   <span className="font-medium text-fg">{row.fullName}</span>
                   <span className="reference block text-xs text-muted">{row.investorCode}</span>
                 </TableCell>
-                <TableCell className="text-sm break-all text-muted">{row.email ?? "—"}</TableCell>
+                <TableCell className="text-sm break-all text-muted">
+                  {row.email ?? "—"}
+                  {row.shared ? <span className="block text-xs text-subtle">{text.sharedAddress}</span> : null}
+                </TableCell>
                 <TableCell>
                   <Badge tone={STATUS_TONES[row.status]}>{text.status[row.status]}</Badge>
                   {row.sentOn ? <span className="mt-1 block text-xs text-subtle">{text.sentOn(row.sentOn)}</span> : null}

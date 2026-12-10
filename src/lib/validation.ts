@@ -41,6 +41,16 @@ function createSchemas(locale: Locale) {
     .max(255, { error: text.invalidEmail })
     .pipe(z.email({ error: text.invalidEmail }));
 
+  /** An email address, or nothing (an empty field is stored as null). */
+  const optionalEmailSchema = z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(255, { error: text.invalidEmail })
+    .optional()
+    .transform((value) => value || null)
+    .pipe(z.email({ error: text.invalidEmail }).nullable());
+
   const newPasswordSchema = z
     .string()
     .min(10, { error: text.passwordTooShort })
@@ -250,12 +260,23 @@ function createSchemas(locale: Locale) {
         path: ["newPassword"],
       }),
 
-    adminUpdateInvestorSchema: z.object({
-      userId: z.uuid({ error: text.invalidRequest }),
-      fullName: fullNameSchema,
-      email: emailSchema,
-      investorCode: investorCodeSchema,
-    }),
+    /**
+     * The own email is the login name and belongs to one account only. An address another account already has (a spouse,
+     * a partner) goes into `sharedEmail` instead: emails go there and the investor signs in with the ID. One of the two, or none.
+     */
+    adminUpdateInvestorSchema: z
+      .object({
+        userId: z.uuid({ error: text.invalidRequest }),
+        fullName: fullNameSchema,
+        email: optionalEmailSchema,
+        sharedEmail: optionalEmailSchema,
+        investorCode: investorCodeSchema,
+      })
+      .superRefine((values, context) => {
+        if (values.email && values.sharedEmail) {
+          context.addIssue({ code: "custom", path: ["sharedEmail"], message: text.sharedEmailWithOwn });
+        }
+      }),
 
     /** Investor IDs edited in the investor list, saved together; the same new ID twice is marked on both rows. */
     adminInvestorCodesSchema: z

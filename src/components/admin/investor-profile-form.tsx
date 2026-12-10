@@ -12,10 +12,11 @@ type InvestorProfileFormProps = {
   action: (previousState: ActionState, formData: FormData) => Promise<ActionState>;
   fullName: string;
   email: string | null;
+  sharedEmail: string | null;
   investorCode: string | null;
 };
 
-export function InvestorProfileForm({ action, fullName, email, investorCode }: InvestorProfileFormProps) {
+export function InvestorProfileForm({ action, fullName, email, sharedEmail, investorCode }: InvestorProfileFormProps) {
   const text = useMessages();
   const [state, formAction] = useActionState(action, idleActionState);
   const fieldErrors = fieldErrorsOf(state);
@@ -23,7 +24,7 @@ export function InvestorProfileForm({ action, fullName, email, investorCode }: I
 
   return (
     // Keyed on the saved values so the fields pick up what the server stored after a save.
-    <form key={`${investorCode}|${fullName}|${email}`} action={formAction} noValidate className="space-y-5">
+    <form key={`${investorCode}|${fullName}|${email}|${sharedEmail}`} action={formAction} noValidate className="space-y-5">
       <ActionStateAlert state={state} />
       <FormField
         name="investorCode"
@@ -52,8 +53,17 @@ export function InvestorProfileForm({ action, fullName, email, investorCode }: I
         label={text.profile.email}
         autoComplete="off"
         defaultValue={submitted.email ?? email ?? ""}
-        required
+        hint={text.admin.investorDetail.emailHint}
         error={fieldErrors.email}
+      />
+      <FormField
+        name="sharedEmail"
+        type="email"
+        label={text.admin.investorDetail.sharedEmail}
+        autoComplete="off"
+        defaultValue={submitted.sharedEmail ?? sharedEmail ?? ""}
+        hint={text.admin.investorDetail.sharedEmailHint}
+        error={fieldErrors.sharedEmail}
       />
       <div className="flex justify-end">
         <SubmitButton pendingLabel={text.admin.investorDetail.savePending}>

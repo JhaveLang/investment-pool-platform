@@ -270,6 +270,15 @@ describe("adminUpdateInvestorSchema", () => {
   });
   it("rejects a non-uuid user id", () =>
     expect(failedField(adminUpdateInvestorSchema.safeParse({ ...valid, userId: "abc" }))).toBe("userId"));
+  it("takes a shared address instead of an own email (sign-in with the ID), or none at all", () => {
+    const shared = adminUpdateInvestorSchema.safeParse({ ...valid, email: "", sharedEmail: " Mail@Abscheidertechnik.com " });
+    expect(shared.success && shared.data).toMatchObject({ email: null, sharedEmail: "mail@abscheidertechnik.com" });
+    const none = adminUpdateInvestorSchema.safeParse({ ...valid, email: "", sharedEmail: "" });
+    expect(none.success && none.data).toMatchObject({ email: null, sharedEmail: null });
+    expect(failedField(adminUpdateInvestorSchema.safeParse({ ...valid, sharedEmail: "no-address" }))).toBe("sharedEmail");
+  });
+  it("refuses an own email and a shared one together", () =>
+    expect(failedField(adminUpdateInvestorSchema.safeParse({ ...valid, sharedEmail: "other@b.de" }))).toBe("sharedEmail"));
   it("trims and upper-cases the investor ID", () => {
     const result = adminUpdateInvestorSchema.safeParse({ ...valid, investorCode: " 07km42 " });
     expect(result.success && result.data.investorCode).toBe("07KM42");

@@ -7,6 +7,8 @@ export type Profile = {
   accountId: string | null;
   fullName: string;
   email: string | null;
+  /** An address shared with another account (emails go there; sign-in with the investor ID). */
+  sharedEmail: string | null;
   investorCode: string | null;
   role: UserRole;
   createdAt: Date;
@@ -18,6 +20,7 @@ export async function getProfile(userId: string): Promise<Profile | null> {
       accountId: accounts.id,
       fullName: users.fullName,
       email: users.email,
+      sharedEmail: users.sharedEmail,
       investorCode: users.investorCode,
       role: users.role,
       createdAt: users.createdAt,
