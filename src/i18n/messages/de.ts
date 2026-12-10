@@ -841,6 +841,7 @@ export const de = {
       balanceAsOf: (date: string) => `Stand ${date}`,
       kontenNetChange: "Veränderung des Saldos ohne Rendite",
       kontenFullNote: "Sonstiges vollständig",
+      kontenNoteOnly: "Notiz",
       kontenMiscDescription: (name: string) => `${name} · Einträge dieses Monats.`,
       kontenNoDatedEntries: "Keine datierten Einträge für diesen Monat.",
       label: "Monat",

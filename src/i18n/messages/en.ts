@@ -830,6 +830,7 @@ export const en: Messages = {
       balanceAsOf: (date: string) => `As of ${date}`,
       kontenNetChange: "Change in balance without the return",
       kontenFullNote: "Full miscellaneous",
+      kontenNoteOnly: "Note",
       kontenMiscDescription: (name: string) => `${name} · Entries of this month.`,
       kontenNoDatedEntries: "No dated entries for this month.",
       label: "Month",

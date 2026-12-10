@@ -1,5 +1,6 @@
 import { Popup } from "@/components/ui/popup";
 import { buttonStyles } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
 import type { KontenRow } from "@/lib/konten-figures";
@@ -138,7 +139,7 @@ export async function KontenMovements({ row, investorName, periodLabel }: { row:
   const { messages, format } = await getI18n();
   const text = messages.admin.investorMonth;
   const net = row.otherCents || null;
-  if (row.items.length === 0 && net === null) {
+  if (row.items.length === 0 && net === null && !row.notes) {
     return <span className="text-subtle">{messages.common.emptyValue}</span>;
   }
   const hidden = row.items.length - TRIMMED_MOVEMENTS;
@@ -148,7 +149,9 @@ export async function KontenMovements({ row, investorName, periodLabel }: { row:
       description={text.kontenMiscDescription(investorName)}
       triggerLabel={text.showMisc(investorName, periodLabel)}
       triggerClassName={buttonStyles({ variant: "ghost", size: "sm", className: "-mx-1.5 gap-3 px-1.5 text-left font-normal whitespace-nowrap" })}
-      trigger={row.items.length > 0 ? (
+      trigger={row.items.length === 0 && net === null ? (
+        <span className="text-muted underline decoration-dotted underline-offset-2">{text.kontenNoteOnly}</span>
+      ) : row.items.length > 0 ? (
         <>
           {row.items.slice(0, TRIMMED_MOVEMENTS).map((item, index) => (
             <span key={index}>
@@ -162,6 +165,16 @@ export async function KontenMovements({ row, investorName, periodLabel }: { row:
         <span className={cn("amount font-medium", signedTone(net ?? 0))}>{format.signedCurrency(net ?? 0)}</span>
       )}
     >
+      {/* The owner's complete note first, large: it is the original record the month's figures come from. */}
+      {row.notes ? (
+        <section className="mb-4 rounded-xl border border-accent-400/30 bg-raised p-4">
+          <h3 className="label-caps flex items-center gap-1.5 text-accent-400">
+            <Icon name="file" className="size-4" />
+            {text.kontenFullNote}
+          </h3>
+          <p className="mt-2 text-base leading-relaxed font-medium break-words whitespace-pre-line text-fg">{row.notes}</p>
+        </section>
+      ) : null}
       {row.items.length > 0 ? (
         <ul className="divide-y divide-line border-y border-line">
           {row.items.map((item, index) => (
@@ -188,12 +201,6 @@ export async function KontenMovements({ row, investorName, periodLabel }: { row:
           </div>
         ) : null}
       </dl>
-      {row.notes ? (
-        <div className="mt-3 rounded-lg bg-well p-3 text-xs">
-          <p className="font-semibold text-muted">{text.kontenFullNote}</p>
-          <p className="mt-1 break-words text-fg">{row.notes}</p>
-        </div>
-      ) : null}
     </Popup>
   );
 }
