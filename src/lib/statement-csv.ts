@@ -70,9 +70,9 @@ function describeMovements(statement: StatementFigures, text: CsvText, format: F
     .map((movement) => {
       const sign = movement.amountCents > 0 ? "+" : "";
       const open = movement.pending ? ` (${text.pending})` : "";
-      // A partner commission (PV) is listed without its internal reference.
+      // A partner commission (PV) and its corrections are listed without an internal reference.
       const fixedIncome = movement.status !== "booked" ? ""
-        : movement.kind === "partner_commission" ? ` (${text.fixedIncomeEntries[movement.kind]})`
+        : movement.kind === "partner_commission" || movement.kind === "commission_correction" ? ` (${text.fixedIncomeEntries[movement.kind]})`
         : ` (${text.fixedIncomeEntries[movement.kind]} · ${movement.reference})`;
       return `${format.calendarDate(movement.valueDate)}: ${sign}${format.decimal(movement.amountCents)} ${WALLET_CODES[movement.walletType]}${open}${fixedIncome}`;
     });

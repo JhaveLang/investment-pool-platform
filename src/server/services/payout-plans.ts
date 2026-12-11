@@ -47,7 +47,7 @@ export async function bookScheduledPayouts(tx: DbTransaction, period: typeof ret
     if (plan.mode === "rewards") {
       const [reward] = await tx.select({ cents: sql<number>`coalesce(sum(${ledgerEntries.amountCents}),0)`.mapWith(Number) }).from(ledgerEntries)
         .where(and(eq(ledgerEntries.accountId, plan.accountId), sql`(${ledgerEntries.returnPeriodId} = ${period.id}
-          or (${ledgerEntries.entryType} in ('promo_return','partner_commission') and ${berlinDate(ledgerEntries.createdAt)} >= ${period.periodStart}::date and ${berlinDate(ledgerEntries.createdAt)} < ${due}::date))`));
+          or (${ledgerEntries.entryType} in ('promo_return','partner_commission','commission_correction') and ${berlinDate(ledgerEntries.createdAt)} >= ${period.periodStart}::date and ${berlinDate(ledgerEntries.createdAt)} < ${due}::date))`));
       amount = maxWithdrawalPayoutCents(reward.cents, plan.method);
     }
     try {

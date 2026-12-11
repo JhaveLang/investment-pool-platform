@@ -84,7 +84,7 @@ export async function getAccountOverview(userId: string): Promise<AccountOvervie
             Number,
           ),
         returnsCents:
-          sql<number>`coalesce(sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('monthly_return', 'promo_return', 'partner_commission')), 0)`.mapWith(
+          sql<number>`coalesce(sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('monthly_return', 'promo_return', 'partner_commission', 'commission_correction')), 0)`.mapWith(
             Number,
           ),
       })

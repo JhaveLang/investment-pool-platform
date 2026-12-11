@@ -24,13 +24,13 @@ export const depositValueDate = sql<string>`coalesce(${deposits.receivedOn}, ${b
  * day of their deposit or withdrawal, so a cancelled deposit or rejected withdrawal nets to
  * zero. A month's return earns from the first day of the following month (compounding). A partner commission earns
  * from the first day of the month it is paid in (November's, booked in early December, from 1 December), as the team
- * counted it. An opening balance carried over from the Konten page earns from its balance date.
+ * counted it; a correction of it likewise. An opening balance carried over from the Konten page earns from its balance date.
  * Needs the ledger joined with deposits, withdrawals and return periods.
  */
 const accrualStart = sql<string>`case
   when ${ledgerEntries.transferId} is not null then ${berlinDate(ledgerEntries.createdAt)}
   when ${ledgerEntries.openingBalanceId} is not null then ${openingBalances.balanceDate}
-  when ${ledgerEntries.entryType} = 'partner_commission' then date_trunc('month', ${berlinDate(ledgerEntries.createdAt)}::timestamp)
+  when ${ledgerEntries.entryType} in ('partner_commission', 'commission_correction') then date_trunc('month', ${berlinDate(ledgerEntries.createdAt)}::timestamp)
   when ${ledgerEntries.entryType} in ('promo_return', 'promo_principal_return') then date_trunc('month', ${berlinDate(ledgerEntries.createdAt)}::timestamp) + interval '1 month'
   when ${ledgerEntries.entryType} = 'promo_transfer' then ${berlinDate(promoBookings.processedAt)}
   when ${ledgerEntries.returnPeriodId} is not null then (${returnPeriods.periodStart} + interval '1 month')::date

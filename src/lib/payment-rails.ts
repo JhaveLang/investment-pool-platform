@@ -39,6 +39,7 @@ export function ledgerWalletType(kind: LedgerEntryType, method: PaymentMethod | 
     case "promo_transfer":
     case "promo_principal_return":
     case "partner_commission":
+    case "commission_correction":
     case "transfer_in":
     case "transfer_out":
     case "opening_balance":

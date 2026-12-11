@@ -58,6 +58,7 @@ const MOVEMENT_ICONS: Record<WindowMovement["kind"], IconName> = {
   transfer_in: "swap",
   transfer_out: "swap",
   partner_commission: "percent",
+  commission_correction: "percent",
   promo_transfer: "percent",
   promo_principal_return: "percent",
   promo_return: "percent",
@@ -100,6 +101,7 @@ type MovementTab = "all" | "pv" | "deposit" | "withdrawal" | "transfer" | "fixed
 
 const MOVEMENT_TAB: Record<WindowMovement["kind"], Exclude<MovementTab, "all">> = {
   partner_commission: "pv",
+  commission_correction: "pv",
   deposit: "deposit",
   withdrawal: "withdrawal",
   transfer_in: "transfer",

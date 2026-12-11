@@ -44,6 +44,8 @@ export const ledgerEntryTypeEnum = pgEnum("ledger_entry_type", [
   "transfer_out",
   "partner_commission",
   "opening_balance",
+  /** A manual correction of partner commission already booked (± amount); carries no source, the audit log holds why. */
+  "commission_correction",
 ]);
 
 export const paymentMethodEnum = pgEnum("payment_method", PAYMENT_METHODS);
@@ -696,7 +698,8 @@ export const ledgerEntries = pgTable(
     check("ledger_entries_balance_non_negative", sql`${table.balanceAfterCents} >= 0`),
     check(
       "ledger_entries_single_source",
-      sql`num_nonnulls(${table.depositId}, ${table.withdrawalId}, ${table.returnPeriodId}, ${table.promoBookingId}, ${table.transferId}, ${table.rewardEntryId}, ${table.openingBalanceId}) = 1`,
+      // A commission correction has no source row; every other entry has exactly one. (Text compare: see migration 0045.)
+      sql`num_nonnulls(${table.depositId}, ${table.withdrawalId}, ${table.returnPeriodId}, ${table.promoBookingId}, ${table.transferId}, ${table.rewardEntryId}, ${table.openingBalanceId}) = case when ${table.entryType}::text = 'commission_correction' then 0 else 1 end`,
     ),
     uniqueIndex("ledger_commission_once").on(table.rewardEntryId),
     /** An opening balance is booked exactly once. */

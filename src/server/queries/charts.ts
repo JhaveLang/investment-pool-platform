@@ -34,7 +34,7 @@ export async function loadBalanceHistory(accountId?: string): Promise<BalancePoi
       day: sql<string>`to_char(${day}, 'YYYY-MM-DD')`,
       depositedCents: sumOf("'deposit', 'deposit_fee', 'deposit_reversal', 'promo_principal_return', 'transfer_in', 'opening_balance'"),
       withdrawnCents: sumOf("'withdrawal', 'withdrawal_fee', 'withdrawal_reversal', 'promo_transfer', 'transfer_out'"),
-      returnsCents: sumOf("'monthly_return', 'promo_return', 'partner_commission'"),
+      returnsCents: sumOf("'monthly_return', 'promo_return', 'partner_commission', 'commission_correction'"),
     })
     .from(ledgerEntries)
     .where(accountId ? eq(ledgerEntries.accountId, accountId) : undefined)

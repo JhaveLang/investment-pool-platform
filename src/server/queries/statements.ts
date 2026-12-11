@@ -9,7 +9,7 @@ import { berlinDate, depositValueDate } from "./accrual";
 
 export type StatementData = { entries: StatementEntry[]; movements: StatementMovement[] };
 
-const isFixedIncome = inArray(ledgerEntries.entryType, ["promo_transfer", "promo_principal_return", "promo_return", "transfer_in", "transfer_out", "partner_commission", "opening_balance"]);
+const isFixedIncome = inArray(ledgerEntries.entryType, ["promo_transfer", "promo_principal_return", "promo_return", "transfer_in", "transfer_out", "partner_commission", "commission_correction", "opening_balance"]);
 // An opening balance belongs to the day before its balance date, so that month's opening equals it.
 const fixedIncomeDay = sql<string>`case when ${ledgerEntries.entryType} = 'promo_transfer'
   then ${berlinDate(promoBookings.processedAt)}

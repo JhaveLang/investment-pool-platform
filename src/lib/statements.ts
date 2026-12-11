@@ -18,7 +18,7 @@ export type StatementEntry = {
   returnMonth: IsoMonth | null;
 };
 
-export type FixedIncomeMovement = "promo_transfer" | "promo_principal_return" | "promo_return" | "transfer_in" | "transfer_out" | "partner_commission" | "opening_balance";
+export type FixedIncomeMovement = "promo_transfer" | "promo_principal_return" | "promo_return" | "transfer_in" | "transfer_out" | "partner_commission" | "commission_correction" | "opening_balance";
 
 /** A request or fixed-income posting listed under "Sonstiges", with its net effect on the balance. */
 export type StatementMovement = (
