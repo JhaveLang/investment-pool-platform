@@ -39,6 +39,8 @@ type PopupProps = {
   /** Close once a form inside is submitted, e.g. a download that keeps the page open. */
   closeOnSubmit?: boolean;
   size?: keyof typeof sizeStyles;
+  /** A key figure shown in the header's top right, before the close button (on phones at the top of the content). */
+  aside?: ReactNode;
   /** A render function mounts fresh content on each open and receives a way to close the dialog. */
   children: ReactNode | ((close: () => void) => ReactNode);
 };
@@ -58,6 +60,7 @@ export function Popup({
   initiallyOpen = false,
   closeOnSubmit = false,
   size = "md",
+  aside,
   children,
 }: PopupProps) {
   const messages = useMessages();
@@ -116,6 +119,8 @@ export function Popup({
           <h2 id={titleId} className="min-w-0 pt-1 font-display text-xl leading-tight font-bold tracking-tight text-balance text-accent-300">
             {title}
           </h2>
+          <div className="flex shrink-0 items-start gap-4">
+          {aside ? <div className="hidden text-right sm:block">{aside}</div> : null}
           <button
             type="button"
             aria-label={messages.common.close}
@@ -124,11 +129,13 @@ export function Popup({
           >
             <Icon name="close" className="size-4" />
           </button>
+          </div>
         </div>
         {description ? (
           <p className="border-b border-line bg-raised px-5 pb-4 text-sm leading-relaxed text-pretty text-muted sm:px-6">{description}</p>
         ) : null}
         <div key={openDialog?.version} className="px-5 py-5 sm:px-6">
+          {aside ? <div className="mb-4 rounded-xl border border-line bg-raised px-4 py-3 text-right sm:hidden">{aside}</div> : null}
           {lazy ? (openDialog && children(() => openDialog.dialog.close())) : children}
         </div>
       </dialog>

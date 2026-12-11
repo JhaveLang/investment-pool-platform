@@ -77,9 +77,8 @@ export async function depositAction(_previousState: ActionState, formData: FormD
       idempotencyKey: parsed.data.idempotencyKey,
       ipAddress: await getClientIp(),
     });
-    if (deposit.newlyCreated) {
-      after(() => sendRequestMail("deposit", deposit, user));
-    }
+    // No email or bell notification yet: the team is told when the investor reports the payment, the investor when
+    // the deposit is confirmed (the owner's wish, 11 December 2026).
     revalidatePath("/", "layout");
     // The form shows where to send the money with this reference.
     return successState(messages.deposits.success, {

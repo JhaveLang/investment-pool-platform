@@ -15,7 +15,9 @@ import {
 describe("isAdminNotificationType", () => {
   it("accepts only the events the admin is notified about", () => {
     expect(isAdminNotificationType("withdrawal.requested")).toBe(true);
-    expect(isAdminNotificationType("deposit.created")).toBe(true);
+    expect(isAdminNotificationType("deposit.payment_reported")).toBe(true);
+    // Booking a deposit is no bell notification; the team hears of it once the payment is reported.
+    expect(isAdminNotificationType("deposit.created")).toBe(false);
     expect(isAdminNotificationType("auth.registered")).toBe(true);
     expect(isAdminNotificationType("auth.login")).toBe(false);
     expect(isAdminNotificationType("deposit.reconciled")).toBe(false);
@@ -25,7 +27,7 @@ describe("isAdminNotificationType", () => {
 describe("notificationHref", () => {
   it("links money movements to their review queue", () => {
     expect(notificationHref({ type: "withdrawal.requested", investorId: "a" })).toBe("/admin/withdrawals");
-    expect(notificationHref({ type: "deposit.created", investorId: "a" })).toBe("/admin/deposits");
+    expect(notificationHref({ type: "deposit.payment_reported", investorId: "a" })).toBe("/admin/deposits");
   });
 
   it("links a registration to the investor, or the list without one", () => {
@@ -72,7 +74,7 @@ describe("investor updates", () => {
   });
 
   it("pushes both audiences' events and no others", () => {
-    expect(isLiveNotificationAction("deposit.created")).toBe(true);
+    expect(isLiveNotificationAction("deposit.created")).toBe(false);
     expect(isLiveNotificationAction("withdrawal.approved")).toBe(true);
     expect(isLiveNotificationAction("report.exported")).toBe(false);
   });

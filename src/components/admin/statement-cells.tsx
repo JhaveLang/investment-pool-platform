@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Popup } from "@/components/ui/popup";
 import { buttonStyles } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
 import type { KontenRow } from "@/lib/konten-figures";
@@ -43,6 +45,54 @@ function MovementAmount({ movement, label }: { movement: StatementMovement; labe
   return <span className={cn("amount", movement.amountCents < 0 ? "text-loss" : "text-gain")}>{label}</span>;
 }
 
+/** The window's key figure, top right: a caption, the signed total in its colour, and an optional note below. */
+function HeaderTotal({ label, amount, cents, note }: { label: string; amount: string; cents: number; note?: string }) {
+  return (
+    <>
+      <p className="label-caps text-muted">{label}</p>
+      <p className={cn("amount font-display text-2xl leading-tight font-bold tabular-nums", cents < 0 ? "text-loss" : cents > 0 ? "text-gain" : "text-fg")}>{amount}</p>
+      {note ? <p className="mt-0.5 text-xs text-muted">{note}</p> : null}
+    </>
+  );
+}
+
+/** One movement: an icon for its kind, what it is and when, and the amount with its status on the right. */
+function MovementRow({ icon, cents, title, detail, amount, status }: { icon: IconName; cents: number; title: string; detail: string; amount: string; status?: ReactNode }) {
+  return (
+    <li className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-raised">
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", cents < 0 ? "bg-loss/10 text-loss" : "bg-gain/10 text-gain")}>
+        <Icon name={icon} className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-fg">{title}</p>
+        <p className="truncate text-xs text-muted">{detail}</p>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span className={cn("amount text-sm font-semibold whitespace-nowrap tabular-nums", cents < 0 ? "text-loss" : "text-gain")}>{amount}</span>
+        {status}
+      </div>
+    </li>
+  );
+}
+
+const MOVEMENT_ICONS: Record<StatementMovement["kind"], IconName> = {
+  deposit: "arrowDownLeft",
+  withdrawal: "arrowUpRight",
+  transfer_in: "swap",
+  transfer_out: "swap",
+  partner_commission: "percent",
+  promo_transfer: "percent",
+  promo_principal_return: "percent",
+  promo_return: "percent",
+  opening_balance: "wallet",
+};
+
+/** Booked green, still open amber, anything else neutral. */
+function movementTone(movement: StatementMovement): BadgeTone {
+  if (movement.booked) return "success";
+  return movement.pending ? "warning" : "neutral";
+}
+
 type StatementMovementsProps = {
   movements: StatementMovement[];
   investorName: string;
@@ -68,6 +118,14 @@ export async function StatementMovements({ movements, investorName, periodLabel 
     <Popup
       title={text.miscTitle(periodLabel)}
       description={text.miscDescription(investorName)}
+      aside={
+        <HeaderTotal
+          label={text.bookedTotal}
+          amount={format.signedCurrency(sum(booked))}
+          cents={sum(booked)}
+          note={open.length > 0 ? `${text.pendingTotal}: ${format.signedCurrency(sum(open))}` : undefined}
+        />
+      }
       triggerLabel={text.showMisc(investorName, periodLabel)}
       triggerClassName={buttonStyles({ variant: "ghost", size: "sm", className: "-mx-1.5 gap-3 px-1.5 text-left font-normal whitespace-nowrap" })}
       trigger={
@@ -90,40 +148,25 @@ export async function StatementMovements({ movements, investorName, periodLabel 
         </>
       }
     >
-      <ul className="divide-y divide-line border-y border-line">
+      <ul className="-mx-2 flex flex-col gap-0.5">
         {movements.map((movement) => (
-          <li key={`${movement.kind}-${movement.reference}`} className="flex items-start justify-between gap-4 py-2.5 text-sm">
-            <div className="min-w-0">
-              <p className="font-medium text-fg">{messages.entryTypes[movement.kind]} · {paymentLabel(messages.paymentMethods, movement.walletType)}</p>
-              <p className="text-xs text-subtle">
-                {format.calendarDate(movement.valueDate)}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-medium whitespace-nowrap">
-                <MovementAmount movement={movement} label={format.signedCurrency(movement.amountCents)} />
-              </p>
-              <p className="text-xs text-subtle">
+          <MovementRow
+            key={`${movement.kind}-${movement.reference}`}
+            icon={MOVEMENT_ICONS[movement.kind]}
+            cents={movement.amountCents}
+            title={messages.entryTypes[movement.kind]}
+            detail={`${paymentLabel(messages.paymentMethods, movement.walletType)} · ${format.calendarDate(movement.valueDate)}`}
+            amount={format.signedCurrency(movement.amountCents)}
+            status={
+              <Badge tone={movementTone(movement)}>
                 {movement.kind === "deposit"
                   ? messages.depositStatus[movement.status]
                   : movement.kind === "withdrawal" ? messages.withdrawalStatus[movement.status] : messages.admin.promos.statusBooked}
-              </p>
-            </div>
-          </li>
+              </Badge>
+            }
+          />
         ))}
       </ul>
-      <dl className="mt-3 space-y-1 text-sm">
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted">{text.bookedTotal}</dt>
-          <dd className="amount font-semibold text-fg">{format.signedCurrency(sum(booked))}</dd>
-        </div>
-        {open.length > 0 ? (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted">{text.pendingTotal}</dt>
-            <dd className="amount text-muted">{format.signedCurrency(sum(open))}</dd>
-          </div>
-        ) : null}
-      </dl>
     </Popup>
   );
 }
@@ -147,6 +190,7 @@ export async function KontenMovements({ row, investorName, periodLabel }: { row:
     <Popup
       title={text.miscTitle(periodLabel)}
       description={text.kontenMiscDescription(investorName)}
+      aside={net !== null ? <HeaderTotal label={text.kontenNetChange} amount={format.signedCurrency(net)} cents={net} /> : undefined}
       triggerLabel={text.showMisc(investorName, periodLabel)}
       triggerClassName={buttonStyles({ variant: "ghost", size: "sm", className: "-mx-1.5 gap-3 px-1.5 text-left font-normal whitespace-nowrap" })}
       trigger={row.items.length === 0 && net === null ? (
@@ -176,31 +220,22 @@ export async function KontenMovements({ row, investorName, periodLabel }: { row:
         </section>
       ) : null}
       {row.items.length > 0 ? (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="-mx-2 flex flex-col gap-0.5">
           {row.items.map((item, index) => (
-            <li key={index} className="flex items-start justify-between gap-4 py-2.5 text-sm">
-              <div className="min-w-0">
-                {/* Unlabelled entries: a minus amount is a withdrawal, a plus amount a deposit. */}
-                <p className="font-medium text-fg">
-                  {[item.label || messages.entryTypes[item.amountCents < 0 ? "withdrawal" : "deposit"], item.code].filter(Boolean).join(" · ")}
-                </p>
-                <p className="text-xs text-subtle">{item.day}</p>
-              </div>
-              <p className={cn("amount font-medium whitespace-nowrap", signedTone(item.amountCents))}>{format.signedCurrency(item.amountCents)}</p>
-            </li>
+            <MovementRow
+              key={index}
+              icon={item.amountCents < 0 ? "arrowUpRight" : "arrowDownLeft"}
+              cents={item.amountCents}
+              // Unlabelled entries: a minus amount is a withdrawal, a plus amount a deposit.
+              title={item.label || messages.entryTypes[item.amountCents < 0 ? "withdrawal" : "deposit"]}
+              detail={[item.code, item.day].filter(Boolean).join(" · ")}
+              amount={format.signedCurrency(item.amountCents)}
+            />
           ))}
         </ul>
       ) : (
         <p className="text-sm text-muted">{text.kontenNoDatedEntries}</p>
       )}
-      <dl className="mt-3 space-y-1 text-sm">
-        {net !== null ? (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted">{text.kontenNetChange}</dt>
-            <dd className="amount font-semibold text-fg">{format.signedCurrency(net)}</dd>
-          </div>
-        ) : null}
-      </dl>
     </Popup>
   );
 }

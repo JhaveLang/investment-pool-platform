@@ -14,9 +14,6 @@ function describeEntry({ entityType, entityId, metadata }: AuditLogRow, { messag
   if (typeof metadata.templateName === "string") {
     details.push(metadata.templateName);
   }
-  if (typeof metadata.reference === "string") {
-    details.push(metadata.reference);
-  }
   if (typeof metadata.amountCents === "number") {
     details.push(format.currency(metadata.amountCents));
   }
