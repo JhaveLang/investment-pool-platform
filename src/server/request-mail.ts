@@ -23,9 +23,9 @@ function investorNextStep(update: InvestorNotification): string {
       return `Unter „${de.nav.transactions}“ sehen Sie die Gutschrift und Ihren neuen Kontostand.\n\n${depositInvitation}`;
     case "deposit.rejected":
     case "withdrawal.rejected":
-      return "Bei Fragen erreichen Sie unser Team über die Seite „Kontakt“. Bitte geben Sie die Referenz Ihrer Buchung an.";
+      return "Bei Fragen erreichen Sie unser Team über die Seite „Kontakt“.";
     case "withdrawal.approved":
-      return `Ihre Auszahlungsdetails finden Sie unter „${de.nav.moveMoney}“ → „${de.nav.withdraw}“. Bitte bewahren Sie die Referenz für Rückfragen zur Überweisung auf.`;
+      return `Ihre Auszahlungsdetails finden Sie unter „${de.nav.moveMoney}“ → „${de.nav.withdraw}“.`;
     case "returns.booked": {
       const history = `Unter „${de.nav.transactions}“ sehen Sie die Buchung und Ihren neuen Kontostand.`;
       return (update.amountCents ?? 0) > 0 ? `${history}\n\n${depositInvitation}` : history;
@@ -110,6 +110,11 @@ async function deliver(
   }
 }
 
+/** "Jave R. (74AZ61) · 500,00 €": tells the team's emails apart without a booking reference. */
+function teamSubject(investor: { fullName: string; investorCode: string | null }, amount: string): string {
+  return `${investor.fullName} (${investor.investorCode ?? "—"}) · ${amount}`;
+}
+
 function adminRecipients() {
   return [...new Set((process.env.ADMIN_NOTIFICATION_EMAIL ?? "").split(",").map(email => email.trim()).filter(Boolean))];
 }
@@ -144,9 +149,10 @@ export async function sendRequestMail(
   const deposit = kind === "deposit";
   const title = deposit ? "Neue Einzahlung" : "Neue Auszahlungsanfrage";
   const { amountCents, feeCents, reference, createdAt, method } = request;
+  // No booking reference in emails (the team's decision, 11 December 2026): the investor sees it in the account, and
+  // the subjects name the amount (and, for the team, the investor) instead, so the emails stay apart.
   const details = [
     `${de.profile.investorCode}: ${investor.investorCode ?? "—"}`,
-    `Referenz: ${reference}`,
     `Eingang: ${format.dateTime(createdAt)} (Berlin)`,
     `Betrag: ${format.currency(amountCents)}`,
     `Zahlungsweg: ${paymentLabel(de.paymentMethods, method, request.asset)}`,
@@ -178,10 +184,10 @@ export async function sendRequestMail(
   // Investors without any address get no receipt; the team is still notified.
   const address = mailbox(investor);
   const deliveries = address
-    ? [deliver(transport, [address], `${receiptTitle} · ${reference}`, receipt.join("\n"), reference)]
+    ? [deliver(transport, [address], `${receiptTitle} · ${format.currency(amountCents)}`, receipt.join("\n"), reference)]
     : [];
   if (team.length) {
-    deliveries.push(deliver(transport, team, `${title} · ${reference}`, lines.join("\n"), reference));
+    deliveries.push(deliver(transport, team, `${title} · ${teamSubject(investor, format.currency(amountCents))}`, lines.join("\n"), reference));
   }
   await Promise.all(deliveries);
 }
@@ -226,14 +232,13 @@ export async function sendPaymentReportedMail(
   const lines = [
     "Zahlung gemeldet",
     `Anleger: ${investor.fullName} (${investor.investorCode ?? "—"}) meldet, das Geld überwiesen zu haben.`,
-    `Referenz: ${deposit.reference}`,
     `Betrag: ${format.currency(deposit.amountCents)}`,
     `Zahlungsweg: ${paymentLabel(de.paymentMethods, deposit.method, deposit.asset)}`,
     `Eingebucht: ${format.dateTime(deposit.createdAt)} (Berlin)`,
     "",
     "Bitte prüfen Sie den Zahlungseingang und bestätigen Sie die Einzahlung im Adminbereich unter Einzahlungen.",
   ];
-  await deliver(transport, team, `Zahlung gemeldet · ${deposit.reference}`, lines.join("\n"), deposit.reference);
+  await deliver(transport, team, `Zahlung gemeldet · ${teamSubject(investor, format.currency(deposit.amountCents))}`, lines.join("\n"), deposit.reference);
 }
 
 /** Each account owner gets a private copy of their own committed in-app update. */
@@ -248,9 +253,10 @@ export async function sendInvestorUpdateMail(auditLogId: number): Promise<void> 
     await Promise.all(updates.slice(start, start + batchSize).map(({ email, investorCode, notification }) => {
       if (!email) return;
       const title = de.liveUpdates.types[notification.type];
-      const detail = describeInvestorNotification(notification, de.liveUpdates, format);
+      const detail = describeInvestorNotification(notification, de.liveUpdates, format, { withReference: false });
       const period = notification.month ? format.month(notification.month) : null;
-      const subject = [title, notification.reference ?? period].filter(Boolean).join(" · ");
+      const amount = !period && notification.amountCents ? format.currency(notification.amountCents) : null;
+      const subject = [title, period ?? amount].filter(Boolean).join(" · ");
       const body = [detail, `${de.profile.investorCode}: ${investorCode ?? "—"}`, investorNextStep(notification), investorSignoff];
       return deliver(transport, [email], subject, body.join("\n\n"), auditLogId);
     }));
@@ -269,7 +275,6 @@ export async function sendTransferReceipts(receipt: {
     `Betrag: ${getFormatter("de").currency(amountCents)}`,
     `Von Anleger-ID: ${sender.code}`,
     `An Anleger-ID: ${recipient.code}`,
-    `Referenz: ${reference}`,
   ];
   const copies = [
     { to: sender.email, title: "Umbuchung gesendet", message: "Wir haben den Betrag von Ihrem Anlegerkonto abgebucht." },
@@ -278,7 +283,7 @@ export async function sendTransferReceipts(receipt: {
   await Promise.all(copies.map(({ to, title, message }) => {
     if (!to) return;
     const body = [message, "", ...details, "", investorSignoff].join("\n");
-    return deliver(transport, [to], `${title} · ${reference}`, body, reference);
+    return deliver(transport, [to], `${title} · ${getFormatter("de").currency(amountCents)}`, body, reference);
   }));
 }
 

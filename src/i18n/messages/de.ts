@@ -1125,13 +1125,14 @@ export const de = {
       "withdrawal.rejected": "Auszahlung abgelehnt",
       "returns.booked": "Monatsrendite verbucht",
     } satisfies Record<InvestorNotificationType, string>,
-    depositReconciled: (amount: string, reference: string) =>
-      `Ihre Einzahlung ${reference} ist bestätigt: ${amount} gutgeschrieben.`,
-    depositRejected: (reference: string) => `Ihre Einzahlung ${reference} wurde storniert.`,
-    withdrawalApproved: (amount: string, reference: string) =>
-      `Ihre Auszahlung ${reference} über ${amount} wurde genehmigt und wird überwiesen.`,
-    withdrawalRejected: (reference: string) =>
-      `Ihre Auszahlung ${reference} wurde abgelehnt; der reservierte Betrag ist wieder verfügbar.`,
+    // The reference is left out where it isn't shown (the emails).
+    depositReconciled: (amount: string, reference: string | null) =>
+      `Ihre Einzahlung${reference ? ` ${reference}` : ""} ist bestätigt: ${amount} gutgeschrieben.`,
+    depositRejected: (reference: string | null) => `Ihre Einzahlung${reference ? ` ${reference}` : ""} wurde storniert.`,
+    withdrawalApproved: (amount: string, reference: string | null) =>
+      `Ihre Auszahlung${reference ? ` ${reference}` : ""} über ${amount} wurde genehmigt und wird überwiesen.`,
+    withdrawalRejected: (reference: string | null) =>
+      `Ihre Auszahlung${reference ? ` ${reference}` : ""} wurde abgelehnt; der reservierte Betrag ist wieder verfügbar.`,
     returnsBooked: (month: string, amount: string) => `Ihre Rendite für ${month}: ${amount}.`,
   },
 

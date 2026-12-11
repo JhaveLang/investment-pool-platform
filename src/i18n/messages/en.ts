@@ -1110,13 +1110,14 @@ export const en: Messages = {
       "withdrawal.rejected": "Withdrawal rejected",
       "returns.booked": "Monthly return booked",
     },
-    depositReconciled: (amount: string, reference: string) =>
-      `Your deposit ${reference} has been confirmed: ${amount} credited.`,
-    depositRejected: (reference: string) => `Your deposit ${reference} was cancelled.`,
-    withdrawalApproved: (amount: string, reference: string) =>
-      `Your withdrawal ${reference} of ${amount} was approved and is being transferred.`,
-    withdrawalRejected: (reference: string) =>
-      `Your withdrawal ${reference} was rejected; the reserved amount is available again.`,
+    // The reference is left out where it isn't shown (the emails).
+    depositReconciled: (amount: string, reference: string | null) =>
+      `Your deposit${reference ? ` ${reference}` : ""} has been confirmed: ${amount} credited.`,
+    depositRejected: (reference: string | null) => `Your deposit${reference ? ` ${reference}` : ""} was cancelled.`,
+    withdrawalApproved: (amount: string, reference: string | null) =>
+      `Your withdrawal${reference ? ` ${reference}` : ""} of ${amount} was approved and is being transferred.`,
+    withdrawalRejected: (reference: string | null) =>
+      `Your withdrawal${reference ? ` ${reference}` : ""} was rejected; the reserved amount is available again.`,
     returnsBooked: (month: string, amount: string) => `Your return for ${month}: ${amount}.`,
   },
 
