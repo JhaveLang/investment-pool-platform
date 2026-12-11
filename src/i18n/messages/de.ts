@@ -402,6 +402,8 @@ export const de = {
     partnerHint: "Der direkte Partner erhält 15 % der positiven Renditen aus dem Standard-Pool und 10 % der Erträge aus Fixed Incomes (FIX-Pools) bei Fälligkeit, ab 2027. Zum Aufheben die ID leeren.",
     partnerSaved: "Partnerzuordnung aktualisiert.",
     partners: "Partner",
+    partnerSearch: "Partner suchen: Name oder ID",
+    partnerSearchEmpty: "Kein Partner passt zur Suche.",
     partnerCount: (count: number) => (count === 1 ? "1 Partner" : `${count} Partner`),
     partnersFor: (name: string) => `Von ${name} vermittelte Partner`,
     noDirectClients: "Dieser Anleger hat bisher keine Partner vermittelt.",

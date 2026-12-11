@@ -39,3 +39,19 @@ export function toPaginatedResult<Row>(
 ): PaginatedResult<Row> {
   return { rows, totalCount, page, pageSize, totalPages: Math.max(1, Math.ceil(totalCount / pageSize)) };
 }
+
+/** First, last, and the current page with its neighbours; `null` marks a gap. */
+export function visiblePages(page: number, totalPages: number): Array<number | null> {
+  const pages = new Set([1, totalPages, page - 1, page, page + 1]);
+  const sorted = [...pages]
+    .filter((candidate) => candidate >= 1 && candidate <= totalPages)
+    .sort((left, right) => left - right);
+  const withGaps: Array<number | null> = [];
+  sorted.forEach((candidate, index) => {
+    if (index > 0 && candidate - sorted[index - 1] > 1) {
+      withGaps.push(null);
+    }
+    withGaps.push(candidate);
+  });
+  return withGaps;
+}

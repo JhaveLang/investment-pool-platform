@@ -1,7 +1,7 @@
 import Link from "@/components/ui/navigation-link";
 import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
-import type { PaginatedResult } from "@/lib/pagination";
+import { visiblePages, type PaginatedResult } from "@/lib/pagination";
 import { buttonStyles } from "./button";
 import { Icon } from "./icon";
 
@@ -30,22 +30,6 @@ function buildPageHref({ basePath, query, param = "page", fragment }: HrefOption
   }
   const queryString = searchParams.toString();
   return `${queryString ? `${basePath}?${queryString}` : basePath}${fragment ? `#${fragment}` : ""}`;
-}
-
-/** First, last, and the current page with its neighbours; `null` marks a gap. */
-function visiblePages(page: number, totalPages: number): Array<number | null> {
-  const pages = new Set([1, totalPages, page - 1, page, page + 1]);
-  const sorted = [...pages]
-    .filter((candidate) => candidate >= 1 && candidate <= totalPages)
-    .sort((left, right) => left - right);
-  const withGaps: Array<number | null> = [];
-  sorted.forEach((candidate, index) => {
-    if (index > 0 && candidate - sorted[index - 1] > 1) {
-      withGaps.push(null);
-    }
-    withGaps.push(candidate);
-  });
-  return withGaps;
 }
 
 const stepStyles = buttonStyles({ variant: "secondary", size: "iconSm" });

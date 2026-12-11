@@ -4,6 +4,7 @@ import { Popup } from "@/components/ui/popup";
 import { getI18n } from "@/i18n/server";
 import type { ReferralCandidate, ReferredClient } from "@/server/queries/investor-options";
 import { InvestorCode } from "./investor-code";
+import { PartnerBrowser } from "./partner-browser";
 
 export type ClientsByReferrer = ReadonlyMap<string | null, ReferralCandidate[]>;
 
@@ -40,7 +41,7 @@ export async function InvestorPartners({ investorName, investorCode, clients }: 
       triggerLabel={title}
       triggerClassName={buttonStyles({ variant: "secondary", size: "sm" })}
     >
-      <PartnerList clients={clients} emptyText={text.noDirectClients} />
+      <PartnerBrowser clients={clients} emptyText={text.noDirectClients} />
     </Popup>
   );
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { PagedList } from "@/components/ui/list-pager";
 import { Popup } from "@/components/ui/popup";
 import { buttonStyles } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
@@ -148,8 +149,9 @@ export async function StatementMovements({ movements, investorName, periodLabel 
         </>
       }
     >
-      <ul className="-mx-2 flex flex-col gap-0.5">
-        {movements.map((movement) => (
+      <PagedList
+        className="-mx-2 flex flex-col gap-0.5"
+        items={movements.map((movement) => (
           <MovementRow
             key={`${movement.kind}-${movement.reference}`}
             icon={MOVEMENT_ICONS[movement.kind]}
@@ -166,7 +168,7 @@ export async function StatementMovements({ movements, investorName, periodLabel 
             }
           />
         ))}
-      </ul>
+      />
     </Popup>
   );
 }
@@ -220,8 +222,9 @@ export async function KontenMovements({ row, investorName, periodLabel }: { row:
         </section>
       ) : null}
       {row.items.length > 0 ? (
-        <ul className="-mx-2 flex flex-col gap-0.5">
-          {row.items.map((item, index) => (
+        <PagedList
+          className="-mx-2 flex flex-col gap-0.5"
+          items={row.items.map((item, index) => (
             <MovementRow
               key={index}
               icon={item.amountCents < 0 ? "arrowUpRight" : "arrowDownLeft"}
@@ -232,7 +235,7 @@ export async function KontenMovements({ row, investorName, periodLabel }: { row:
               amount={format.signedCurrency(item.amountCents)}
             />
           ))}
-        </ul>
+        />
       ) : (
         <p className="text-sm text-muted">{text.kontenNoDatedEntries}</p>
       )}
