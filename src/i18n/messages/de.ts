@@ -10,7 +10,7 @@ const fixedIncomeEntries = {
     transfer_in: "Eingehende Umbuchung",
     transfer_out: "Ausgehende Umbuchung",
     partner_commission: "Partner-Provision (PV)",
-    commission_correction: "Korrektur Partner-Provision",
+    commission_correction: "Partner-Provision",
     opening_balance: "Anfangssaldo (Konten)",
 
   promo_transfer: "Übertrag in Festzinsanlage",

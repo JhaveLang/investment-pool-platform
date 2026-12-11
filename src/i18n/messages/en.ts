@@ -6,7 +6,7 @@ const fixedIncomeEntries = {
     transfer_in: "Incoming investor transfer",
     transfer_out: "Outgoing investor transfer",
     partner_commission: "Partner commission (PV)",
-    commission_correction: "Partner commission correction",
+    commission_correction: "Partner commission",
     opening_balance: "Opening balance (Konten)",
 
   promo_transfer: "Transfer to Fixed Incomes",
