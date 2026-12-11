@@ -20,15 +20,15 @@ import {
 
 /**
  * Booking reference of a ledger entry: the deposit's or withdrawal's reference, or
- * "RD-2026-10" (Rendite) for a monthly return. Needs those three tables left-joined.
+ * "RD-2026-10" (Rendite) for a monthly return. A partner commission (PV) has none: its internal
+ * link to the client's return means nothing to the reader. Needs those tables left-joined.
  */
 export const ledgerReference = sql<string | null>`coalesce(
   ${deposits.reference},
   ${withdrawals.reference},
   ${promoBookings.reference},
   ${transfers.reference},
-  'PR-' || ${ledgerEntries.rewardEntryId}::text,
-  'RD-' || to_char(${returnPeriods.periodStart}, 'YYYY-MM')
+  case when ${ledgerEntries.rewardEntryId} is null then 'RD-' || to_char(${returnPeriods.periodStart}, 'YYYY-MM') end
 )`;
 
 export type SortOrder = "asc" | "desc";

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getAdminNotification, listInvestorsForNotification } from "./queries/notifications";
-import { sendPaymentMethodMail, sendRegistrationMail, sendInvestorUpdateMail, sendRequestMail, sendTransferReceipts } from "./request-mail";
+import { sendPaymentMethodMail, sendRegistrationMail, sendInvestorUpdateMail, sendRequestMail, sendTransferReceipts, testOnlyTransport } from "./request-mail";
 
 type TestMessage = { to: string[]; subject: string; text: string };
 const sendMail = vi.hoisted(() => vi.fn<(mail: TestMessage) => Promise<{ rejected: string[] }>>());
@@ -18,6 +18,8 @@ const request = {
 const investor = { email: "first@example.com", fullName: "First Investor", investorCode: "I-321" };
 
 beforeEach(() => {
+  // These tests describe the live system; outside production every email goes to a test address (see the last test).
+  vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("SMTP_HOST", "smtp.example.com");
   vi.stubEnv("SMTP_PORT", "587");
   vi.stubEnv("SMTP_USER", "pool@example.com");
@@ -197,4 +199,15 @@ it("sends no payout-method alert to an investor without an email address", async
     method: { method: "crypto", asset: "BTC", destination: "bc1qxy…0wlh" },
   });
   expect(sendMail).not.toHaveBeenCalled();
+});
+
+it("outside production sends every email only to the developer's test address, and nothing without one", async () => {
+  const send = vi.fn(async (mail: unknown) => mail);
+  const transport = { sendMail: send } as unknown as Parameters<typeof testOnlyTransport>[0];
+  const wrapped = testOnlyTransport(transport, "tester@example.test");
+  await wrapped?.sendMail({ to: ["investor@example.com"], cc: "team@example.com", subject: "Einzahlung bestätigt", text: "…" });
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({
+    to: "tester@example.test", cc: undefined, subject: "[TEST → investor@example.com] Einzahlung bestätigt",
+  }));
+  expect(testOnlyTransport({ sendMail: vi.fn() } as unknown as Parameters<typeof testOnlyTransport>[0], undefined)).toBeNull();
 });

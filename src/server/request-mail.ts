@@ -1,5 +1,5 @@
 import "server-only";
-import { createTransport } from "nodemailer";
+import { createTransport, type SendMailOptions } from "nodemailer";
 import { paymentLabel } from "@/lib/payment-rails";
 import { z } from "zod";
 import { de } from "@/i18n/messages/de";
@@ -59,13 +59,34 @@ export function getMailTransport() {
   }
 
   const { host, port, user, password, from } = config.data;
-  return createTransport(
+  const transport = createTransport(
     {
       host, port, secure: port === 465, requireTLS: port !== 465, auth: { user, pass: password },
       connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000,
     },
     { from },
   );
+  if (env.NODE_ENV === "production") return transport;
+  return testOnlyTransport(transport, env.MAIL_TEST_RECIPIENT?.trim());
+}
+
+/**
+ * Outside production (a local copy runs with the real mailbox) every email goes to the developer's test address
+ * instead, its subject naming the original recipients; without `MAIL_TEST_RECIPIENT` nothing is sent at all. So a
+ * test never writes to an investor or the team.
+ */
+export function testOnlyTransport(transport: ReturnType<typeof createTransport>, testRecipient: string | undefined) {
+  if (!testRecipient) {
+    console.info("[mail] Not sent: outside production, emails go only to MAIL_TEST_RECIPIENT, which isn't set.");
+    return null;
+  }
+  const send = transport.sendMail.bind(transport) as (options: SendMailOptions) => ReturnType<typeof transport.sendMail>;
+  transport.sendMail = ((options: SendMailOptions) => {
+    const original = [options.to].flat().filter(Boolean).map(String).join(", ");
+    const subject = original === testRecipient ? options.subject : `[TEST → ${original}] ${options.subject ?? ""}`;
+    return send({ ...options, to: testRecipient, cc: undefined, bcc: undefined, subject });
+  }) as typeof transport.sendMail;
+  return transport;
 }
 
 async function deliver(
