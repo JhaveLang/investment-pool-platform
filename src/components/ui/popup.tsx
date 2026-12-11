@@ -16,12 +16,12 @@ const sizeStyles = {
 } as const;
 
 // Fades, scales and rises a little on opening, and reverses on closing (`@starting-style` plus discrete transitions of
-// display and the top layer); the plum-tinted backdrop fades with it. Without motion it simply appears.
+// display and the top layer); the dark backdrop fades with it. Without motion it simply appears.
 const motionStyles = cn(
   "translate-y-2 scale-[0.97] opacity-0 transition-[opacity,scale,translate,overlay,display] transition-discrete duration-200 ease-out",
   "open:translate-y-0 open:scale-100 open:opacity-100 starting:open:translate-y-2 starting:open:scale-[0.97] starting:open:opacity-0",
-  "backdrop:bg-accent-300/0 backdrop:transition-[background-color,overlay,display] backdrop:transition-discrete backdrop:duration-200",
-  "open:backdrop:bg-accent-300/45 starting:open:backdrop:bg-accent-300/0",
+  "backdrop:bg-black/0 backdrop:transition-[background-color,overlay,display] backdrop:transition-discrete backdrop:duration-200",
+  "open:backdrop:bg-black/40 starting:open:backdrop:bg-black/0",
   "motion-reduce:transition-none motion-reduce:backdrop:transition-none",
 );
 
