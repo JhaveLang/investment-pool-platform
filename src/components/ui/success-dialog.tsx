@@ -31,7 +31,7 @@ export function SuccessDialog({ open, title, children, closeLabel, onClose }: Su
       aria-labelledby={titleId}
       aria-describedby={bodyId}
       onClose={onClose}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-6 text-center text-fg shadow-[0_24px_48px_-12px_rgba(29,22,33,0.22)] backdrop:bg-black/40 backdrop:backdrop-blur-sm open:motion-safe:animate-pop-in"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-[1.25rem] border border-line bg-surface p-7 text-center text-fg shadow-[0_32px_72px_-18px_rgba(53,12,68,0.38),0_2px_6px_rgba(53,12,68,0.06)] backdrop:bg-accent-300/45 backdrop:backdrop-blur-[3px] open:motion-safe:animate-pop-in"
     >
       <span aria-hidden className="mx-auto grid size-14 place-items-center rounded-full bg-gain/10 text-gain">
         <Icon name="check" className="size-7" />

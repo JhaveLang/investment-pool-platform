@@ -63,9 +63,9 @@ export function ConfirmDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-5 text-left text-fg shadow-[0_24px_48px_-12px_rgba(29,22,33,0.22)] backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-[1.25rem] border border-line bg-surface p-6 text-left text-fg shadow-[0_32px_72px_-18px_rgba(53,12,68,0.38),0_2px_6px_rgba(53,12,68,0.06)] backdrop:bg-accent-300/45 backdrop:backdrop-blur-[3px]"
     >
-      <h2 id={titleId} className="font-display text-lg font-semibold tracking-tight text-fg">
+      <h2 id={titleId} className="font-display text-xl leading-tight font-bold tracking-tight text-balance text-accent-300">
         {title}
       </h2>
       <div id={descriptionId} className="mt-2 text-sm leading-relaxed whitespace-normal text-muted">

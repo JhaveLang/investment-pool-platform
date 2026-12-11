@@ -15,13 +15,13 @@ const sizeStyles = {
   wide: "w-[min(76rem,calc(100vw-2rem))]",
 } as const;
 
-// Fades and scales in on opening and out on closing (`@starting-style` plus discrete transitions of display and the
-// top layer); the backdrop fades with it. Without motion it simply appears.
+// Fades, scales and rises a little on opening, and reverses on closing (`@starting-style` plus discrete transitions of
+// display and the top layer); the plum-tinted backdrop fades with it. Without motion it simply appears.
 const motionStyles = cn(
-  "scale-95 opacity-0 transition-[opacity,scale,overlay,display] transition-discrete duration-200 ease-out",
-  "open:scale-100 open:opacity-100 starting:open:scale-95 starting:open:opacity-0",
-  "backdrop:bg-black/0 backdrop:transition-[background-color,overlay,display] backdrop:transition-discrete backdrop:duration-200",
-  "open:backdrop:bg-black/40 starting:open:backdrop:bg-black/0",
+  "translate-y-2 scale-[0.97] opacity-0 transition-[opacity,scale,translate,overlay,display] transition-discrete duration-200 ease-out",
+  "open:translate-y-0 open:scale-100 open:opacity-100 starting:open:translate-y-2 starting:open:scale-[0.97] starting:open:opacity-0",
+  "backdrop:bg-accent-300/0 backdrop:transition-[background-color,overlay,display] backdrop:transition-discrete backdrop:duration-200",
+  "open:backdrop:bg-accent-300/45 starting:open:backdrop:bg-accent-300/0",
   "motion-reduce:transition-none motion-reduce:backdrop:transition-none",
 );
 
@@ -70,6 +70,9 @@ export function Popup({
     const dialog = dialogRef.current;
     if (!dialog || dialog.open) return;
     dialog.showModal();
+    // Focus the window itself rather than its first button (the close button), so nothing looks pre-selected; Tab
+    // still reaches the close button, and a field that asks for focus (autoFocus) takes it when it mounts.
+    dialog.focus();
     // A fast reopen can precede the native close event. Always remount one-time content.
     if (lazy) setOpenDialog(previous => ({ dialog, version: (previous?.version ?? 0) + 1 }));
   }, [lazy]);
@@ -91,6 +94,7 @@ export function Popup({
       </button>
       <dialog
         ref={dialogRef}
+        tabIndex={-1}
         aria-labelledby={titleId}
         onClose={lazy ? (event) => { if (!event.currentTarget.open) setOpenDialog(null); } : undefined}
         // The dialog itself is only hit outside its content, i.e. on the backdrop.
@@ -101,28 +105,30 @@ export function Popup({
         }}
         onSubmit={closeOnSubmit ? close : undefined}
         className={cn(
-          "m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface text-left whitespace-normal text-fg shadow-[0_24px_48px_-12px_rgba(29,22,33,0.22)] backdrop:backdrop-blur-sm",
+          "m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-[1.25rem] outline-none border border-line bg-surface text-left whitespace-normal text-fg shadow-[0_32px_72px_-18px_rgba(53,12,68,0.38),0_2px_6px_rgba(53,12,68,0.06)] backdrop:backdrop-blur-[3px]",
           sizeStyles[size],
           motionStyles,
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-3">
-          <div className="min-w-0">
-            <h2 id={titleId} className="font-display text-lg font-semibold tracking-tight text-fg">
-              {title}
-            </h2>
-            {description ? <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p> : null}
-          </div>
+        {/* A tinted header band. The title and close button stay in view while long content scrolls beneath them;
+            the description scrolls away, so it never takes room on a small screen. */}
+        <div className={cn("sticky top-0 z-10 flex items-start justify-between gap-4 bg-raised/95 px-5 pt-5 backdrop-blur-sm sm:px-6", description ? "pb-1" : "border-b border-line pb-4")}>
+          <h2 id={titleId} className="min-w-0 pt-1 font-display text-xl leading-tight font-bold tracking-tight text-balance text-accent-300">
+            {title}
+          </h2>
           <button
             type="button"
             aria-label={messages.common.close}
             onClick={close}
-            className={buttonStyles({ variant: "ghost", size: "iconSm", className: "-mt-1 -mr-1" })}
+            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-surface text-muted transition-colors hover:border-accent-400 hover:bg-accent-400 hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400"
           >
             <Icon name="close" className="size-4" />
           </button>
         </div>
-        <div key={openDialog?.version} className="px-5 pb-5">
+        {description ? (
+          <p className="border-b border-line bg-raised px-5 pb-4 text-sm leading-relaxed text-pretty text-muted sm:px-6">{description}</p>
+        ) : null}
+        <div key={openDialog?.version} className="px-5 py-5 sm:px-6">
           {lazy ? (openDialog && children(() => openDialog.dialog.close())) : children}
         </div>
       </dialog>
