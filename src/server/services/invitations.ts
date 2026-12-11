@@ -1,14 +1,13 @@
 import "server-only";
 import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { buildCsv } from "@/lib/csv";
-import { todayIsoDate, type IsoDate } from "@/lib/calendar";
-import { INVITATION_DAILY_LIMIT, INVITATION_SUBJECT, invitationMailText, invitationsEndOn } from "@/lib/invitation-mail";
+import { INVITATION_DAILY_LIMIT, INVITATION_SUBJECT, invitationMailText } from "@/lib/invitation-mail";
 import { accessPassword } from "@/server/auth/generated-password";
 import { readStarter, starterKeys } from "@/server/auth/password-handoff";
 import { hashPassword } from "@/server/auth/password";
 import { getDb, type DbTransaction } from "@/server/db/client";
 import { contactEmail } from "@/server/db/contact-email";
-import { auditLogs, investorInvitations, investorStarters, sessions, users } from "@/server/db/schema";
+import { investorInvitations, investorStarters, sessions, users } from "@/server/db/schema";
 import { getMailTransport } from "@/server/request-mail";
 import { recordAudit } from "./audit";
 import { nextRunningNumber, saveStarter } from "./investor-starters";
@@ -199,30 +198,10 @@ function mailSetup() {
   return { transport, redirectTo };
 }
 
-export type InvitationDates = { startsOn: IsoDate; endsOn: IsoDate };
-
-/**
- * The dates in the email: the switch-over starts on the day the first group was sent ("Nächste E-Mails senden"; a single
- * test email doesn't count), or today before that; it ends when the last email goes out at the daily limit.
- */
-export async function invitationDates(): Promise<InvitationDates> {
-  const today = todayIsoDate();
-  const [first] = await getDb()
-    .select({ day: sql<string | null>`min(to_char(${auditLogs.createdAt} at time zone 'Europe/Berlin', 'YYYY-MM-DD'))` })
-    .from(auditLogs)
-    .where(and(eq(auditLogs.action, "invitation.sent"), sql`${auditLogs.metadata}->>'batch' = 'true'`));
-  // Not yet sent (including any being sent right now) plus already sent today: today's whole group.
-  const [doneToday] = await getDb().select({ count: sql<number>`count(*)::int` }).from(investorInvitations)
-    .where(sql`${investorInvitations.sentAt} >= ${BERLIN_DAY_START}`);
-  const leftFromToday = (await remainingToSend()) + (doneToday?.count ?? 0);
-  return { startsOn: first?.day ?? today, endsOn: invitationsEndOn(today, leftFromToday, dailyLimit()) };
-}
-
 async function deliverOne(
   claimed: Claimed,
   { transport, redirectTo }: ReturnType<typeof mailSetup>,
   actor: Actor,
-  dates: InvitationDates,
   batch: boolean,
 ): Promise<boolean> {
   const password = claimed.passwordHash ? readStarter({ userId: claimed.userId, passwordHash: claimed.passwordHash }, claimed.ciphertext) : null;
@@ -233,7 +212,7 @@ async function deliverOne(
     return false;
   }
   const to = redirectTo ?? claimed.email;
-  const text = invitationMailText({ name: claimed.fullName, investorCode: claimed.investorCode, password, ...dates });
+  const text = invitationMailText({ name: claimed.fullName, investorCode: claimed.investorCode, password });
   const subject = redirectTo ? `[TEST für ${claimed.investorCode} · ${claimed.email}] ${INVITATION_SUBJECT}` : INVITATION_SUBJECT;
   try {
     const result = await transport.sendMail({ to, subject, text });
@@ -292,8 +271,7 @@ export async function sendNextInvitations(actor: Actor): Promise<SendResult> {
 
   let sent = 0;
   // One after the other: the mailbox provider limits how fast one account may send.
-  const dates = claimed.length > 0 ? await invitationDates() : null;
-  for (const row of claimed) if (dates && (await deliverOne(row, setup, actor, dates, true))) sent += 1;
+  for (const row of claimed) if (await deliverOne(row, setup, actor, true)) sent += 1;
   return { sent, failed: claimed.length - sent, sentToday: await sentToday(getDb()), dailyLimit: dailyLimit(), remaining: await remainingToSend() };
 }
 
@@ -324,7 +302,7 @@ export async function sendInvitationTo(actor: Actor & { userId: string }): Promi
     await tx.update(investorInvitations).set({ sendingAt: sql`now()`, sentAt: null, lastError: null, attempts: sql`${investorInvitations.attempts} + 1` })
       .where(eq(investorInvitations.userId, actor.userId));
   });
-  await deliverOne({ ...row, ciphertext: row.ciphertext }, setup, actor, await invitationDates(), false);
+  await deliverOne({ ...row, ciphertext: row.ciphertext }, setup, actor, false);
 }
 
 /** The list for the team: every active investor with ID, name, email, first password (until first sign-in) and status. */

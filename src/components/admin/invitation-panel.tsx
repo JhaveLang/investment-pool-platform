@@ -32,7 +32,8 @@ type InvitationPanelProps = {
   /** Whether sending can work at all: mail transport and the key for the stored passwords. */
   canSend: boolean;
   canCreate: boolean;
-  preview: { subject: string; text: string };
+  /** The email with placeholders; `dynamic` lists the parts the system fills in (highlighted). */
+  preview: { subject: string; text: string; dynamic: string[] };
 };
 
 const STATUS_TONES: Record<InvitationStatus, BadgeTone> = {
@@ -190,7 +191,9 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, preview }: I
           <p className="text-sm text-muted">
             {text.subject}: <span className="font-semibold text-fg">{preview.subject}</span>
           </p>
-          <pre className="mt-3 font-sans text-sm leading-relaxed whitespace-pre-wrap text-fg">{preview.text}</pre>
+          <pre className="mt-3 font-sans text-sm leading-relaxed whitespace-pre-wrap text-fg">
+            <HighlightedParts text={preview.text} parts={preview.dynamic} />
+          </pre>
         </div>
       </Card>
 
@@ -270,5 +273,19 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, preview }: I
         {text.sendOneBody(selected?.email ?? "")}
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** The email text with the parts the system fills in for each investor marked, so the template's fixed text stands out. */
+function HighlightedParts({ text, parts }: { text: string; parts: readonly string[] }) {
+  const unique = [...new Set(parts.filter(Boolean))].sort((first, second) => second.length - first.length);
+  if (unique.length === 0) return text;
+  const pattern = new RegExp(`(${unique.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
+  return text.split(pattern).map((piece, index) =>
+    unique.includes(piece) ? (
+      <mark key={index} className="rounded-md bg-accent-400/12 px-1.5 py-0.5 font-semibold text-accent-400 ring-1 ring-accent-400/25">{piece}</mark>
+    ) : (
+      piece
+    ),
   );
 }

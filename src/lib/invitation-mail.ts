@@ -1,50 +1,21 @@
-import { addDays, type IsoDate } from "./calendar";
-
 /** At most this many go-live emails a day: more from one mailbox at once lands in spam (and brings more replies than the team can answer). */
 export const INVITATION_DAILY_LIMIT = 90;
 
-export type InvitationMailInput = {
-  name: string;
-  investorCode: string;
-  password: string;
-  /** The day the first group of emails went out (the start of the switch-over). */
-  startsOn: IsoDate;
-  /** By when every investor has the email. */
-  endsOn: IsoDate;
-};
-
-/** "2026-12-11" → "11.12.2026" */
-function germanDate(date: IsoDate): string {
-  const [year, month, day] = date.split("-");
-  return `${day}.${month}.${year}`;
-}
-
-/** "2026-12-15" → "15.12.26", as the team writes the end date */
-function germanShortDate(date: IsoDate): string {
-  return germanDate(date).replace(/\d\d(\d\d)$/, "$1");
-}
-
-/**
- * By when the last email goes out at `limit` a day, counting today's whole group (`leftFromToday`: not yet sent plus
- * sent today), and one spare day. Stays the same all day while sending, and moves on if a day is skipped. 330 emails
- * from 11 December, 90 a day: 15 December.
- */
-export function invitationsEndOn(today: IsoDate, leftFromToday: number, limit: number): IsoDate {
-  return addDays(today, Math.ceil(Math.max(0, leftFromToday) / limit));
-}
+export type InvitationMailInput = { name: string; investorCode: string; password: string };
 
 export const INVITATION_SUBJECT = "Umstellung unserer Kontoauszüge auf Online Zugang";
 
 /**
- * The go-live email in the team's own words, with the investor's name, ID and first password filled in. Plain text and
- * the address written with spaces, so spam filters don't take it for a phishing link.
+ * The go-live email exactly as the owner wrote it (11 December 2026), line for line, with only the investor's name, ID
+ * and first password filled in. The dates are fixed, as the team chose. Plain text, and the address written with
+ * spaces so spam filters don't take it for a phishing link.
  */
-export function invitationMailText({ name, investorCode, password, startsOn, endsOn }: InvitationMailInput): string {
+export function invitationMailText({ name, investorCode, password }: InvitationMailInput): string {
   return `Hallo ${name},
 
-wir werden ab dem ${germanDate(startsOn)} unser System modernisieren und unseren Investoren einen bequemen
-Online Zugang bereitstellen. Diese Email geht bis zum ${germanShortDate(endsOn)} an jeden Investor.
-
+wir werden ab dem 11.12.2026 unser System modernisieren und unseren Investoren einen bequemen
+Online Zugang bereitstellen. Diese Email geht bis zum 16.12.26 an jeden Investor.
+.
 Hier die Zugangsdaten:
 Login-Seite:      https:// poolkonto .com (ohne Leerzeichen)
 Zugangsdaten: LOGIN Name ist deine bisherige ID: ${investorCode}
