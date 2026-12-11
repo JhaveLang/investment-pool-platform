@@ -60,7 +60,7 @@ function subscribe(listener: () => void) {
 }
 
 /**
- * The toast stack, bottom right above the phone dock. It sits in the browser's top layer (a manual popover), so a
+ * The toast stack, top right just below the header bar, where it is seen at once (newest on top). It sits in the browser's top layer (a manual popover), so a
  * confirmation from a form inside an open window shows above that window too; screen readers announce new toasts.
  */
 export function Toaster() {
@@ -88,7 +88,7 @@ export function Toaster() {
       aria-live="polite"
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
-      className="pointer-events-none fixed top-auto right-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] left-auto m-0 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 overflow-visible border-0 bg-transparent p-0 text-fg backdrop:pointer-events-none backdrop:bg-transparent lg:right-8 lg:bottom-8"
+      className="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] right-4 bottom-auto left-auto m-0 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 overflow-visible border-0 bg-transparent p-0 text-fg backdrop:pointer-events-none backdrop:bg-transparent lg:top-20 lg:right-8"
     >
       {toasts.map((entry) => (
         <TimedToast key={entry.key} entry={entry} paused={paused}>
