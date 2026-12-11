@@ -55,6 +55,7 @@ export async function postLedgerEntries(tx: DbTransaction, postings: readonly Le
   const partners = rewards.length ? await tx.select().from(referrals)
     .where(inArray(referrals.clientAccountId, rewards.map(posting => posting.accountId))) : [];
   const partnerByClient = new Map(partners.map(referral => [referral.clientAccountId, referral.partnerAccountId]));
+  const fixedByClient = new Map(partners.flatMap(referral => referral.fixedCommissionCents ? [[referral.clientAccountId, referral.fixedCommissionCents] as const] : []));
   const accountIds = [...new Set([...postings.map(posting => posting.accountId), ...partnerByClient.values()])];
   const locked = await tx
     .select({ id: accounts.id, balanceCents: accounts.balanceCents })
@@ -92,13 +93,23 @@ export async function postLedgerEntries(tx: DbTransaction, postings: readonly Le
   const posted = await tx.insert(ledgerEntries).values(entries).returning();
   // A commission points to the original reward. It cannot generate a commission of its own.
   const rewardsByPartner = new Map<string, typeof posted>();
+  // A fixed commission replaces the 15 % of a monthly return (one per account and month).
+  const fixedCommissions: { accountId: string; amountCents: number; reward: (typeof posted)[number] }[] = [];
   for (const reward of posted) {
     const partnerId = partnerByClient.get(reward.accountId);
     const rewardOn = rewardOnBySource.get(reward.promoBookingId ?? reward.depositId ?? "") ?? today;
     if (!partnerId || reward.amountCents <= 0 || !paysPartnerCommission(reward.entryType, rewardOn)) continue;
-    rewardsByPartner.set(partnerId, [...(rewardsByPartner.get(partnerId) ?? []), reward]);
+    const fixed = fixedByClient.get(reward.accountId);
+    if (fixed && reward.entryType === "monthly_return") fixedCommissions.push({ accountId: partnerId, amountCents: fixed, reward });
+    else rewardsByPartner.set(partnerId, [...(rewardsByPartner.get(partnerId) ?? []), reward]);
   }
-  const commissions = [...rewardsByPartner].flatMap(([accountId, partnerRewards]) => {
+  const fixed = fixedCommissions.map(({ accountId, amountCents, reward }) => {
+    const balanceAfterCents = balances.get(accountId)! + amountCents;
+    balances.set(accountId, balanceAfterCents);
+    return { accountId, entryType: "partner_commission" as const, amountCents, balanceAfterCents,
+      rewardEntryId: reward.id, createdByUserId: reward.createdByUserId };
+  });
+  const commissions = [...fixed, ...[...rewardsByPartner].flatMap(([accountId, partnerRewards]) => {
     const parts = splitPartnerCommission(partnerRewards);
     return partnerRewards.flatMap((reward, index) => {
       if (parts[index] <= 0) return [];
@@ -107,7 +118,7 @@ export async function postLedgerEntries(tx: DbTransaction, postings: readonly Le
       return [{ accountId, entryType: "partner_commission" as const, amountCents: parts[index], balanceAfterCents,
         rewardEntryId: reward.id, createdByUserId: reward.createdByUserId }];
     });
-  });
+  })];
   if (commissions.length) await tx.insert(ledgerEntries).values(commissions);
 
   // Parameters arrive untyped, so they are cast: a CASE of untyped values would be text.

@@ -21,10 +21,15 @@ export async function listReferralCandidates() {
 export type ReferralCandidate = Awaited<ReturnType<typeof listReferralCandidates>>[number];
 
 export async function getPartnerCode(accountId: string) {
-  const [row] = await getDb().select({code: users.investorCode}).from(referrals)
+  return (await getPartnerLink(accountId)).code;
+}
+
+/** The partner's ID and, if agreed, the fixed commission per monthly return that replaces the 15 %. */
+export async function getPartnerLink(accountId: string) {
+  const [row] = await getDb().select({code: users.investorCode, fixedCommissionCents: referrals.fixedCommissionCents}).from(referrals)
     .innerJoin(accounts, eq(accounts.id, referrals.partnerAccountId)).innerJoin(users, eq(users.id, accounts.userId))
     .where(eq(referrals.clientAccountId, accountId));
-  return row?.code ?? "";
+  return { code: row?.code ?? "", fixedCommissionCents: row?.fixedCommissionCents ?? null };
 }
 
 export async function listReferredClients(partnerAccountId: string) {

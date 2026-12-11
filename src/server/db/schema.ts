@@ -585,7 +585,12 @@ export const returnPeriods = pgTable(
 export const referrals = pgTable("referrals", {
   clientAccountId: uuid("client_account_id").primaryKey().references(() => accounts.id),
   partnerAccountId: uuid("partner_account_id").notNull().references(() => accounts.id),
-});
+  /**
+   * A fixed commission per monthly return instead of 15 % of it, e.g. "+170 Euro fix Own-Provision" in the owner's list.
+   * Paid only on a positive return; Fixed Income commission keeps the usual rule.
+   */
+  fixedCommissionCents: cents("fixed_commission_cents"),
+}, (table) => [check("referrals_fixed_commission_positive", sql`${table.fixedCommissionCents} is null or ${table.fixedCommissionCents} > 0`)]);
 
 // Only the latest unconfirmed review for each sender is retained.
 export const transferReviews = pgTable("transfer_reviews", {

@@ -393,6 +393,7 @@ export const en: Messages = {
     partner: "Direct referral partner ID",
     partnerHint: "The direct partner receives 15% of positive returns from the standard pool and, from 2027, 10% of Fixed Income (FIX pool) returns at maturity. Clear the ID to remove the assignment.",
     partnerSaved: "Referral partner updated.",
+    fixedCommission: (amount: string) => `Fixed commission: ${amount} per monthly return instead of 15%.`,
     partners: "Partners",
     partnerSearch: "Search partners: name or ID",
     partnerSearchEmpty: "No partner matches the search.",
