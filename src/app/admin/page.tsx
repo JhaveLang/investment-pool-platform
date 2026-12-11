@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ApprovalQueue } from "@/components/admin/approval-queue";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { Sparkline } from "@/components/charts/sparkline";
+import { TradingChart } from "@/components/charts/trading-chart";
 import { PayoutDeadlines } from "@/components/dashboard/payout-deadlines";
 import { TransactionTable } from "@/components/transactions/transaction-table";
 import { Alert } from "@/components/ui/alert";
@@ -139,7 +139,7 @@ export default async function AdminOverviewPage() {
             ) : undefined
           }
         >
-          <Sparkline id="pool-volume" values={trend} className="h-9 w-full" />
+          <TradingChart compact id="pool-volume" values={trend} label={text.poolVolumeTrend} />
         </StatCard>
         <StatCard label={text.netMovement} value={format.signedCurrency(movement.netCents)}>
           <p className="flex items-center gap-1.5 text-xs text-muted">

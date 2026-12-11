@@ -242,6 +242,7 @@ export const en: Messages = {
   },
 
   dashboard: {
+    balanceTrend: "Balance over time",
     title: "Overview",
     greeting: (name: string) => `Welcome, ${name}`,
     // Popup after signing up, and after signing in until the first deposit.
@@ -656,6 +657,7 @@ export const en: Messages = {
     overviewTitle: "Admin overview",
     overviewSubtitle: "Key figures and open items for the entire pool.",
     poolVolume: "Pool volume",
+    poolVolumeTrend: "Pool volume over time",
     investorCount: "Investors",
     pendingWithdrawals: "Open withdrawals",
     unreconciledDeposits: "Unconfirmed deposits",

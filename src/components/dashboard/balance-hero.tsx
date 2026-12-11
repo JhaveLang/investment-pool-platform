@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkline } from "@/components/charts/sparkline";
+import { TradingChart } from "@/components/charts/trading-chart";
 import type { DatedValue } from "@/components/charts/geometry";
 import { buttonStyles } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -78,14 +78,16 @@ export async function BalanceHero({ overview, trend, latestRate, changeSinceSign
         </p>
       ) : null}
 
-      <Sparkline id="hero-balance" values={trend} className="mt-4 h-10 w-full lg:hidden" />
+      <div className="mt-4 lg:hidden">
+        <TradingChart id="hero-balance" values={trend} label={text.balanceTrend} heightClassName="h-40" />
+      </div>
 
       <div className="mt-auto hidden flex-col gap-2 pt-4 lg:flex">
         <div className="min-w-0">
           <p className="label-caps text-muted">{text.netDeposits}</p>
           <p className="amount text-[13px] font-semibold text-fg">{format.currency(overview.totalDepositedCents)}</p>
         </div>
-        <Sparkline id="kpi-balance" values={trend} className="h-9 w-full" />
+        <TradingChart id="kpi-balance" values={trend} label={text.balanceTrend} heightClassName="h-44" />
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2 lg:hidden">

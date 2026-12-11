@@ -252,6 +252,7 @@ export const de = {
   },
 
   dashboard: {
+    balanceTrend: "Verlauf des Kontostands",
     title: "Übersicht",
     greeting: (name: string) => `Willkommen, ${name}`,
     // Popup after signing up, and after signing in until the first deposit.
@@ -666,6 +667,7 @@ export const de = {
     overviewTitle: "Admin-Übersicht",
     overviewSubtitle: "Kennzahlen und offene Vorgänge des gesamten Pools.",
     poolVolume: "Poolvolumen",
+    poolVolumeTrend: "Verlauf des Poolvolumens",
     investorCount: "Anleger",
     pendingWithdrawals: "Offene Auszahlungen",
     unreconciledDeposits: "Nicht bestätigte Einzahlungen",
