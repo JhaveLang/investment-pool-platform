@@ -309,6 +309,13 @@
       "when": 1796966924016,
       "tag": "0043_email_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797000355124,
+      "tag": "0044_own_partner",
+      "breakpoints": true
     }
   ]
 }

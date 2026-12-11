@@ -82,8 +82,8 @@ export default async function AdminInvestorEditPage({ params }: PageProps<"/admi
           </Card>
           <Card>
             <CardContent className="space-y-4">
-              <ReferralForm key={investor.id} userId={investor.id} code={partnerCode}
-                candidates={candidates.filter(candidate => candidate.code !== investor.investorCode)} />
+              {/* The investor themself is a valid choice: they then earn the PV on their own investment. */}
+              <ReferralForm key={investor.id} userId={investor.id} code={partnerCode} candidates={candidates} />
               {clients.length > 0 && <div><h3 className="label-caps">{messages.investorOptions.clients}</h3>
                 <ul>{clients.map(client => <li key={client.code}>{client.code}</li>)}</ul>
               </div>}

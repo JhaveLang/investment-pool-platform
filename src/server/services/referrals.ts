@@ -12,7 +12,8 @@ export async function setPartner(userId: string, code: string, adminId: string, 
     if (code) {
       const [partner] = await tx.select({id: accounts.id}).from(accounts).innerJoin(users, eq(accounts.userId, users.id))
         .where(and(eq(users.investorCode, code), eq(users.role, "investor")));
-      if (!partner || partner.id === client.id) throw new DomainError("INVALID_RECIPIENT");
+      // The investor themself is allowed: they then earn the PV on their own investment.
+      if (!partner) throw new DomainError("INVALID_RECIPIENT");
       await tx.insert(referrals).values({clientAccountId: client.id, partnerAccountId: partner.id})
         .onConflictDoUpdate({target: referrals.clientAccountId, set: {partnerAccountId: partner.id}});
     } else await tx.delete(referrals).where(eq(referrals.clientAccountId, client.id));

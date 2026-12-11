@@ -576,10 +576,14 @@ export const returnPeriods = pgTable(
 );
 
 /** Direct referral assignment; IDs stay stable when an investor changes their public code. */
+/**
+ * Who earns the Partner-Provision (PV) on an investor's returns. Usually the partner who brought them in; it can be the
+ * investor themself, who then earns the PV on their own investment ("rewards for the Own Invest" in the owner's list).
+ */
 export const referrals = pgTable("referrals", {
   clientAccountId: uuid("client_account_id").primaryKey().references(() => accounts.id),
   partnerAccountId: uuid("partner_account_id").notNull().references(() => accounts.id),
-}, (table) => [check("referral_distinct", sql`${table.clientAccountId} <> ${table.partnerAccountId}`)]);
+});
 
 // Only the latest unconfirmed review for each sender is retained.
 export const transferReviews = pgTable("transfer_reviews", {

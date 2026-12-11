@@ -1,0 +1,1 @@
+ALTER TABLE "referrals" DROP CONSTRAINT "referral_distinct";
