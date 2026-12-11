@@ -7,7 +7,8 @@ import { buttonStyles } from "./button";
 import { Icon } from "./icon";
 
 const sizeStyles = {
-  md: "w-[min(34rem,calc(100vw-2rem))]",
+  /** The standard popup: wide enough for a table of entries or a full note without wrapping every line. */
+  md: "w-[min(44rem,calc(100vw-2rem))]",
   /** For a form laid out in two columns. */
   form: "w-[min(48rem,calc(100vw-2rem))]",
   /** For a grid of cards. */
