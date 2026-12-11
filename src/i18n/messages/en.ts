@@ -846,6 +846,10 @@ export const en: Messages = {
       miscFor: (month: string) => `Miscellaneous ${month}`,
       pending: "open",
       miscTitle: (month: string) => `Miscellaneous ${month}`,
+      tabsLabel: "Movements by kind",
+      tabs: { all: "All", pv: "PV", deposit: "Deposits", withdrawal: "Withdrawals", transfer: "Transfers", fixed: "Fixed Income", opening: "Opening" },
+      tabSummary: (count: number, total: string) => `${count} ${count === 1 ? "entry" : "entries"} · ${total}`,
+      tabSummaryBooked: (count: number, total: string) => `${count} ${count === 1 ? "entry" : "entries"} · booked ${total}`,
       miscDescription: (name: string) =>
         `${name} · Deposits, withdrawals and Fixed Incomes movements after fees. Only booked amounts affect the closing balance.`,
       showMisc: (name: string, month: string) => `Show all movements for ${name} in ${month}`,

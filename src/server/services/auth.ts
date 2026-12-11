@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { DomainError } from "@/lib/errors";
-import { generateInvestorCode } from "@/lib/investor-code";
+import { nextInvestorCode, SEQUENTIAL_CODE_SQL_PATTERN } from "@/lib/investor-code";
 import { getDummyPasswordHash, hashPassword, verifyPassword } from "@/server/auth/password";
 import type { SessionUser } from "@/server/auth/session";
 import { getDb, type DbTransaction } from "@/server/db/client";
@@ -45,9 +45,21 @@ export async function findPendingApplication(tx: DbTransaction, email: string) {
 type InvestorIdentity = Pick<CreateInvestorInput, "fullName" | "email" | "investorCode">
   & { passwordHash: string; referrerAccountId: string | null };
 
-async function insertInvestor(tx: DbTransaction, input: InvestorIdentity, generateCode = generateInvestorCode): Promise<SessionUser> {
+/**
+ * The next ID in the owner's sequence (950001 … 950004, 960001 …). The lock lets one new account at a time take its
+ * number, so two registrations at the same moment never get the same ID.
+ */
+async function nextSequentialCode(tx: DbTransaction): Promise<string> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('investor_code_sequence'))`);
+  const issued = await tx.select({ code: users.investorCode }).from(users)
+    .where(sql`${users.investorCode} ~ ${SEQUENTIAL_CODE_SQL_PATTERN}`);
+  return nextInvestorCode(issued.map((row) => row.code));
+}
+
+/** `generateCode` replaces the sequence in tests. */
+async function insertInvestor(tx: DbTransaction, input: InvestorIdentity, generateCode?: () => string): Promise<SessionUser> {
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
-    const investorCode = input.investorCode ?? generateCode();
+    const investorCode = input.investorCode ?? (generateCode ? generateCode() : await nextSequentialCode(tx));
     let user;
     try {
       [user] = await tx.insert(users)
@@ -78,7 +90,7 @@ async function provisionInvestor(
   referrer: Awaited<ReturnType<typeof findReferrer>> | null,
   ipAddress: string | null,
   adminId?: string,
-  generateCode = generateInvestorCode,
+  generateCode?: () => string,
 ) {
   const user = await insertInvestor(tx, { ...identity, referrerAccountId: referrer?.id ?? null }, generateCode);
   const eventId = await recordAudit(tx, {
@@ -95,7 +107,7 @@ async function provisionInvestor(
   return { ...user, eventId };
 }
 
-export async function createInvestor(input: CreateInvestorInput, generateCode = generateInvestorCode) {
+export async function createInvestor(input: CreateInvestorInput, generateCode?: () => string) {
   const passwordHash = await hashPassword(input.password);
   return getDb().transaction(async (tx) => {
     await lockRegistrationEmail(tx, input.email);

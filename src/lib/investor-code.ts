@@ -19,6 +19,31 @@ export function generateInvestorCode(randomIndex: (exclusiveMax: number) => numb
   return digit() + digit() + letter() + letter() + digit() + digit();
 }
 
+/**
+ * IDs of new accounts, as the owner set it (11 December 2026): 950001, 950002, 950003, 950004, then 960001 … 960004,
+ * 970001 and so on: the number before "00" counts up from 95, the last two digits run from 01 to 04.
+ */
+export const FIRST_SEQUENTIAL_CODE = "950001";
+const SEQUENTIAL_CODE = /^(\d{2,})00(0[1-4])$/;
+/** The same shape for the database query that finds the IDs issued so far. */
+export const SEQUENTIAL_CODE_SQL_PATTERN = "^[0-9]{2,}00(0[1-4])$";
+
+/** The ID after the highest one issued in the sequence (older IDs like "01GR01" don't count). */
+export function nextInvestorCode(existing: readonly (string | null)[]): string {
+  let highest: { prefix: number; suffix: number } | null = null;
+  for (const code of existing) {
+    const match = code ? SEQUENTIAL_CODE.exec(code) : null;
+    if (!match) continue;
+    const prefix = Number(match[1]);
+    const suffix = Number(match[2]);
+    if (prefix < 95) continue;
+    if (!highest || prefix > highest.prefix || (prefix === highest.prefix && suffix > highest.suffix)) highest = { prefix, suffix };
+  }
+  if (!highest) return FIRST_SEQUENTIAL_CODE;
+  if (highest.suffix < 4) return `${highest.prefix}00${String(highest.suffix + 1).padStart(2, "0")}`;
+  return `${highest.prefix + 1}0001`;
+}
+
 /** Prepares an admin search query for matching against investor IDs. */
 export function normalizeInvestorCodeQuery(value: string): string {
   return value.trim().toUpperCase();

@@ -4,6 +4,7 @@ import {
   INVESTOR_CODE_LETTERS,
   INVESTOR_CODE_PATTERN,
   normalizeInvestorCodeQuery,
+  nextInvestorCode,
 } from "./investor-code";
 
 describe("generateInvestorCode", () => {
@@ -45,5 +46,21 @@ describe("INVESTOR_CODE_PATTERN", () => {
 describe("normalizeInvestorCodeQuery", () => {
   it("trims and upper-cases", () => {
     expect(normalizeInvestorCodeQuery(" 01gr01 ")).toBe("01GR01");
+  });
+});
+
+describe("nextInvestorCode", () => {
+  it("counts 950001 to 950004, then moves on to 960001", () => {
+    expect(nextInvestorCode([])).toBe("950001");
+    expect(nextInvestorCode(["950001"])).toBe("950002");
+    expect(nextInvestorCode(["950001", "950002", "950003"])).toBe("950004");
+    expect(nextInvestorCode(["950004"])).toBe("960001");
+    expect(nextInvestorCode(["960003", "950004"])).toBe("960004");
+    expect(nextInvestorCode(["990004"])).toBe("1000001");
+  });
+
+  it("ignores older IDs and anything outside the sequence", () => {
+    expect(nextInvestorCode(["01GR01", "74AZ61", null, "120004", "950005"])).toBe("950001");
+    expect(nextInvestorCode(["01GR01", "950002"])).toBe("950003");
   });
 });

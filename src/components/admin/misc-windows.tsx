@@ -1,11 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { PagedList } from "@/components/ui/list-pager";
 import { Popup } from "@/components/ui/popup";
+import { segmentGroupStyles, segmentStyles } from "@/components/ui/segmented";
 import { useFormatter, useMessages } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import type { KontenNoteItem } from "@/lib/konten-figures";
@@ -69,6 +70,88 @@ function movementTone(movement: WindowMovement): BadgeTone {
   return movement.pending ? "warning" : "neutral";
 }
 
+type Tab<Key extends string> = { key: Key; label: string; count: number; cents: number };
+
+/**
+ * Tabs above a window's list ("Alle", "PV", "Einzahlungen" …), each with its count; only kinds that occur in the month
+ * get a tab, and none show when everything is of one kind. Below them, the selected kind's number and total.
+ */
+function MovementTabs<Key extends string>({ tabs, active, onSelect, bookedOnly = false }: { tabs: Tab<Key>[]; active: Key; onSelect: (key: Key) => void; bookedOnly?: boolean }) {
+  const text = useMessages().admin.investorMonth;
+  const format = useFormatter();
+  const selected = tabs.find((tab) => tab.key === active) ?? tabs[0];
+  if (tabs.length <= 2) return null;
+  return (
+    <div className="mb-3 flex flex-col gap-2">
+      <div role="tablist" aria-label={text.tabsLabel} className={segmentGroupStyles}>
+        {tabs.map((tab) => (
+          <button key={tab.key} type="button" role="tab" aria-selected={tab.key === active} onClick={() => onSelect(tab.key)} className={segmentStyles(tab.key === active)}>
+            {tab.label}
+            <span className="text-xs font-normal tabular-nums opacity-70">{tab.count}</span>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted">{(bookedOnly ? text.tabSummaryBooked : text.tabSummary)(selected.count, format.signedCurrency(selected.cents))}</p>
+    </div>
+  );
+}
+
+type MovementTab = "all" | "pv" | "deposit" | "withdrawal" | "transfer" | "fixed" | "opening";
+
+const MOVEMENT_TAB: Record<WindowMovement["kind"], Exclude<MovementTab, "all">> = {
+  partner_commission: "pv",
+  deposit: "deposit",
+  withdrawal: "withdrawal",
+  transfer_in: "transfer",
+  transfer_out: "transfer",
+  promo_transfer: "fixed",
+  promo_principal_return: "fixed",
+  promo_return: "fixed",
+  opening_balance: "opening",
+};
+
+/** The window's list with its tabs; built when the window opens. */
+function StatementMovementsContent({ movements }: { movements: WindowMovement[] }) {
+  const messages = useMessages();
+  const format = useFormatter();
+  const text = messages.admin.investorMonth;
+  const [active, setActive] = useState<MovementTab>("all");
+  const order: MovementTab[] = ["all", "pv", "deposit", "withdrawal", "transfer", "fixed", "opening"];
+  const tabs = order
+    .map((key) => {
+      const list = key === "all" ? movements : movements.filter((movement) => MOVEMENT_TAB[movement.kind] === key);
+      // Only booked amounts count, as in the window's "Summe gebucht".
+      const booked = list.filter((movement) => movement.booked);
+      return { key, label: text.tabs[key], count: list.length, cents: booked.reduce((total, movement) => total + movement.amountCents, 0) };
+    })
+    .filter((tab) => tab.key === "all" || tab.count > 0);
+  const shown = active === "all" ? movements : movements.filter((movement) => MOVEMENT_TAB[movement.kind] === active);
+  const statusOf = (movement: WindowMovement) =>
+    movement.kind === "deposit"
+      ? messages.depositStatus[movement.status]
+      : movement.kind === "withdrawal" ? messages.withdrawalStatus[movement.status] : messages.admin.promos.statusBooked;
+  return (
+    <>
+      <MovementTabs tabs={tabs} active={active} onSelect={setActive} bookedOnly />
+      <PagedList
+        key={active}
+        className="-mx-2 flex flex-col gap-0.5"
+        items={shown.map((movement, index) => (
+          <MovementRow
+            key={index}
+            icon={MOVEMENT_ICONS[movement.kind]}
+            cents={movement.amountCents}
+            title={messages.entryTypes[movement.kind]}
+            detail={`${paymentLabel(messages.paymentMethods, movement.walletType)} · ${format.calendarDate(movement.valueDate)}`}
+            amount={format.signedCurrency(movement.amountCents)}
+            status={<Badge tone={movementTone(movement)}>{statusOf(movement)}</Badge>}
+          />
+        ))}
+      />
+    </>
+  );
+}
+
 /**
  * The month's movements, newest first, trimmed to one line ("+1.074,00 € (26.09.) … +2"); a click opens a window
  * with all of them, their status, and the booked total. The list is built only when the window opens.
@@ -82,11 +165,6 @@ export function StatementMovementsWindow({ movements, investorName, periodLabel 
   const sum = (list: WindowMovement[]) => list.reduce((total, movement) => total + movement.amountCents, 0);
   const booked = movements.filter((movement) => movement.booked);
   const open = movements.filter((movement) => movement.pending && !movement.booked);
-  const statusOf = (movement: WindowMovement) =>
-    movement.kind === "deposit"
-      ? messages.depositStatus[movement.status]
-      : movement.kind === "withdrawal" ? messages.withdrawalStatus[movement.status] : messages.admin.promos.statusBooked;
-
   return (
     <Popup
       title={text.miscTitle(periodLabel)}
@@ -117,23 +195,47 @@ export function StatementMovementsWindow({ movements, investorName, periodLabel 
         </>
       }
     >
-      {() => (
-        <PagedList
-          className="-mx-2 flex flex-col gap-0.5"
-          items={movements.map((movement, index) => (
-            <MovementRow
-              key={index}
-              icon={MOVEMENT_ICONS[movement.kind]}
-              cents={movement.amountCents}
-              title={messages.entryTypes[movement.kind]}
-              detail={`${paymentLabel(messages.paymentMethods, movement.walletType)} · ${format.calendarDate(movement.valueDate)}`}
-              amount={format.signedCurrency(movement.amountCents)}
-              status={<Badge tone={movementTone(movement)}>{statusOf(movement)}</Badge>}
-            />
-          ))}
-        />
-      )}
+      {() => <StatementMovementsContent movements={movements} />}
     </Popup>
+  );
+}
+
+type KontenTab = "all" | "deposit" | "withdrawal" | "fixed";
+const kontenTabOf = (item: KontenNoteItem): Exclude<KontenTab, "all"> =>
+  /fix/i.test(item.label) ? "fixed" : item.amountCents < 0 ? "withdrawal" : "deposit";
+
+/** The Konten entries with their tabs; built when the window opens. */
+function KontenItemsContent({ items }: { items: KontenNoteItem[] }) {
+  const messages = useMessages();
+  const format = useFormatter();
+  const text = messages.admin.investorMonth;
+  const [active, setActive] = useState<KontenTab>("all");
+  const tabs = (["all", "deposit", "withdrawal", "fixed"] as const)
+    .map((key) => {
+      const list = key === "all" ? items : items.filter((item) => kontenTabOf(item) === key);
+      return { key, label: text.tabs[key], count: list.length, cents: list.reduce((total, item) => total + item.amountCents, 0) };
+    })
+    .filter((tab) => tab.key === "all" || tab.count > 0);
+  const shown = active === "all" ? items : items.filter((item) => kontenTabOf(item) === active);
+  return (
+    <>
+      <MovementTabs tabs={tabs} active={active} onSelect={setActive} />
+      <PagedList
+        key={active}
+        className="-mx-2 flex flex-col gap-0.5"
+        items={shown.map((item, index) => (
+          <MovementRow
+            key={index}
+            icon={item.amountCents < 0 ? "arrowUpRight" : "arrowDownLeft"}
+            cents={item.amountCents}
+            // Unlabelled entries: a minus amount is a withdrawal, a plus amount a deposit.
+            title={item.label || messages.entryTypes[item.amountCents < 0 ? "withdrawal" : "deposit"]}
+            detail={[item.code, item.day].filter(Boolean).join(" · ")}
+            amount={format.signedCurrency(item.amountCents)}
+          />
+        ))}
+      />
+    </>
   );
 }
 
@@ -187,20 +289,7 @@ export function KontenMovementsWindow({ items, notes, otherCents, investorName, 
             </section>
           ) : null}
           {items.length > 0 ? (
-            <PagedList
-              className="-mx-2 flex flex-col gap-0.5"
-              items={items.map((item, index) => (
-                <MovementRow
-                  key={index}
-                  icon={item.amountCents < 0 ? "arrowUpRight" : "arrowDownLeft"}
-                  cents={item.amountCents}
-                  // Unlabelled entries: a minus amount is a withdrawal, a plus amount a deposit.
-                  title={item.label || messages.entryTypes[item.amountCents < 0 ? "withdrawal" : "deposit"]}
-                  detail={[item.code, item.day].filter(Boolean).join(" · ")}
-                  amount={format.signedCurrency(item.amountCents)}
-                />
-              ))}
-            />
+            <KontenItemsContent items={items} />
           ) : (
             <p className="text-sm text-muted">{text.kontenNoDatedEntries}</p>
           )}

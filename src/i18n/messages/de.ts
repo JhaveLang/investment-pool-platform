@@ -857,6 +857,10 @@ export const de = {
       miscFor: (month: string) => `Sonstiges ${month}`,
       pending: "offen",
       miscTitle: (month: string) => `Sonstiges ${month}`,
+      tabsLabel: "Bewegungen nach Art",
+      tabs: { all: "Alle", pv: "PV", deposit: "Einzahlungen", withdrawal: "Auszahlungen", transfer: "Umbuchungen", fixed: "Fixed Income", opening: "Eröffnung" },
+      tabSummary: (count: number, total: string) => `${count} ${count === 1 ? "Eintrag" : "Einträge"} · ${total}`,
+      tabSummaryBooked: (count: number, total: string) => `${count} ${count === 1 ? "Eintrag" : "Einträge"} · gebucht ${total}`,
       miscDescription: (name: string) =>
         `${name} · Einzahlungen, Auszahlungen und Festzinsbewegungen nach Gebühren. Nur gebuchte Beträge zählen zum Endsaldo.`,
       showMisc: (name: string, month: string) => `Alle Bewegungen von ${name} im ${month} anzeigen`,
