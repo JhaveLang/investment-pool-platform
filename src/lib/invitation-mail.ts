@@ -49,14 +49,16 @@ Hier die Zugangsdaten:
 Login-Seite:      https:// poolkonto .com (ohne Leerzeichen)
 Zugangsdaten: LOGIN Name ist deine bisherige ID: ${investorCode}
 Das Passwort lautet:  ${password} (Große Buchstaben und Zahlen)
+Das Passwort kann von jedem Investor nach dem ersten Login selbst geändert werden.
 
 Welche Vorteile ergeben sich hieraus?
 
 Kontoauszug jederzeit von jedem Endgerät einsehbar, nur mit Online ID und Passwort.
 Einzahlungen und Auszahlungen können direkt online beantragt werden, und bei einem bestätigten Zahlungseingang
 sind diese mit 1 Klick im System und es muss nicht zusätzlich manuell bestätigt werden.
+
 Bei Einzahlungen und Auszahlungen sind die Möglichkeiten direkt Online dargestellt ohne das der Support antworten muß.
-Je dach Art der Einzahlung werden die besteffenden Daten weiterhin per Email gesendet (aktuell noch manuell).
+Je dach Art der Einzahlung werden die betreffenden Daten sofort zur Verfügung gestellt oder kommen online per Email.
 
 Es sind im Backoffice dann auch kurze Erklärungen zu finden wie etwas funktioniert, es soll ja auch alles einfach bleiben.
 

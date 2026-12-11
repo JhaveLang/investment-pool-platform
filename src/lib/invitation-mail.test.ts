@@ -7,7 +7,8 @@ it("fills the investor's name, ID and password into the team's text", () => {
   expect(text).toContain("Diese Email geht bis zum 15.12.26 an jeden Investor.");
   expect(text.startsWith("Hallo Max M.,\n")).toBe(true);
   expect(text).toContain("LOGIN Name ist deine bisherige ID: 01AB02\n");
-  expect(text).toContain("Das Passwort lautet:  K7RM4QX9TP (Große Buchstaben und Zahlen)");
+  expect(text).toContain("Das Passwort lautet:  K7RM4QX9TP (Große Buchstaben und Zahlen)\nDas Passwort kann von jedem Investor nach dem ersten Login selbst geändert werden.");
+  expect(text).toContain("Je dach Art der Einzahlung werden die betreffenden Daten sofort zur Verfügung gestellt oder kommen online per Email.");
   // The address stays broken up, so spam filters don't see a link.
   expect(text).toContain("https:// poolkonto .com (ohne Leerzeichen)");
   expect(text).not.toMatch(/https:\/\/poolkonto\.com/);
