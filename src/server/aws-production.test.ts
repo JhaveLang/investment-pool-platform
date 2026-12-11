@@ -80,12 +80,12 @@ describe("production access", () => {
     return proxy(request);
   }
 
-  it("serves public pages without a browser password prompt", () => {
+  it("serves public pages without a browser password prompt; search engines may index them, not the API", () => {
     for (const path of ["/", "/login", "/register", "/api/health", "/_next/static/example.js"]) {
       const response = visit(path);
       expect(response.status).toBe(200);
       expect(response.headers.has("www-authenticate")).toBe(false);
-      expect(response.headers.get("x-robots-tag")).toContain("noindex");
+      expect(response.headers.get("x-robots-tag")).toBe(path.startsWith("/api/") ? "noindex, nofollow" : null);
     }
   });
 
@@ -94,6 +94,7 @@ describe("production access", () => {
       const response = visit(path);
       expect(response.status).toBe(307);
       expect(response.headers.get("location")).toBe("https://production.example/login");
+      expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
       expect(visit(path, true).headers.get("x-middleware-next")).toBe("1");
     }
   });

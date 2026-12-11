@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest, type ProxyConfig } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/server/auth/constants";
 
 const privateRoutes = /^\/(dashboard|transactions|deposit|withdraw|transfer|promos|profile|admin)(\/|$)/;
+const unindexedRoutes = /^\/(dashboard|transactions|deposit|withdraw|transfer|promos|profile|admin|api)(\/|$)/;
 
 export function proxy(request: NextRequest) {
   // Pages and actions verify the session and role against PostgreSQL.
@@ -9,8 +10,8 @@ export function proxy(request: NextRequest) {
     ? NextResponse.redirect(new URL("/login", request.url))
     : NextResponse.next();
 
-  // Keep this deployment out of search results until the custom domain launches.
-  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  // Signed-in areas and the API stay out of search results; the public pages may be indexed.
+  if (unindexedRoutes.test(request.nextUrl.pathname)) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }

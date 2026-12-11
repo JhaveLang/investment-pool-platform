@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
 const securityHeaders = [
-  { key: "X-Robots-Tag", value: "noindex, nofollow" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -32,6 +31,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Signed-in areas and the API stay out of search results; the public pages may be indexed (src/lib/site.ts).
+      {
+        source: "/:section(dashboard|transactions|deposit|withdraw|transfer|promos|profile|admin|api)/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
       // Let Next cache immutable chunks and optimized images. Page data stays private.
       {
         source: "/((?!_next/static/|_next/image$).*)",
