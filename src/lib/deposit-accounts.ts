@@ -79,6 +79,15 @@ export function paymentReference(account: Pick<DepositAccount, "referencePrefix"
   return prefix ? `${prefix} ${reference}` : reference;
 }
 
+/**
+ * What the investor writes on a savings plan's standing order: only the account's own text ("Private Zahlung"), without
+ * the plan number, as the owner asked (10 December 2026): the team recognizes the payment by the sender's name. An
+ * account without such a text keeps the plan's code, so the transfer still says what it is for.
+ */
+export function standingOrderReference(account: Pick<DepositAccount, "referencePrefix"> | undefined, code: string): string {
+  return account?.referencePrefix?.trim() || code;
+}
+
 /** Characters banks accept in a SEPA payment reference (plus German umlauts), for the account's prefix. */
 export const REFERENCE_PREFIX_PATTERN = /^[A-Za-z0-9ÄÖÜäöüß /?:().,'+-]{1,40}$/;
 

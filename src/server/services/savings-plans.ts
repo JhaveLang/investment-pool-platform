@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
-import { accountsFor, paymentReference, preferredAccounts } from "@/lib/deposit-accounts";
+import { accountsFor, standingOrderReference, preferredAccounts } from "@/lib/deposit-accounts";
 import { randomUUID } from "node:crypto";
 import { addDays, todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
@@ -37,7 +37,7 @@ export async function createSavingsPlan(input: Actor & { userId: string; amountC
     const code = generateReference("SP");
     const [plan] = await tx.insert(savingsPlans).values({
       accountId: account.id, amountCents: input.amountCents, dayOfMonth: input.dayOfMonth, code,
-      reference: paymentReference(target, code), depositAccountId: target.id, startsOn: firstExecutionDate(input.dayOfMonth, todayIsoDate()),
+      reference: standingOrderReference(target, code), depositAccountId: target.id, startsOn: firstExecutionDate(input.dayOfMonth, todayIsoDate()),
     }).returning();
     await recordAudit(tx, {
       actorUserId: input.userId, action: "savings_plan.created", entityType: "savings_plan", entityId: plan.id,

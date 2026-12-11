@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountsFor, amountRangeLabel, BIC_PATTERN, fitsAmount, isDepositTarget, logoBytesMatch, maskDepositAccount, parseAmountRange, paymentReference, preferredAccounts, REFERENCE_PREFIX_PATTERN, type DepositAccount } from "./deposit-accounts";
+import { accountsFor, amountRangeLabel, BIC_PATTERN, fitsAmount, isDepositTarget, logoBytesMatch, maskDepositAccount, parseAmountRange, paymentReference, preferredAccounts, REFERENCE_PREFIX_PATTERN, standingOrderReference, type DepositAccount } from "./deposit-accounts";
 import { giroCodePayload } from "./payment-links";
 
 const base = { logo: null, referencePrefix: null, minAmountCents: null, maxAmountCents: null, accountHolder: null, iban: null, accountNumber: null, bic: null, bankName: null, asset: null, walletAddress: null, memo: null, note: null, active: true, sortOrder: 0 };
@@ -126,6 +126,12 @@ describe("paymentReference", () => {
     expect(paymentReference(sepa, "EZ-AB12CD34")).toBe("EZ-AB12CD34");
     expect(paymentReference({ referencePrefix: "  " }, "EZ-1")).toBe("EZ-1");
     expect(paymentReference(undefined, "EZ-1")).toBe("EZ-1");
+  });
+
+  it("gives a savings plan's standing order only the account's text, without the plan number", () => {
+    expect(standingOrderReference(privat, "SP-ATEU3NQG")).toBe("Private Zahlung");
+    expect(standingOrderReference(sepa, "SP-ATEU3NQG")).toBe("SP-ATEU3NQG");
+    expect(standingOrderReference({ referencePrefix: "  " }, "SP-1")).toBe("SP-1");
   });
 
   it("allows only characters banks accept in a reference", () => {

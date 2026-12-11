@@ -419,7 +419,7 @@ export const savingsPlans = pgTable(
     dayOfMonth: integer("day_of_month").notNull(),
     /** Fixed code of the plan, e.g. "SP-AB12CD34". */
     code: varchar("code", { length: 16 }).notNull().unique(),
-    /** The exact payment reference for the standing order, e.g. "Private Zahlung SP-AB12CD34". */
+    /** The exact payment reference for the standing order, e.g. "Private Zahlung" (the account's text, no plan number). */
     reference: varchar("reference", { length: 64 }).notNull(),
     depositAccountId: uuid("deposit_account_id").notNull().references(() => depositAccounts.id),
     /** First execution date. */

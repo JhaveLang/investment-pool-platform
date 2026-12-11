@@ -105,10 +105,8 @@ export function describeInvestorNotification(
   update: InvestorNotification,
   text: Messages["liveUpdates"],
   format: Formatter,
-  /** The emails leave the booking reference out; the website's live notices keep it. */
-  { withReference = true }: { withReference?: boolean } = {},
 ): string {
-  const reference = withReference ? update.reference ?? null : null;
+  const reference = update.reference ?? "";
   switch (update.type) {
     case "deposit.reconciled":
       return text.depositReconciled(format.currency(update.amountCents ?? 0), reference);

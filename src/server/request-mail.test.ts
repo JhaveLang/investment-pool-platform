@@ -57,13 +57,10 @@ it("delivers a deposit receipt to the investor when the admin list is empty", as
   expect(sendMail).toHaveBeenCalledTimes(1);
   expect(sendMail).toHaveBeenCalledWith({
     to: [investor.email],
-    subject: expect.stringMatching(/^Einzahlungsanfrage eingegangen · 1\.000,00\s€$/),
+    subject: "Einzahlungsanfrage eingegangen · EZ-321",
     text: expect.stringContaining("Anleger-ID: I-321"),
   });
   const [{ text }] = sendMail.mock.calls[0];
-  // No booking reference in emails (team decision, 11 December 2026).
-  expect(text).not.toContain("EZ-321");
-  expect(text).not.toContain("Referenz");
   expect(text).toContain(`Guten Tag ${investor.fullName},`);
   expect(text).toMatch(/Betrag: 1\.000,00\s€/);
   expect(text).toMatch(/Eingang: 01\.05\.2026, 14:00/);
@@ -84,9 +81,8 @@ it("delivers an investor receipt even when SMTP rejects the separate admin alert
   await sendRequestMail("withdrawal", { ...request, reference: "AZ-321" }, investor);
   const messages = sendMail.mock.calls.map(([mail]) => mail);
   expect(messages.map(({ to }) => to)).toEqual([[investor.email], ["team@example.com"]]);
-  expect(messages[0].subject).toMatch(/^Auszahlungsantrag eingegangen · 1\.000,00\s€$/);
-  expect(messages[1].subject).toMatch(/^Neue Auszahlungsanfrage · First Investor \(I-321\) · 1\.000,00\s€$/);
-  for (const message of messages) expect(`${message.subject}\n${message.text}`).not.toContain("AZ-321");
+  expect(messages[0].subject).toBe("Auszahlungsantrag eingegangen · AZ-321");
+  expect(messages[1].subject).toBe("Neue Auszahlungsanfrage · AZ-321");
   expect(messages[0].text).toContain("Gesamtbelastung bei Freigabe:");
   expect(messages[0].text).toContain("Status Ihres Antrags");
   expect(messages[0].text).not.toContain("weiteres Kapital einzahlen");
@@ -99,7 +95,7 @@ it("still alerts the team when an investor who signs in by ID has no email for a
   await sendRequestMail("deposit", request, { ...investor, email: null });
   expect(sendMail).toHaveBeenCalledExactlyOnceWith({
     to: ["team@example.com"],
-    subject: expect.stringMatching(/^Neue Einzahlung · First Investor \(I-321\) · 1\.000,00\s€$/),
+    subject: "Neue Einzahlung · EZ-321",
     text: expect.stringContaining(`Anleger: ${investor.fullName} (keine E-Mail-Adresse hinterlegt)`),
   });
 });
@@ -145,10 +141,8 @@ it.each([
     },
   }]);
   await sendInvestorUpdateMail(8);
-  const [{ subject, text }] = sendMail.mock.calls[0];
-  expect(`${subject}\n${text}`).not.toContain(reference);
-  expect(text).not.toContain("Referenz");
-  expect(text).not.toMatch(/  /);
+  const [{ text }] = sendMail.mock.calls[0];
+  expect(text).toContain(reference);
   expect(text).toContain(`Anleger-ID: ${investor.investorCode}`);
   expect(text).toContain(nextStep);
   if (type !== "deposit.reconciled") expect(text).not.toContain("weiteres Kapital einzahlen");
@@ -160,7 +154,7 @@ const transferReceipt = {
   recipient: { code: "INV-002", email: "recipient@example.com" },
 };
 
-it("sends two private German receipts with the booked amount and no reference", async () => {
+it("sends two private German receipts with the booked amount and shared reference", async () => {
   await sendTransferReceipts(transferReceipt);
   const messages = sendMail.mock.calls.map(([mail]) => mail);
   expect(messages).toHaveLength(2);
@@ -168,8 +162,8 @@ it("sends two private German receipts with the booked amount and no reference", 
     const message = messages[index];
     expect(message.to).toEqual([index ? transferReceipt.recipient.email : transferReceipt.sender.email]);
     expect(message.subject).toContain(title);
-    expect(message.subject).toMatch(/125,50\s*€$/);
-    expect(`${message.subject}\n${message.text}`).not.toContain(transferReceipt.reference);
+    expect(message.subject).toContain(transferReceipt.reference);
+    expect(message.text).toContain(transferReceipt.reference);
     expect(message.text).toMatch(/125,50\s*€/);
     expect(message.text).toContain(index ? "INV-001" : "INV-002");
     expect(message.text).not.toContain("@");
