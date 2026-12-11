@@ -84,8 +84,9 @@ export async function TradingChart({ values, id, label, compact = false, heightC
   });
   const gradientId = `trading-${id}`;
 
+  // Room on the right for the end dot (and its ring), so it doesn't touch the card's edge.
   const plot = (
-    <div className={cn("relative", heightClassName ?? (compact ? "h-16" : "h-44"))}>
+    <div className={cn("relative", compact ? "mr-1.5" : "mr-3", heightClassName ?? (compact ? "h-16" : "h-44"))}>
       {scale.ticks.map((tick) => (
         <span key={tick} aria-hidden className={cn("absolute inset-x-0 border-t", compact ? "border-line/70" : "border-line")} style={{ top: `${top(tick)}%` }} />
       ))}
@@ -143,20 +144,25 @@ export async function TradingChart({ values, id, label, compact = false, heightC
   );
 
   if (compact) return <figure className="mt-1"><figcaption className="sr-only">{label}</figcaption>{plot}</figure>;
+  // The value column is as wide as its longest label, so the chart lines up with the text above it.
+  const axisLabels = scale.ticks.map((tick) => axisValue.format(tick / 100));
+  const widestLabel = axisLabels.reduce((widest, text) => (text.length > widest.length ? text : widest), "");
   return (
     <figure className="pt-2">
       <figcaption className="sr-only">{label}</figcaption>
-      <div className="grid grid-cols-[3.75rem_1fr] gap-x-2">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
         <div aria-hidden className={cn("relative", heightClassName ?? "h-44")}>
-          {scale.ticks.map((tick) => (
+          {/* Invisible, it gives the column exactly the width of the widest label. */}
+          <span className="invisible block h-0 text-[11px] leading-none whitespace-nowrap">{widestLabel}</span>
+          {scale.ticks.map((tick, index) => (
             <span key={tick} className="absolute right-0 -translate-y-1/2 text-[11px] leading-none whitespace-nowrap text-subtle" style={{ top: `${top(tick)}%` }}>
-              {axisValue.format(tick / 100)}
+              {axisLabels[index]}
             </span>
           ))}
         </div>
         {plot}
         <span />
-        <div aria-hidden className="relative mt-1.5 h-4 text-[11px] text-subtle">
+        <div aria-hidden className="relative mt-1.5 mr-3 h-4 text-[11px] text-subtle">
           {dateTicks.map((tick, index) => (
             <span
               key={`${tick.x}-${index}`}
