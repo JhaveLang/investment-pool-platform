@@ -58,7 +58,6 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-fg">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</p>
                 <p className="text-xs text-muted">{format.dateTime(deposit.createdAt)}</p>
-                <p className="reference truncate text-xs text-accent-400">{deposit.reference}</p>
                 {deposit.promoOfferName ? <p className="mt-1 text-xs font-medium text-accent-400">{deposit.promoOfferName}</p> : null}
                 {deposit.promoOfferName && deposit.receivedOn && deposit.promoTermMonths ? <p className="text-xs text-muted">{text.promoMatures(format.calendarDate(addCalendarMonths(deposit.receivedOn, deposit.promoTermMonths)))}</p> : null}
               </div>
@@ -81,7 +80,6 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
           <thead>
             <tr>
               <TableHeaderCell>{columns.date}</TableHeaderCell>
-              <TableHeaderCell>{columns.reference}</TableHeaderCell>
               <TableHeaderCell>{columns.method}</TableHeaderCell>
               <TableHeaderCell className="text-right">{columns.amount}</TableHeaderCell>
               <TableHeaderCell>{columns.status}</TableHeaderCell>
@@ -91,9 +89,6 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
             {deposits.map((deposit) => (
               <tr key={deposit.id}>
                 <TableCell className="whitespace-nowrap">{format.dateTime(deposit.createdAt)}</TableCell>
-                <TableCell className="reference text-xs whitespace-nowrap text-accent-400">
-                  {deposit.reference}
-                </TableCell>
                 <TableCell className="whitespace-nowrap">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</TableCell>
                 <TableCell className="text-right whitespace-nowrap">
                   <p className="amount font-semibold text-fg">{format.currency(deposit.amountCents)}</p>
@@ -173,7 +168,6 @@ export async function WithdrawalHistory({
           <thead>
             <tr>
               <TableHeaderCell>{columns.date}</TableHeaderCell>
-              <TableHeaderCell>{columns.reference}</TableHeaderCell>
               <TableHeaderCell>{columns.destination}</TableHeaderCell>
               <TableHeaderCell className="text-right">{columns.amount}</TableHeaderCell>
               <TableHeaderCell>{columns.status}</TableHeaderCell>
@@ -183,9 +177,6 @@ export async function WithdrawalHistory({
             {withdrawals.map((withdrawal) => (
               <tr key={withdrawal.id}>
                 <TableCell className="whitespace-nowrap">{format.dateTime(withdrawal.createdAt)}</TableCell>
-                <TableCell className="reference text-xs whitespace-nowrap text-accent-400">
-                  {withdrawal.reference}
-                </TableCell>
                 <TableCell>
                   <p className="text-xs text-subtle">{payoutLabel(messages.paymentMethods, messages.savedMethods.internationalBank, withdrawal)}</p>
                   <p className={cn("reference max-w-48 text-xs", !withdrawal.iban && "break-all")}>

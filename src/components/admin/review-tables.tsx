@@ -78,7 +78,7 @@ export async function DepositReviewTable({ deposits }: { deposits: DepositReview
         <tr>
           <TableHeaderCell>{columns.date}</TableHeaderCell>
           <TableHeaderCell>{columns.investor}</TableHeaderCell>
-          <TableHeaderCell>{columns.reference}</TableHeaderCell>
+          <TableHeaderCell>{columns.method}</TableHeaderCell>
           <TableHeaderCell className="text-right">{columns.amount}</TableHeaderCell>
           <TableHeaderCell>{columns.status}</TableHeaderCell>
           <TableHeaderCell>{columns.actions}</TableHeaderCell>
@@ -92,7 +92,6 @@ export async function DepositReviewTable({ deposits }: { deposits: DepositReview
               <TableCell className="whitespace-nowrap">{format.dateTime(deposit.createdAt)}</TableCell>
               <InvestorCell name={deposit.investorName} code={deposit.investorCode} email={deposit.investorEmail} />
               <TableCell className="whitespace-nowrap">
-                <p className="reference text-xs text-muted">{deposit.reference}</p>
                 <p className="text-xs text-subtle">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</p>
                 {deposit.depositAccountLabel ? <p className="text-xs text-muted">{messages.receiving.toAccount(deposit.depositAccountLabel)}</p> : null}
                 {deposit.promoName && deposit.promoTermMonths ? <p className="mt-1 text-xs font-medium text-accent-400">{deposit.promoName} · {messages.deposits.promoTermValue(deposit.promoTermMonths)}</p> : null}
@@ -150,7 +149,6 @@ export async function WithdrawalReviewTable({ withdrawals }: { withdrawals: With
         <tr>
           <TableHeaderCell>{columns.date}</TableHeaderCell>
           <TableHeaderCell>{columns.investor}</TableHeaderCell>
-          <TableHeaderCell>{columns.reference}</TableHeaderCell>
           <TableHeaderCell>{columns.destination}</TableHeaderCell>
           <TableHeaderCell className="text-right">{columns.amount}</TableHeaderCell>
           <TableHeaderCell>{columns.status}</TableHeaderCell>
@@ -176,7 +174,6 @@ export async function WithdrawalReviewTable({ withdrawals }: { withdrawals: With
                 code={withdrawal.investorCode}
                 email={withdrawal.investorEmail}
               />
-              <TableCell className="reference text-xs whitespace-nowrap text-muted">{withdrawal.reference}</TableCell>
               <TableCell>
                 <p className="text-xs text-subtle">{payoutLabel(messages.paymentMethods, messages.savedMethods.internationalBank, withdrawal)}</p>
                 <p className={cn("reference max-w-56 text-xs", !withdrawal.iban && "break-all")}>
