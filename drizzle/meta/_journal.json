@@ -330,6 +330,13 @@
       "when": 1797004579732,
       "tag": "0046_fixed_commission",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797008711458,
+      "tag": "0047_commission_correction_parts",
+      "breakpoints": true
     }
   ]
 }

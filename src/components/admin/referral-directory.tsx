@@ -1,9 +1,8 @@
 import Link from "next/link";
-import type { ReferralCandidate, ReferredClient } from "@/server/queries/investor-options";
+import type { PartnerTreeNode } from "@/lib/partner-network";
+import type { ReferredClient } from "@/server/queries/investor-options";
 import { InvestorCode } from "./investor-code";
 import { PartnersWindow } from "./partner-browser";
-
-export type ClientsByReferrer = ReadonlyMap<string | null, ReferralCandidate[]>;
 
 export function PartnerList({ clients, emptyText }: { clients: ReferredClient[]; emptyText: string }) {
   if (clients.length === 0) return <p className="text-sm text-muted">{emptyText}</p>;
@@ -21,12 +20,11 @@ export function PartnerList({ clients, emptyText }: { clients: ReferredClient[];
   );
 }
 
-/** The row's "Partner" button; only the partners' id, name and code go to the browser. */
-export function InvestorPartners({ investorName, investorCode, clients }: {
+/** The row's "Partner" button: this investor's partners with balance and commission, and their partners underneath. */
+export function InvestorPartners({ investorName, investorCode, tree }: {
   investorName: string;
   investorCode: string | null;
-  clients: ReferredClient[];
+  tree: PartnerTreeNode[];
 }) {
-  const plain = clients.map(({ userId, name, code }) => ({ userId, name, code }));
-  return <PartnersWindow investorName={investorName} investorCode={investorCode} clients={plain} />;
+  return <PartnersWindow investorName={investorName} investorCode={investorCode} tree={tree} />;
 }

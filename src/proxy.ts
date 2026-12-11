@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest, type ProxyConfig } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/server/auth/constants";
 
-const privateRoutes = /^\/(dashboard|transactions|deposit|withdraw|transfer|promos|profile|admin)(\/|$)/;
-const unindexedRoutes = /^\/(dashboard|transactions|deposit|withdraw|transfer|promos|profile|admin|api)(\/|$)/;
+const privateRoutes = /^\/(dashboard|transactions|partners|deposit|withdraw|transfer|promos|profile|admin)(\/|$)/;
+const unindexedRoutes = /^\/(dashboard|transactions|partners|deposit|withdraw|transfer|promos|profile|admin|api)(\/|$)/;
 
 export function proxy(request: NextRequest) {
   // Pages and actions verify the session and role against PostgreSQL.
@@ -20,7 +20,7 @@ export function proxy(request: NextRequest) {
 // the session and role. Next requires literal matcher values at build time.
 export const config: ProxyConfig = {
   matcher: [{
-    source: "/:section(dashboard|transactions|deposit|withdraw|transfer|promos|profile|admin)/:path*",
+    source: "/:section(dashboard|transactions|partners|deposit|withdraw|transfer|promos|profile|admin)/:path*",
     missing: [{ type: "cookie", key: "pool_session" }],
   }],
 };

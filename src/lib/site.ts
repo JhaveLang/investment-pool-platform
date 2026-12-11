@@ -16,5 +16,5 @@ export const PUBLIC_PAGES = [
 
 /** Signed-in areas and the API: never crawled. */
 export const PRIVATE_PATHS = [
-  "/dashboard", "/transactions", "/deposit", "/withdraw", "/transfer", "/promos", "/profile", "/admin", "/api/",
+  "/dashboard", "/transactions", "/partners", "/deposit", "/withdraw", "/transfer", "/promos", "/profile", "/admin", "/api/",
 ] as const;

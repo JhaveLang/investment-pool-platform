@@ -90,7 +90,7 @@ describe("production access", () => {
   });
 
   it("redirects private pages to login and lets the server validate session cookies", () => {
-    for (const path of ["/admin", "/admin/investors", "/dashboard", "/transactions", "/deposit", "/withdraw", "/transfer", "/promos", "/profile"]) {
+    for (const path of ["/admin", "/admin/investors", "/dashboard", "/transactions", "/partners", "/deposit", "/withdraw", "/transfer", "/promos", "/profile"]) {
       const response = visit(path);
       expect(response.status).toBe(307);
       expect(response.headers.get("location")).toBe("https://production.example/login");

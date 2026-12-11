@@ -730,6 +730,20 @@ export const ledgerEntries = pgTable(
   ],
 );
 
+/**
+ * Which partner-commission lines a commission correction cancels or moves, with the signed share of each, so the
+ * commission per client and month stays traceable (the correction itself has no source row). A moved line has two
+ * parts: minus on the partner who wrongly had it, plus on the right one. Parts add up to the correction. Append-only.
+ */
+export const commissionCorrectionParts = pgTable("commission_correction_parts", {
+  correctionEntryId: bigint("correction_entry_id", { mode: "number" }).notNull().references(() => ledgerEntries.id),
+  correctedEntryId: bigint("corrected_entry_id", { mode: "number" }).notNull().references(() => ledgerEntries.id),
+  amountCents: cents("amount_cents").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.correctionEntryId, table.correctedEntryId] }),
+  check("commission_correction_parts_amount_non_zero", sql`${table.amountCents} <> 0`),
+]);
+
 // ---------------------------------------------------------------------------
 // Activity logging (append-only, protected by the same trigger as the ledger)
 // ---------------------------------------------------------------------------

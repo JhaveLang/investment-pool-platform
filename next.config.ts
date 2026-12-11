@@ -33,7 +33,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // Signed-in areas and the API stay out of search results; the public pages may be indexed (src/lib/site.ts).
       {
-        source: "/:section(dashboard|transactions|deposit|withdraw|transfer|promos|profile|admin|api)/:path*",
+        source: "/:section(dashboard|transactions|partners|deposit|withdraw|transfer|promos|profile|admin|api)/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
       // Let Next cache immutable chunks and optimized images. Page data stays private.

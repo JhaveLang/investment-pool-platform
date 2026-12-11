@@ -29,6 +29,8 @@ export const investorNavItems: NavItem[] = [
   { href: "/deposit", labelKey: "moveMoney", icon: "swap", alsoActiveOn: ["/withdraw", "/transfer", "/savings-plan"] },
   { href: "/transactions", labelKey: "transactions", icon: "list" },
   { href: "/promos", labelKey: "promos", icon: "percent" },
+  // Shown only to investors with partners or commission (see the investor layout).
+  { href: "/partners", labelKey: "partners", icon: "users" },
 ];
 
 export const adminNavItems: NavItem[] = [

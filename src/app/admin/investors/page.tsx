@@ -23,7 +23,8 @@ import { closeWithBookedBalance, kontenFiguresForMonth, kontenNoteItems, type Ko
 import { buildPeriodStatement, type StatementFigures } from "@/lib/statements";
 import { requireAdmin } from "@/server/auth/guards";
 import { INVESTOR_LIST_FILTERS, listInvestors } from "@/server/queries/admin";
-import { listReferralCandidates } from "@/server/queries/investor-options";
+import { buildPartnerTree, commissionTotals } from "@/lib/partner-network";
+import { listClientCommissions, listPartnerNetwork } from "@/server/queries/partners";
 import { getFirstDepositMonth, loadPublishedMonths, loadStatementData } from "@/server/queries/statements";
 
 const MAX_SEARCH_LENGTH = 100;
@@ -54,12 +55,15 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
   const month = period.value;
   const monthQuery = month === currentMonth ? undefined : month;
   const upcoming = month > currentMonth;
-  const [result, firstMonth, referralCandidates] = await Promise.all([
+  const [result, firstMonth, network, commissions] = await Promise.all([
     listInvestors({ status, search, page: parsePageParam(params.page) }),
     getFirstDepositMonth(),
-    listReferralCandidates(),
+    listPartnerNetwork(),
+    listClientCommissions(),
   ]);
-  const clientsByReferrer = Map.groupBy(referralCandidates, investor => investor.partnerAccountId);
+  // Each row's partner window gets only its own partners, with their partners underneath.
+  const totals = commissionTotals(commissions);
+  const partnerTrees = new Map(result.rows.map((row) => [row.accountId, buildPartnerTree(row.accountId, network, totals)]));
   const statements: Record<string, StatementFigures> = {};
   if (!upcoming) {
     // Month-end returns have a ledger value date on the following day.
@@ -156,7 +160,7 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
         </p>
         <PendingResults>
           <Card>
-            <InvestorTable investors={result.rows} clientsByReferrer={clientsByReferrer} period={period} statements={statements} konten={konten} />
+            <InvestorTable investors={result.rows} partnerTrees={partnerTrees} period={period} statements={statements} konten={konten} />
             {result.totalCount > 0 && (
               <Pagination result={result} basePath="/admin/investors" query={{ q: search, status, month: monthQuery }} />
             )}

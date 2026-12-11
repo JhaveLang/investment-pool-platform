@@ -13,7 +13,8 @@ import type { StatementFigures } from "@/lib/statements";
 import type { InvestorRow } from "@/server/queries/admin";
 import { EditableInvestorCode } from "./investor-code-editor";
 import { InvestorStatusButton } from "./investor-status-button";
-import { InvestorPartners, type ClientsByReferrer } from "./referral-directory";
+import type { PartnerTreeNode } from "@/lib/partner-network";
+import { InvestorPartners } from "./referral-directory";
 import { KontenMovements, StatementAmount, StatementClosingAmount, StatementMovements } from "./statement-cells";
 
 // When the table is wider than the screen it scrolls sideways; the actions stay pinned to the right edge so they are
@@ -22,7 +23,8 @@ const pinnedActions = "sticky right-0 shadow-[-12px_0_12px_-12px_rgba(29,22,33,0
 
 type InvestorTableProps = {
   investors: InvestorRow[];
-  clientsByReferrer: ClientsByReferrer;
+  /** Each investor's partners (by account), with their own partners underneath. */
+  partnerTrees: ReadonlyMap<string, PartnerTreeNode[]>;
   /** The date range for the displayed statement figures. */
   period: StatementPeriod;
   /** Statement figures per account id. */
@@ -35,7 +37,7 @@ type InvestorTableProps = {
  * The investor list with the selected period’s figures, and view / edit / deactivate actions per row. A click on an
  * investor ID edits it in place; render it inside an `InvestorCodeEditor`.
  */
-export async function InvestorTable({ investors, clientsByReferrer, period, statements, konten = {} }: InvestorTableProps) {
+export async function InvestorTable({ investors, partnerTrees, period, statements, konten = {} }: InvestorTableProps) {
   const { messages, format } = await getI18n();
   const columns = messages.columns;
   const monthText = messages.admin.investorMonth;
@@ -120,7 +122,7 @@ export async function InvestorTable({ investors, clientsByReferrer, period, stat
                   <InvestorPartners
                     investorName={investor.fullName}
                     investorCode={investor.investorCode}
-                    clients={clientsByReferrer.get(investor.accountId) ?? []}
+                    tree={partnerTrees.get(investor.accountId) ?? []}
                   />
                   <Link prefetch={false}
                     href={`/admin/investors/${investor.id}`}
