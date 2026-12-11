@@ -42,6 +42,8 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
         />
       } />
       {flash ? <FlashToast param={flash} tone="success">{text[flash]}</FlashToast> : null}
+      {/* The sections stand apart, like on the other admin pages. */}
+      <div className="flex flex-col gap-6">
       <Card>
         <CardHeader title={text.pendingBookingsTitle} description={text.processingDelay} icon="clock" />
         <CardContent className="space-y-4">
@@ -112,6 +114,7 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
           </Table>
         )}
       </Card>
+      </div>
     </>
   );
 }
