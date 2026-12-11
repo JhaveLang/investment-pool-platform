@@ -43,7 +43,8 @@ export function giroCodePayload({ name, iban, bic, amountCents, reference }: Gir
     "", // purpose code
     "", // structured creditor reference (not used: the reference is free text)
     clean(reference, 140),
-  ].join("\n");
+    // Empty fields at the end are left out, as the standard allows (an account without a Verwendungszweck).
+  ].join("\n").replace(/\n+$/, "");
 }
 
 /**

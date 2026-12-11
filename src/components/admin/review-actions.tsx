@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useRef, useState, type FormEvent } from "react";
+import { useActionState, useMemo, useRef, useState, type FormEvent } from "react";
+import { withSuccessToast } from "@/components/ui/action-state-alert";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { inputStyles } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
@@ -42,8 +43,11 @@ export function ReviewActions({
   const messages = useMessages();
   const text = messages.admin.review;
   const format = useFormatter();
-  const [approveState, approveFormAction] = useActionState(approveAction, idleActionState);
-  const [rejectState, rejectFormAction] = useActionState(rejectAction, idleActionState);
+  // The confirmation toasts as soon as the server answers: these buttons are gone once the request is decided.
+  const toastingApprove = useMemo(() => withSuccessToast(approveAction), [approveAction]);
+  const toastingReject = useMemo(() => withSuccessToast(rejectAction), [rejectAction]);
+  const [approveState, approveFormAction] = useActionState(toastingApprove, idleActionState);
+  const [rejectState, rejectFormAction] = useActionState(toastingReject, idleActionState);
   const failedState = [rejectState, approveState].find((state) => state.status === "error");
 
   const formRef = useRef<HTMLFormElement>(null);

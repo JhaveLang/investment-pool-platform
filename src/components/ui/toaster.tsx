@@ -98,7 +98,8 @@ export function Toaster() {
             label={entry.label ?? messages.common.toastLabels[entry.tone ?? "info"]}
             href={entry.href}
             linkLabel={entry.linkLabel}
-            onDismiss={() => dismissToast(entry.key)}
+            // Closing removes the toast under the pointer, which may never report leaving: the timers run on.
+            onDismiss={() => { setPaused(false); dismissToast(entry.key); }}
             dismissLabel={messages.common.close}
           >
             {entry.message}

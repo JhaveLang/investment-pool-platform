@@ -65,3 +65,10 @@ describe("paysPartnerCommission", () => {
     expect(paysPartnerCommission("deposit", "2027-06-01")).toBe(false);
   });
 });
+
+it("decides the FIX-pool cutoff by the day it is given (the maturity), not by when it is settled", () => {
+  // Matured on 28 December 2026, settled on 2 January 2027: the team settles it itself.
+  expect(paysPartnerCommission("promo_return", "2026-12-28")).toBe(false);
+  expect(paysPartnerCommission("promo_return", "2027-01-01")).toBe(true);
+  expect(paysPartnerCommission("monthly_return", "2026-12-28")).toBe(true);
+});

@@ -114,7 +114,8 @@ export async function getInvitationOverview(): Promise<InvitationOverview> {
 }
 
 function redirectAddress(): string | null {
-  return process.env.INVITATION_REDIRECT_TO?.trim() || (process.env.NODE_ENV === "production" ? null : process.env.MAIL_TEST_RECIPIENT?.trim() || null);
+  // A test address always wins, also for a locally built app (which runs as "production"); the live site has none.
+  return process.env.INVITATION_REDIRECT_TO?.trim() || process.env.MAIL_TEST_RECIPIENT?.trim() || null;
 }
 
 function assertKey() {

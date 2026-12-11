@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
+import { withSuccessToast } from "@/components/ui/action-state-alert";
 import { Popup } from "@/components/ui/popup";
 import { Icon } from "@/components/ui/icon";
 import { addPaymentMethodAction, removePaymentMethodAction } from "@/actions/payment-methods";
@@ -100,7 +101,9 @@ export function AddPaymentMethodForm({ sepaFull, walletFull, onSaved }: { sepaFu
 export function RemovePaymentMethodForm({ id, label }: { id: string; label: string }) {
   const text = useMessages().savedMethods;
   const [open, setOpen] = useState(false);
-  const [state, formAction] = useActionState(removePaymentMethodAction.bind(null, id), idleActionState);
+  // The confirmation toasts as soon as the server answers: this form is gone once the method is removed.
+  const removeAction = useMemo(() => withSuccessToast(removePaymentMethodAction.bind(null, id)), [id]);
+  const [state, formAction] = useActionState(removeAction, idleActionState);
   const fieldErrors = fieldErrorsOf(state);
 
   if (!open) {

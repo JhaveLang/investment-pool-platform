@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
+import { withSuccessToast } from "@/components/ui/action-state-alert";
 import { deleteDepositAccountAction, saveDepositAccountAction, setDepositAccountActiveAction } from "@/actions/deposit-accounts";
 import { ActionStateAlert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -157,7 +158,9 @@ function StatusButton({ account }: { account: DepositAccount }) {
 function DeleteButton({ account }: { account: DepositAccount }) {
   const messages = useMessages();
   const text = messages.receiving;
-  const [state, formAction] = useActionState(deleteDepositAccountAction.bind(null, account.id), idleActionState);
+  // The confirmation toasts as soon as the server answers: this row is gone once the account is deleted.
+  const deleteAction = useMemo(() => withSuccessToast(deleteDepositAccountAction.bind(null, account.id)), [account.id]);
+  const [state, formAction] = useActionState(deleteAction, idleActionState);
   const { formRef, dialogRef, onSubmit, confirm } = useConfirmation(true);
   return (
     <form ref={formRef} action={formAction} onSubmit={onSubmit} className="flex flex-col items-end gap-1">

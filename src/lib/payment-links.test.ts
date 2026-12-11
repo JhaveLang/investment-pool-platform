@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { giroCodePayload, walletLink } from "./payment-links";
 
 describe("giroCodePayload", () => {
+  it("leaves out empty fields at the end when there is no Verwendungszweck", () => {
+    const code = giroCodePayload({ name: "Pool GmbH", iban: "DE89370400440532013000", amountCents: 50_000, reference: "" })!;
+    expect(code.endsWith("EUR500.00")).toBe(true);
+    expect(code.split("\n")).toHaveLength(8);
+  });
+
   it("builds an EPC QR code text with recipient, IBAN, amount and reference", () => {
     expect(giroCodePayload({ name: "Bitcoin Magazin Pool", iban: "DE89 3704 0044 0532 0130 00", bic: "cobadeffxxx", amountCents: 100_000, reference: "EZ-D4G2ZFMG" }))
       .toBe(["BCD", "002", "1", "SCT", "COBADEFFXXX", "Bitcoin Magazin Pool", "DE89370400440532013000", "EUR1000.00", "", "", "EZ-D4G2ZFMG"].join("\n"));

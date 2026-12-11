@@ -26,6 +26,11 @@ type LedgerPosting = {
   /** Signed amount in cents: positive credits, negative debits. */
   amountCents: number;
   createdByUserId: string;
+  /**
+   * For a FIX pool's return: its maturity day (YYYY-MM-DD). The software books the partner's 10 % only for maturities
+   * from FIX_POOL_COMMISSION_FROM on, however late they are settled; other rewards count from the booking day.
+   */
+  rewardOn?: string;
 } & LedgerSource;
 
 /**
@@ -41,7 +46,12 @@ export async function postLedgerEntries(tx: DbTransaction, postings: readonly Le
     return;
   }
   const today = todayIsoDate();
-  const rewards = postings.filter(posting => posting.amountCents > 0 && paysPartnerCommission(posting.entryType, today));
+  // The day that decides a reward's commission, by its source (a FIX booking or promotion deposit): its maturity.
+  const rewardOnBySource = new Map(postings.flatMap(posting => {
+    const source = posting.promoBookingId ?? posting.depositId;
+    return posting.rewardOn && source ? [[source, posting.rewardOn] as const] : [];
+  }));
+  const rewards = postings.filter(posting => posting.amountCents > 0 && paysPartnerCommission(posting.entryType, posting.rewardOn ?? today));
   const partners = rewards.length ? await tx.select().from(referrals)
     .where(inArray(referrals.clientAccountId, rewards.map(posting => posting.accountId))) : [];
   const partnerByClient = new Map(partners.map(referral => [referral.clientAccountId, referral.partnerAccountId]));
@@ -84,7 +94,8 @@ export async function postLedgerEntries(tx: DbTransaction, postings: readonly Le
   const rewardsByPartner = new Map<string, typeof posted>();
   for (const reward of posted) {
     const partnerId = partnerByClient.get(reward.accountId);
-    if (!partnerId || reward.amountCents <= 0 || !paysPartnerCommission(reward.entryType, today)) continue;
+    const rewardOn = rewardOnBySource.get(reward.promoBookingId ?? reward.depositId ?? "") ?? today;
+    if (!partnerId || reward.amountCents <= 0 || !paysPartnerCommission(reward.entryType, rewardOn)) continue;
     rewardsByPartner.set(partnerId, [...(rewardsByPartner.get(partnerId) ?? []), reward]);
   }
   const commissions = [...rewardsByPartner].flatMap(([accountId, partnerRewards]) => {

@@ -66,8 +66,10 @@ export function getMailTransport() {
     },
     { from },
   );
-  if (env.NODE_ENV === "production") return transport;
-  return testOnlyTransport(transport, env.MAIL_TEST_RECIPIENT?.trim());
+  // A test address always wins (also for a locally built app, which runs as "production"); the live site has none.
+  const testRecipient = env.MAIL_TEST_RECIPIENT?.trim();
+  if (env.NODE_ENV === "production" && !testRecipient) return transport;
+  return testOnlyTransport(transport, testRecipient);
 }
 
 /**

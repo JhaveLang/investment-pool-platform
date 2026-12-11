@@ -123,7 +123,7 @@ export async function settleMaturedPromoBookings(input: Actor & { today: IsoDate
       const profit = Math.floor(booking.amountCents * booking.totalReturnBps / 10_000);
       await postLedgerEntries(tx, [
         { accountId: booking.accountId, promoBookingId: booking.id, entryType: "promo_principal_return" as const, amountCents: booking.amountCents, createdByUserId: input.adminId },
-        { accountId: booking.accountId, promoBookingId: booking.id, entryType: "promo_return" as const, amountCents: profit, createdByUserId: input.adminId },
+        { accountId: booking.accountId, promoBookingId: booking.id, entryType: "promo_return" as const, amountCents: profit, createdByUserId: input.adminId, rewardOn: booking.maturityOn ?? input.today },
       ].filter((posting) => posting.amountCents > 0));
       await tx.update(promoBookings).set({ status: "matured" }).where(eq(promoBookings.id, booking.id));
       await recordAudit(tx, { actorUserId: input.adminId, action: "promo_booking.matured", entityType: "promo_booking", entityId: booking.id, metadata: { reference: booking.reference, principalCents: booking.amountCents, profitCents: profit }, ipAddress: input.ipAddress });
@@ -166,6 +166,8 @@ export async function settleMaturedPromoReturns(input: { adminId: string; ipAddr
         entryType: "promo_return" as const,
         amountCents: Math.floor(((row.amountCents - row.feeCents) * row.totalReturnBps) / 10_000),
         createdByUserId: input.adminId,
+        // The commission cutoff counts from the maturity, not from the day the admin settles it.
+        rewardOn: addCalendarMonths(row.receivedOn!, row.termMonths),
       }))
       .filter((row) => row.amountCents > 0);
     await postLedgerEntries(tx, postings);

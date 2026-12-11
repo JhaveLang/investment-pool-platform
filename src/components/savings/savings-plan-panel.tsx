@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { withSuccessToast } from "@/components/ui/action-state-alert";
 import { confirmSavingsOrderAction, createSavingsPlanAction, deleteSavingsPlanAction } from "@/actions/savings-plans";
 import { ActionStateAlert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +84,9 @@ function ActivePlan({ plan, account, payments, lastReceivedOn, openWindow }: {
 }) {
   const text = useMessages().savings;
   const format = useFormatter();
-  const [state, formAction] = useActionState(deleteSavingsPlanAction.bind(null, plan.id), idleActionState);
+  // The confirmation toasts as soon as the server answers: this card is gone once the plan is deleted.
+  const deleteAction = useMemo(() => withSuccessToast(deleteSavingsPlanAction.bind(null, plan.id)), [plan.id]);
+  const [state, formAction] = useActionState(deleteAction, idleActionState);
   const { formRef, dialogRef, onSubmit, confirm } = useConfirmation(true);
   const [showSuccess, setShowSuccess] = useState(false);
   const confirmed = Boolean(plan.orderConfirmedAt);

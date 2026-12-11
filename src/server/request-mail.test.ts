@@ -20,6 +20,7 @@ const investor = { email: "first@example.com", fullName: "First Investor", inves
 beforeEach(() => {
   // These tests describe the live system; outside production every email goes to a test address (see the last test).
   vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("MAIL_TEST_RECIPIENT", "");
   vi.stubEnv("SMTP_HOST", "smtp.example.com");
   vi.stubEnv("SMTP_PORT", "587");
   vi.stubEnv("SMTP_USER", "pool@example.com");
@@ -212,4 +213,13 @@ it("outside production sends every email only to the developer's test address, a
     to: "tester@example.test", cc: undefined, subject: "[TEST → investor@example.com] Einzahlung bestätigt",
   }));
   expect(testOnlyTransport({ sendMail: vi.fn() } as unknown as Parameters<typeof testOnlyTransport>[0], undefined)).toBeNull();
+});
+
+it("sends to the test address only whenever one is set, even in a production build", async () => {
+  vi.stubEnv("MAIL_TEST_RECIPIENT", "tester@example.test");
+  vi.stubEnv("ADMIN_NOTIFICATION_EMAIL", "team@example.com");
+  await sendRequestMail("withdrawal", request, investor);
+  const recipients = sendMail.mock.calls.map(([mail]) => mail.to);
+  expect(recipients.length).toBeGreaterThan(0);
+  for (const to of recipients) expect(to).toBe("tester@example.test");
 });
