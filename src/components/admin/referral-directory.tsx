@@ -1,10 +1,7 @@
 import Link from "next/link";
-import { buttonStyles } from "@/components/ui/button";
-import { Popup } from "@/components/ui/popup";
-import { getI18n } from "@/i18n/server";
 import type { ReferralCandidate, ReferredClient } from "@/server/queries/investor-options";
 import { InvestorCode } from "./investor-code";
-import { PartnerBrowser } from "./partner-browser";
+import { PartnersWindow } from "./partner-browser";
 
 export type ClientsByReferrer = ReadonlyMap<string | null, ReferralCandidate[]>;
 
@@ -24,24 +21,12 @@ export function PartnerList({ clients, emptyText }: { clients: ReferredClient[];
   );
 }
 
-export async function InvestorPartners({ investorName, investorCode, clients }: {
+/** The row's "Partner" button; only the partners' id, name and code go to the browser. */
+export function InvestorPartners({ investorName, investorCode, clients }: {
   investorName: string;
   investorCode: string | null;
   clients: ReferredClient[];
 }) {
-  const { messages } = await getI18n();
-  const text = messages.investorOptions;
-  const title = text.partnersFor(investorCode ? `${investorName} (${investorCode})` : investorName);
-
-  return (
-    <Popup
-      title={title}
-      description={text.partnerCount(clients.length)}
-      trigger={text.partners}
-      triggerLabel={title}
-      triggerClassName={buttonStyles({ variant: "secondary", size: "sm" })}
-    >
-      <PartnerBrowser clients={clients} emptyText={text.noDirectClients} />
-    </Popup>
-  );
+  const plain = clients.map(({ userId, name, code }) => ({ userId, name, code }));
+  return <PartnersWindow investorName={investorName} investorCode={investorCode} clients={plain} />;
 }

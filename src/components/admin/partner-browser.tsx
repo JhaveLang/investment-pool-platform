@@ -4,6 +4,8 @@ import { useState } from "react";
 import { inputStyles } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
 import { ListPager } from "@/components/ui/list-pager";
+import { buttonStyles } from "@/components/ui/button";
+import { Popup } from "@/components/ui/popup";
 import Link from "@/components/ui/navigation-link";
 import { useMessages } from "@/i18n/client";
 import { cn } from "@/lib/cn";
@@ -72,5 +74,22 @@ export function PartnerBrowser({ clients, emptyText }: { clients: Partner[]; emp
       )}
       <ListPager page={current} pageSize={PAGE_SIZE} totalCount={matches.length} onPage={setPage} />
     </div>
+  );
+}
+
+/** The "Partner" button and its window; the list (with search and paging) is built only when the window opens. */
+export function PartnersWindow({ investorName, investorCode, clients }: { investorName: string; investorCode: string | null; clients: Partner[] }) {
+  const text = useMessages().investorOptions;
+  const title = text.partnersFor(investorCode ? `${investorName} (${investorCode})` : investorName);
+  return (
+    <Popup
+      title={title}
+      description={text.partnerCount(clients.length)}
+      trigger={text.partners}
+      triggerLabel={title}
+      triggerClassName={buttonStyles({ variant: "secondary", size: "sm" })}
+    >
+      {() => <PartnerBrowser clients={clients} emptyText={text.noDirectClients} />}
+    </Popup>
   );
 }

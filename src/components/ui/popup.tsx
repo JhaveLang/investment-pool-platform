@@ -66,12 +66,21 @@ export function Popup({
   const messages = useMessages();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [openDialog, setOpenDialog] = useState<{ dialog: HTMLDialogElement; version: number } | null>(null);
+  // The window is created on its first opening, not with the page: a table with a popup per row then sends only the
+  // buttons. Once created it stays, so reopening is instant.
+  const [created, setCreated] = useState(initiallyOpen);
+  const openWhenCreated = useRef(false);
   const lazy = typeof children === "function";
   const titleId = useId();
   const close = () => dialogRef.current?.close();
   const open = useCallback(() => {
     const dialog = dialogRef.current;
-    if (!dialog || dialog.open) return;
+    if (!dialog) {
+      openWhenCreated.current = true;
+      setCreated(true);
+      return;
+    }
+    if (dialog.open) return;
     dialog.showModal();
     // Focus the window itself rather than its first button (the close button), so nothing looks pre-selected; Tab
     // still reaches the close button, and a field that asks for focus (autoFocus) takes it when it mounts.
@@ -82,6 +91,12 @@ export function Popup({
   useEffect(() => {
     if (initiallyOpen) open();
   }, [initiallyOpen, open]);
+  useEffect(() => {
+    if (created && openWhenCreated.current) {
+      openWhenCreated.current = false;
+      open();
+    }
+  }, [created, open]);
 
   return (
     <>
@@ -95,7 +110,7 @@ export function Popup({
       >
         {trigger}
       </button>
-      <dialog
+      {created ? <dialog
         ref={dialogRef}
         tabIndex={-1}
         aria-labelledby={titleId}
@@ -138,7 +153,7 @@ export function Popup({
           {aside ? <div className="mb-4 rounded-xl border border-line bg-raised px-4 py-3 text-right sm:hidden">{aside}</div> : null}
           {lazy ? (openDialog && children(() => openDialog.dialog.close())) : children}
         </div>
-      </dialog>
+      </dialog> : null}
     </>
   );
 }

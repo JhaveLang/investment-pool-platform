@@ -20,7 +20,9 @@ export function databaseOptions(): PoolConfig {
     host, port, database, user: "amplify_admin",
     password: async () => (await connector.credentials()).password,
     ssl: { rejectUnauthorized: true },
-    max: 5, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000,
+    // Idle connections stay open 10 minutes: opening one through the relay (TLS plus a signed token) costs far more
+    // than a query, and a page often comes minutes after the last one.
+    max: 5, idleTimeoutMillis: 10 * 60_000, connectionTimeoutMillis: 10_000,
     maxLifetimeSeconds: 50 * 60,
   };
 }
