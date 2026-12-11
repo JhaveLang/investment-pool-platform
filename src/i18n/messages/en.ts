@@ -5,7 +5,7 @@ const returnTiming = "Calculated daily, credited monthly";
 const fixedIncomeEntries = {
     transfer_in: "Incoming investor transfer",
     transfer_out: "Outgoing investor transfer",
-    partner_commission: "Direct partner commission",
+    partner_commission: "Partner commission (PV)",
     opening_balance: "Opening balance (Konten)",
 
   promo_transfer: "Transfer to Fixed Incomes",

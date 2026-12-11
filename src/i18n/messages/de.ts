@@ -9,7 +9,7 @@ const returnTiming = "Tagesgenau berechnet, monatlich gutgeschrieben";
 const fixedIncomeEntries = {
     transfer_in: "Eingehende Umbuchung",
     transfer_out: "Ausgehende Umbuchung",
-    partner_commission: "Direkte Partnerprovision",
+    partner_commission: "Partner-Provision (PV)",
     opening_balance: "Anfangssaldo (Konten)",
 
   promo_transfer: "Übertrag in Festzinsanlage",
