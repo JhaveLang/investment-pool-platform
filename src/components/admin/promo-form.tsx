@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect } from "react";
 import { createPromoAction, savePromoEditsAction } from "@/actions/promos";
 import { ActionStateAlert } from "@/components/ui/alert";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -75,7 +75,6 @@ export function PromoFormButton({ initial, offerId, initiallyOpen = false }: {
   initiallyOpen?: boolean;
 }) {
   const text = useMessages().admin.promos;
-  const [savedMessage, setSavedMessage] = useState("");
   useEffect(() => {
     if (!initiallyOpen) return;
     const url = new URL(window.location.href);
@@ -100,14 +99,11 @@ export function PromoFormButton({ initial, offerId, initiallyOpen = false }: {
             initial={initial}
             submitLabel={offerId ? text.save : text.create}
             onCancel={close}
-            onSaved={(message) => {
-              setSavedMessage(message);
-              close();
-            }}
+            // The form's own confirmation shows as a toast.
+            onSaved={close}
           />
         )}
       </Popup>
-      <p role="status" className="max-w-40 text-xs text-gain empty:hidden">{savedMessage}</p>
     </div>
   );
 }

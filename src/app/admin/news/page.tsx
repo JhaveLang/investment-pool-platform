@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FlashAlert } from "@/components/ui/flash-alert";
+import { FlashToast } from "@/components/ui/flash-toast";
 import { Icon } from "@/components/ui/icon";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
@@ -45,9 +45,9 @@ export default async function AdminNewsPage({ searchParams }: PageProps<"/admin/
         }
       />
       {flash ? (
-        <FlashAlert param={flash} tone={untranslated ? "warning" : "success"} className="mb-4 lg:mb-6">
+        <FlashToast param={flash} tone={untranslated ? "warning" : "success"}>
           {untranslated ? text[`${flash}Untranslated`] : text[flash]}
-        </FlashAlert>
+        </FlashToast>
       ) : null}
       <Card>
         {entries.length === 0 ? (

@@ -8,7 +8,7 @@ export type AuditEntry = {
   actorUserId: string | null;
   action: AuditAction;
   entityType?: "waitlist" | "account" | "transfer" | "user" | "deposit" | "withdrawal" | "return_period" | "report" | "news" | "pool" | "promotion" | "promo_booking" | "promo_maturity_batch"
-    | "savings_plan" | "legal_page";
+    | "savings_plan" | "legal_page" | "email_template";
   entityId?: string;
   metadata?: Record<string, unknown>;
   ipAddress?: string | null;

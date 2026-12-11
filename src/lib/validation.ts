@@ -8,6 +8,13 @@ import { PAYMENT_METHODS } from "@/lib/fees";
 import { getFormatter } from "@/lib/format";
 import { isValidIban, normalizeIban } from "@/lib/iban";
 import { INVESTOR_CODE_MAX_LENGTH, INVESTOR_CODE_MIN_LENGTH, INVESTOR_CODE_PATTERN } from "@/lib/investor-code";
+import {
+  MAX_TEMPLATE_BODY_LENGTH,
+  MAX_TEMPLATE_NAME_LENGTH,
+  MAX_TEMPLATE_SUBJECT_LENGTH,
+  normalizeTemplateText,
+  templateProblems,
+} from "@/lib/email-template";
 import { MAX_NEWS_TEXT_LENGTH } from "@/lib/news";
 import { MAX_PROMO_DETAILS_LENGTH } from "@/lib/promo";
 import { MAX_TRANSACTION_CENTS, MIN_TRANSACTION_CENTS, parseAmountToCents, parsePercentToPpm } from "@/lib/money";
@@ -325,6 +332,28 @@ function createSchemas(locale: Locale) {
     }),
 
     newsIdSchema: z.uuid({ error: text.invalidRequest }),
+
+    // The text is kept as typed (spaces and blank lines matter in an email); only the line ends are unified.
+    emailTemplateSchema: z
+      .object({
+        name: z.string().trim().min(1, { error: text.required }).max(MAX_TEMPLATE_NAME_LENGTH, { error: text.newsTextTooLong(MAX_TEMPLATE_NAME_LENGTH) }),
+        subject: z.string().trim().min(1, { error: text.required }).max(MAX_TEMPLATE_SUBJECT_LENGTH, { error: text.newsTextTooLong(MAX_TEMPLATE_SUBJECT_LENGTH) }),
+        body: z
+          .string()
+          .transform(normalizeTemplateText)
+          .refine((body) => body.trim().length > 0, { error: text.required })
+          .refine((body) => body.length <= MAX_TEMPLATE_BODY_LENGTH, { error: text.newsTextTooLong(MAX_TEMPLATE_BODY_LENGTH) }),
+      })
+      .superRefine(({ subject, body }, context) => {
+        for (const problem of templateProblems(subject, body)) {
+          const message = problem.kind === "missing"
+            ? text.templatePlaceholdersMissing(problem.placeholders)
+            : text.templatePlaceholderUnknown(problem.token);
+          context.addIssue({ code: "custom", path: [problem.kind === "unknown" && subject.includes(problem.token) ? "subject" : "body"], message });
+        }
+      }),
+
+    emailTemplateIdSchema: z.uuid({ error: text.invalidRequest }),
 
     promoIdSchema: z.uuid({ error: text.invalidRequest }),
     promoBookingSchema: z.object({

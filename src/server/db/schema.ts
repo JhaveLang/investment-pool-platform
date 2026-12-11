@@ -68,6 +68,11 @@ export type AuditAction =
   | "invitation.credentials_created"
   | "invitation.sent"
   | "invitation.exported"
+  | "email_template.created"
+  | "email_template.updated"
+  | "email_template.activated"
+  | "email_template.deleted"
+  | "email_template.test_sent"
   | "deposit.reconciled"
   | "deposit.rejected"
   | "withdrawal.requested"
@@ -181,6 +186,30 @@ export const investorInvitations = pgTable(
 );
 
 export type InvestorInvitation = typeof investorInvitations.$inferSelect;
+
+/**
+ * Email templates the team edits in the admin: plain text with [Name], [ID] and [Passwort], which the system fills in
+ * for each investor. Exactly one is active; the Online-Zugang mailing sends that one.
+ */
+export const emailTemplates = pgTable(
+  "email_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** For the team only, e.g. "Online-Zugang (Josef, 11.12.)"; investors see the subject. */
+    name: varchar("name", { length: 120 }).notNull(),
+    subject: varchar("subject", { length: 200 }).notNull(),
+    body: text("body").notNull(),
+    active: boolean("active").notNull().default(false),
+    /** Raised on every save, so two admins editing at once can't overwrite each other unnoticed. */
+    version: integer("version").notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (table) => [uniqueIndex("email_templates_one_active").on(table.active).where(sql`${table.active}`)],
+);
+
+export type EmailTemplate = typeof emailTemplates.$inferSelect;
 
 /** The running number in first passwords (investor ID + 000, 001, 002 …); never reused, even after a rollback. */
 export const accessPasswordNumbers = pgSequence("access_password_numbers", { startWith: 0, minValue: 0, increment: 1 });

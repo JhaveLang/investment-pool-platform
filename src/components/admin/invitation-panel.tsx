@@ -10,8 +10,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { inputStyles } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
 import { StatCard } from "@/components/ui/stat-card";
+import { showToast } from "@/components/ui/toaster";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
+import Link from "@/components/ui/navigation-link";
 import { useMessages } from "@/i18n/client";
+import { EMAIL_TEMPLATES_PATH } from "@/lib/email-template";
+import { TemplatePreview } from "./template-preview";
 import { cn } from "@/lib/cn";
 import type { InvitationStatus } from "@/server/services/invitations";
 
@@ -32,8 +36,8 @@ type InvitationPanelProps = {
   /** Whether sending can work at all: mail transport and the key for the stored passwords. */
   canSend: boolean;
   canCreate: boolean;
-  /** The email with placeholders; `dynamic` lists the parts the system fills in (highlighted). */
-  preview: { subject: string; text: string; dynamic: string[] };
+  /** The active template, which the mailing sends; null if none is active. */
+  template: { name: string; subject: string; body: string } | null;
 };
 
 const STATUS_TONES: Record<InvitationStatus, BadgeTone> = {
@@ -47,15 +51,28 @@ const STATUS_TONES: Record<InvitationStatus, BadgeTone> = {
 
 type Notice = { tone: "success" | "error" | "warning" | "info"; text: string };
 
+/** A confirmation or note goes to a toast; an error stays on the page until the next action. */
+function useNotice() {
+  const [error, setError] = useState<string | null>(null);
+  const notify = (notice: Notice | null) => {
+    if (!notice) return setError(null);
+    if (notice.tone === "error") return setError(notice.text);
+    setError(null);
+    showToast({ tone: notice.tone, message: notice.text });
+  };
+  return [error, notify] as const;
+}
+
 /**
  * The go-live mailing: create the random first passwords (in groups, with progress), download the list, and send the
  * emails in groups until today's limit, after a confirmation. A single investor's email can be sent for a test.
  */
-export function InvitationPanel({ rows, counts, canSend, canCreate, preview }: InvitationPanelProps) {
-  const text = useMessages().invitations;
+export function InvitationPanel({ rows, counts, canSend, canCreate, template }: InvitationPanelProps) {
+  const messages = useMessages();
+  const text = messages.invitations;
   const [busy, setBusy] = useState<"create" | "send" | "one" | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [error, setNotice] = useNotice();
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<InvitationPanelRow | null>(null);
   const stopRef = useRef(false);
@@ -143,7 +160,7 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, preview }: I
         <StatCard label={text.statToday} value={text.ofLimit(counts.sentToday, counts.dailyLimit)} />
       </div>
 
-      {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="flex flex-col gap-3 p-5">
@@ -185,16 +202,17 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, preview }: I
       </div>
 
       <Card className="p-5">
-        <h2 className="font-display text-base font-semibold text-fg">{text.previewTitle}</h2>
-        <p className="mt-1 text-xs text-subtle">{text.previewNote}</p>
-        <div className="mt-3 rounded-lg border border-line bg-raised p-4">
-          <p className="text-sm text-muted">
-            {text.subject}: <span className="font-semibold text-fg">{preview.subject}</span>
-          </p>
-          <pre className="mt-3 font-sans text-sm leading-relaxed whitespace-pre-wrap text-fg">
-            <HighlightedParts text={preview.text} parts={preview.dynamic} />
-          </pre>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-display text-base font-semibold text-fg">{text.previewTitle}</h2>
+            <p className="mt-1 text-xs text-subtle">{template ? text.previewNote(template.name) : text.previewNone}</p>
+          </div>
+          <Link href={EMAIL_TEMPLATES_PATH} className={buttonStyles({ variant: "secondary", size: "sm" })}>
+            <Icon name="pencil" className="size-3.5" />
+            {messages.emailTemplates.manage}
+          </Link>
         </div>
+        {template ? <TemplatePreview className="mt-3" subject={template.subject} body={template.body} subjectLabel={text.subject} /> : null}
       </Card>
 
       <Card>
@@ -273,19 +291,5 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, preview }: I
         {text.sendOneBody(selected?.email ?? "")}
       </ConfirmDialog>
     </div>
-  );
-}
-
-/** The email text with the parts the system fills in for each investor marked, so the template's fixed text stands out. */
-function HighlightedParts({ text, parts }: { text: string; parts: readonly string[] }) {
-  const unique = [...new Set(parts.filter(Boolean))].sort((first, second) => second.length - first.length);
-  if (unique.length === 0) return text;
-  const pattern = new RegExp(`(${unique.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
-  return text.split(pattern).map((piece, index) =>
-    unique.includes(piece) ? (
-      <mark key={index} className="rounded-md bg-accent-400/12 px-1.5 py-0.5 font-semibold text-accent-400 ring-1 ring-accent-400/25">{piece}</mark>
-    ) : (
-      piece
-    ),
   );
 }

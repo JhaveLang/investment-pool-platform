@@ -11,6 +11,9 @@ function describeEntry({ entityType, entityId, metadata }: AuditLogRow, { messag
   if (entityType === "report" && entityId && reportTitles[entityId]) {
     details.push(reportTitles[entityId].title);
   }
+  if (typeof metadata.templateName === "string") {
+    details.push(metadata.templateName);
+  }
   if (typeof metadata.reference === "string") {
     details.push(metadata.reference);
   }

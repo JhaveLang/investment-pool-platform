@@ -4,8 +4,8 @@ import { Alert } from "@/components/ui/alert";
 import { buttonStyles } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getI18n, pageMetadata } from "@/i18n/server";
-import { INVITATION_SUBJECT, invitationMailText } from "@/lib/invitation-mail";
 import { requireAdmin } from "@/server/auth/guards";
+import { getActiveEmailTemplate } from "@/server/services/email-templates";
 import { getInvitationOverview } from "@/server/services/invitations";
 
 export const generateMetadata = pageMetadata((messages) => messages.invitations.title);
@@ -14,7 +14,7 @@ export default async function InvestorAccessPage() {
   await requireAdmin();
   const { messages, format } = await getI18n();
   const text = messages.invitations;
-  const overview = await getInvitationOverview();
+  const [overview, template] = await Promise.all([getInvitationOverview(), getActiveEmailTemplate()]);
   const testModeMissing = process.env.NODE_ENV !== "production" && !overview.redirectTo;
 
   return (
@@ -42,12 +42,7 @@ export default async function InvestorAccessPage() {
         counts={overview.counts}
         canCreate={overview.keyConfigured}
         canSend={overview.keyConfigured && overview.mailConfigured && !testModeMissing}
-        // Placeholders where each email gets the investor's own name, ID and password.
-        preview={{
-          subject: INVITATION_SUBJECT,
-          text: invitationMailText({ name: text.placeholderName, investorCode: text.placeholderId, password: text.placeholderPassword }),
-          dynamic: [text.placeholderName, text.placeholderId, text.placeholderPassword],
-        }}
+        template={template ? { name: template.name, subject: template.subject, body: template.body } : null}
       />
     </>
   );

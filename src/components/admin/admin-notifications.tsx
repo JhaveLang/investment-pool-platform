@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, use, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useEventStream, useToasts, type ConnectionStatus } from "@/components/live-events";
+import { useEventStream, type ConnectionStatus } from "@/components/live-events";
 import { buttonStyles } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { Toast, ToastRegion } from "@/components/ui/toast";
+import { showToast } from "@/components/ui/toaster";
 import { useFormatter, useMessages } from "@/i18n/client";
 import type { Messages } from "@/i18n/dictionaries";
 import { cn } from "@/lib/cn";
@@ -104,7 +104,8 @@ export function AdminNotificationsProvider({
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
   const [items, setItems] = useState(initial);
-  const { toasts, show, dismiss } = useToasts<AdminNotification>();
+  const text = useMessages().notifications;
+  const format = useFormatter();
   // The stream starts after the newest entry the server rendered, so nothing logged in between is missed.
   const [streamAfterId] = useState(() => latestNotificationId(initial));
   const storedSeenId = useSyncExternalStore(subscribeToSeenId, readSeenId, () => null);
@@ -121,7 +122,15 @@ export function AdminNotificationsProvider({
       setItems((current) =>
         current.some((item) => item.id === notification.id) ? current : [notification, ...current].slice(0, MAX_ITEMS),
       );
-      show(notification);
+      showToast({
+        id: `admin-event-${notification.id}`,
+        icon: typeIcons[notification.type].icon,
+        iconTone: typeIcons[notification.type].tone,
+        label: text.types[notification.type],
+        href: notificationHref(notification),
+        linkLabel: text.view,
+        message: <>{describe(notification, text, format)} {notification.type !== "auth.registered" && <InvestorCode code={notification.investorCode} />}</>,
+      });
       if (shouldRefreshOnNotification(pathnameRef.current)) {
         router.refresh();
       }
@@ -136,7 +145,6 @@ export function AdminNotificationsProvider({
   return (
     <NotificationsContext value={value}>
       {children}
-      <NotificationToasts toasts={toasts} onDismiss={dismiss} />
     </NotificationsContext>
   );
 }
@@ -147,31 +155,6 @@ function NotificationIcon({ type }: { type: AdminNotificationType }) {
     <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg bg-raised", tone)}>
       <Icon name={icon} className="size-[18px]" />
     </span>
-  );
-}
-
-function NotificationToasts({ toasts, onDismiss }: { toasts: AdminNotification[]; onDismiss: (id: number) => void }) {
-  const messages = useMessages();
-  const text = messages.notifications;
-  const format = useFormatter();
-
-  return (
-    <ToastRegion>
-      {toasts.map((toast) => (
-        <Toast
-          key={toast.id}
-          icon={typeIcons[toast.type].icon}
-          iconTone={typeIcons[toast.type].tone}
-          label={text.types[toast.type]}
-          href={notificationHref(toast)}
-          linkLabel={text.view}
-          onDismiss={() => onDismiss(toast.id)}
-          dismissLabel={text.dismiss}
-        >
-          {describe(toast, text, format)} {toast.type !== "auth.registered" && <InvestorCode code={toast.investorCode} />}
-        </Toast>
-      ))}
-    </ToastRegion>
   );
 }
 

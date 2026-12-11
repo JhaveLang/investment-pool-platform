@@ -1,7 +1,7 @@
 import { PromoBookingStatusBadge } from "@/components/status-badges";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FlashAlert } from "@/components/ui/flash-alert";
+import { FlashToast } from "@/components/ui/flash-toast";
 import { PageHeader } from "@/components/ui/page-header";
 import { paymentLabel } from "@/lib/payment-rails";
 import { getI18n, pageMetadata } from "@/i18n/server";
@@ -25,7 +25,7 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
   const visibleOffers = offers.filter((offer) => offer.visible);
   return <>
     <PageHeader title={text.investorTitle} description={text.investorSubtitle} />
-    {requested && <FlashAlert param="requested" className="mb-5">{text.bookingRequested(requested.reference)}</FlashAlert>}
+    {requested && <FlashToast param="requested">{text.bookingRequested(requested.reference)}</FlashToast>}
     {visibleOffers.length === 0 ? <Card><EmptyState title={text.noOffers} /></Card> : (
       <div className="grid gap-4 lg:grid-cols-2">
         {visibleOffers.map((offer) => {

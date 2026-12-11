@@ -38,7 +38,13 @@ export type DomainErrorCode =
   | "DEPOSIT_ACCOUNT_REQUIRED"
   | "DEPOSIT_ACCOUNT_AMOUNT"
   | "SAVINGS_PLAN_EXISTS"
-  | "SAVINGS_DAY_INVALID";
+  | "SAVINGS_DAY_INVALID"
+  | "TEMPLATE_CHANGED"
+  | "TEMPLATE_ACTIVE"
+  | "TEMPLATE_LAST"
+  | "TEMPLATE_INVALID"
+  | "MAIL_UNAVAILABLE"
+  | "NO_TEST_ADDRESS";
 
 /**
  * An expected business rule violation. Server actions translate the code into a

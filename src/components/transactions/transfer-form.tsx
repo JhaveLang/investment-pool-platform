@@ -28,7 +28,8 @@ function TransferSteps({ initial, restart }: {
 
   if (state.status === "success") {
     return <div className="flex flex-col gap-4">
-      <ActionStateAlert state={state} />
+      {/* The confirmation is this screen's content, so it stays here rather than in a toast. */}
+      <ActionStateAlert state={state} success="inline" />
       <Button variant="ghost" onClick={() => restart("", "")}>{text.another}</Button>
     </div>;
   }

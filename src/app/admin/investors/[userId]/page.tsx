@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FlashAlert } from "@/components/ui/flash-alert";
+import { FlashToast } from "@/components/ui/flash-toast";
 import { Icon } from "@/components/ui/icon";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
@@ -92,9 +92,9 @@ export default async function AdminInvestorViewPage({ params, searchParams }: Pa
         }
       />
       {justCreated ? (
-        <FlashAlert param="created" className="mb-4 lg:mb-6">
+        <FlashToast param="created">
           {messages.admin.investorDetail.created}
-        </FlashAlert>
+        </FlashToast>
       ) : null}
 
       <div className="flex flex-col gap-4 lg:gap-6">

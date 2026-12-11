@@ -302,6 +302,13 @@
       "when": 1796888249465,
       "tag": "0042_access_password_numbers",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796966924016,
+      "tag": "0043_email_templates",
+      "breakpoints": true
     }
   ]
 }

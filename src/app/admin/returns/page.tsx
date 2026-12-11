@@ -5,6 +5,7 @@ import { SignedAmount } from "@/components/ui/amount";
 import { buttonStyles } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FlashToast } from "@/components/ui/flash-toast";
 import { FormField } from "@/components/ui/form-field";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
@@ -69,13 +70,13 @@ export default async function AdminReturnsPage({ searchParams }: PageProps<"/adm
       <PageHeader title={text.returnsTitle} description={text.returnsSubtitle} />
 
       {bookedPeriod ? (
-        <Alert tone="success" className="mb-6">
+        <FlashToast param="booked">
           {text.returnsBooked(
             format.month(bookedPeriod.month),
             format.signedCurrency(bookedPeriod.totalCents),
             bookedPeriod.accountCount,
           )}
-        </Alert>
+        </FlashToast>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3 lg:items-start">

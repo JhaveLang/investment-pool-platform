@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import type { ActionState } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
+
+export { ActionStateAlert } from "./action-state-alert";
 
 const toneStyles = {
   success: "border-gain/30 bg-gain/8 text-fg [--alert-dot:var(--color-gain)]",
@@ -26,17 +27,5 @@ export function Alert({ tone, children, className }: AlertProps) {
       <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-(--alert-dot)" />
       <div>{children}</div>
     </div>
-  );
-}
-
-/** Renders the outcome of a Server Action, or nothing while idle. */
-export function ActionStateAlert({ state, className }: { state: ActionState; className?: string }) {
-  if (state.status === "idle") {
-    return null;
-  }
-  return (
-    <Alert tone={state.status} className={className}>
-      {state.message}
-    </Alert>
   );
 }

@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { buildCsv } from "@/lib/csv";
-import { INVITATION_DAILY_LIMIT, INVITATION_SUBJECT, invitationMailText } from "@/lib/invitation-mail";
+import { renderTemplate, templateProblems } from "@/lib/email-template";
+import { INVITATION_DAILY_LIMIT } from "@/lib/invitation-mail";
 import { accessPassword } from "@/server/auth/generated-password";
 import { readStarter, starterKeys } from "@/server/auth/password-handoff";
 import { hashPassword } from "@/server/auth/password";
@@ -9,6 +10,7 @@ import { getDb, type DbTransaction } from "@/server/db/client";
 import { contactEmail } from "@/server/db/contact-email";
 import { investorInvitations, investorStarters, sessions, users } from "@/server/db/schema";
 import { getMailTransport } from "@/server/request-mail";
+import { getActiveEmailTemplate } from "./email-templates";
 import { recordAudit } from "./audit";
 import { nextRunningNumber, saveStarter } from "./investor-starters";
 
@@ -26,7 +28,7 @@ function dailyLimit(): number {
   return Number.isInteger(configured) && configured > 0 ? configured : INVITATION_DAILY_LIMIT;
 }
 
-export type InvitationErrorCode = "NO_KEY" | "NO_MAIL" | "TEST_MODE" | "DAILY_LIMIT" | "NOT_FOUND" | "NO_EMAIL";
+export type InvitationErrorCode = "NO_KEY" | "NO_MAIL" | "TEST_MODE" | "DAILY_LIMIT" | "NOT_FOUND" | "NO_EMAIL" | "NO_TEMPLATE";
 
 export class InvitationError extends Error {
   constructor(readonly code: InvitationErrorCode) {
@@ -198,10 +200,20 @@ function mailSetup() {
   return { transport, redirectTo };
 }
 
+type SendTemplate = { id: string; subject: string; body: string };
+
+/** The template the admin set active, checked once more: without it (or without ID and password in it) nothing is sent. */
+async function templateToSend(): Promise<SendTemplate> {
+  const template = await getActiveEmailTemplate();
+  if (!template || templateProblems(template.subject, template.body).length > 0) throw new InvitationError("NO_TEMPLATE");
+  return template;
+}
+
 async function deliverOne(
   claimed: Claimed,
   { transport, redirectTo }: ReturnType<typeof mailSetup>,
   actor: Actor,
+  template: SendTemplate,
   batch: boolean,
 ): Promise<boolean> {
   const password = claimed.passwordHash ? readStarter({ userId: claimed.userId, passwordHash: claimed.passwordHash }, claimed.ciphertext) : null;
@@ -212,8 +224,9 @@ async function deliverOne(
     return false;
   }
   const to = redirectTo ?? claimed.email;
-  const text = invitationMailText({ name: claimed.fullName, investorCode: claimed.investorCode, password });
-  const subject = redirectTo ? `[TEST für ${claimed.investorCode} · ${claimed.email}] ${INVITATION_SUBJECT}` : INVITATION_SUBJECT;
+  const mail = renderTemplate(template, { name: claimed.fullName, investorCode: claimed.investorCode, password });
+  const { text } = mail;
+  const subject = redirectTo ? `[TEST für ${claimed.investorCode} · ${claimed.email}] ${mail.subject}` : mail.subject;
   try {
     const result = await transport.sendMail({ to, subject, text });
     if (result.rejected.length > 0) throw Object.assign(new Error("rejected"), { code: "REJECTED" });
@@ -225,7 +238,7 @@ async function deliverOne(
   }
   await getDb().transaction(async (tx) => {
     await tx.update(investorInvitations).set({ sendingAt: null, sentAt: sql`now()`, sentTo: to, lastError: null }).where(eq(investorInvitations.userId, claimed.userId));
-    await recordAudit(tx, { actorUserId: actor.adminId, action: "invitation.sent", entityType: "user", entityId: claimed.userId, metadata: { investorCode: claimed.investorCode, test: Boolean(redirectTo), batch }, ipAddress: actor.ipAddress });
+    await recordAudit(tx, { actorUserId: actor.adminId, action: "invitation.sent", entityType: "user", entityId: claimed.userId, metadata: { investorCode: claimed.investorCode, test: Boolean(redirectTo), batch, templateId: template.id }, ipAddress: actor.ipAddress });
   });
   return true;
 }
@@ -246,6 +259,8 @@ async function remainingToSend(): Promise<number> {
  */
 export async function sendNextInvitations(actor: Actor): Promise<SendResult> {
   const setup = mailSetup();
+  // Read once before anything is claimed: every email of this run has the same text.
+  const template = await templateToSend();
   const claimed = await getDb().transaction(async (tx) => {
     // One run at a time decides today's remaining number.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('investor_invitations.send'))`);
@@ -271,13 +286,14 @@ export async function sendNextInvitations(actor: Actor): Promise<SendResult> {
 
   let sent = 0;
   // One after the other: the mailbox provider limits how fast one account may send.
-  for (const row of claimed) if (await deliverOne(row, setup, actor, true)) sent += 1;
+  for (const row of claimed) if (await deliverOne(row, setup, actor, template, true)) sent += 1;
   return { sent, failed: claimed.length - sent, sentToday: await sentToday(getDb()), dailyLimit: dailyLimit(), remaining: await remainingToSend() };
 }
 
 /** Sends (or sends again) one investor's email, creating a first password if there is none. Counts towards today's limit. */
 export async function sendInvitationTo(actor: Actor & { userId: string }): Promise<void> {
   const setup = mailSetup();
+  const template = await templateToSend();
   const load = () => getDb()
     .select({ userId: users.id, investorCode: users.investorCode, fullName: users.fullName, email: contactEmail, passwordHash: users.passwordHash, ciphertext: investorStarters.ciphertext, invited: investorInvitations.userId })
     .from(users)
@@ -302,7 +318,7 @@ export async function sendInvitationTo(actor: Actor & { userId: string }): Promi
     await tx.update(investorInvitations).set({ sendingAt: sql`now()`, sentAt: null, lastError: null, attempts: sql`${investorInvitations.attempts} + 1` })
       .where(eq(investorInvitations.userId, actor.userId));
   });
-  await deliverOne({ ...row, ciphertext: row.ciphertext }, setup, actor, false);
+  await deliverOne({ ...row, ciphertext: row.ciphertext }, setup, actor, template, false);
 }
 
 /** The list for the team: every active investor with ID, name, email, first password (until first sign-in) and status. */

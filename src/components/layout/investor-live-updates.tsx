@@ -1,10 +1,10 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { useEventStream, useToasts } from "@/components/live-events";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEventStream } from "@/components/live-events";
 import type { IconName } from "@/components/ui/icon";
-import { Toast, ToastRegion } from "@/components/ui/toast";
+import { showToast, type ToastInput } from "@/components/ui/toaster";
 import { useFormatter, useMessages } from "@/i18n/client";
 import {
   describeInvestorNotification,
@@ -22,7 +22,7 @@ const typeIcons: Record<InvestorNotificationType, { icon: IconName; tone: string
   "returns.booked": { icon: "trendingUp", tone: "text-accent-400" },
 };
 
-type InvestorToast = Omit<ComponentProps<typeof Toast>, "onDismiss" | "dismissLabel">;
+type InvestorToast = Required<Pick<ToastInput, "icon" | "iconTone" | "label" | "href" | "linkLabel">> & { children: ReactNode };
 const InvestorToastContext = createContext<((toast: InvestorToast) => void) | null>(null);
 
 export function useInvestorToast() {
@@ -42,9 +42,6 @@ export function InvestorLiveUpdates({ afterId, children }: { afterId: number; ch
   const pathnameRef = useRef(pathname);
   const text = useMessages().liveUpdates;
   const format = useFormatter();
-  const { toasts, show, dismiss } = useToasts<InvestorToast & { id: number }>();
-  // Activity-log IDs are positive. Local feedback shares the stack using negative IDs.
-  const localId = useRef(0);
   // Fixed at first render: later refreshes re-render the layout with a newer id, which must not reopen the stream.
   const [streamAfterId] = useState(afterId);
 
@@ -54,14 +51,14 @@ export function InvestorLiveUpdates({ afterId, children }: { afterId: number; ch
 
   useEventStream<InvestorNotification>(`/api/investor/notifications?after=${streamAfterId}`, (update) => {
     const loss = update.type === "returns.booked" && (update.amountCents ?? 0) < 0;
-    show({
-      id: update.id,
+    showToast({
+      id: `investor-event-${update.id}`,
       icon: loss ? "trendingDown" : typeIcons[update.type].icon,
       iconTone: loss ? "text-loss" : typeIcons[update.type].tone,
       label: text.types[update.type],
       href: investorNotificationHref(update.type),
       linkLabel: text.view,
-      children: describeInvestorNotification(update, text, format),
+      message: describeInvestorNotification(update, text, format),
     });
     if (shouldInvestorPageRefresh(pathnameRef.current)) {
       router.refresh();
@@ -69,13 +66,8 @@ export function InvestorLiveUpdates({ afterId, children }: { afterId: number; ch
   });
 
   return (
-    <InvestorToastContext.Provider value={(toast) => show({ ...toast, id: --localId.current })}>
+    <InvestorToastContext.Provider value={({ children: message, ...toast }) => showToast({ ...toast, message })}>
       {children}
-      <ToastRegion>
-        {toasts.map(({ id, ...toast }) => (
-          <Toast key={id} {...toast} onDismiss={() => dismiss(id)} dismissLabel={text.dismiss} />
-        ))}
-      </ToastRegion>
     </InvestorToastContext.Provider>
   );
 }

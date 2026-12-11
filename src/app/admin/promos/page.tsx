@@ -2,7 +2,7 @@ import { PromoBookingStatusBadge } from "@/components/status-badges";
 import { buttonStyles } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FlashAlert } from "@/components/ui/flash-alert";
+import { FlashToast } from "@/components/ui/flash-toast";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
 import { paymentLabel } from "@/lib/payment-rails";
@@ -41,15 +41,15 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
           }}
         />
       } />
-      {flash ? <FlashAlert param={flash} tone="success" className="mb-4 lg:mb-6">{text[flash]}</FlashAlert> : null}
-      <Card className="mb-4 lg:mb-6">
+      {flash ? <FlashToast param={flash} tone="success">{text[flash]}</FlashToast> : null}
+      <Card>
         <CardHeader title={text.pendingBookingsTitle} description={text.processingDelay} icon="clock" />
         <CardContent className="space-y-4">
           {pendingBookings.length === 0 ? <p className="text-sm text-subtle">{text.noPendingBookings}</p> : <div className="space-y-2">{pendingBookings.map((row) => <div key={row.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-well px-3.5 py-2.5 text-sm"><span className="font-medium">{row.investorName} · {row.promoName} · {row.reference} · {internalWallet}</span><span className="text-muted">{format.currency(row.amountCents)} · {format.calendarDate(formatIsoDate(row.requestedAt))}</span></div>)}</div>}
           <ProcessPromoBookings />
         </CardContent>
       </Card>
-      <Card className="mb-4 lg:mb-6">
+      <Card>
         <CardHeader title={text.bookedBookingsTitle} description={text.confirmationDue} icon="file" />
         <CardContent className="space-y-4">
           {bookedBookings.length === 0 ? <p className="text-sm text-subtle">{text.noBookedBookings}</p> : <div className="space-y-3">{bookedBookings.map((row) => {
@@ -65,7 +65,7 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
           {bookedBookings.length > 0 ? <SettlePromoBookings /> : null}
         </CardContent>
       </Card>
-      <Card className="mb-4 lg:mb-6">
+      <Card>
         <CardHeader title={text.maturitiesTitle} description={text.maturitiesSubtitle} icon="clock" />
         <CardContent className="space-y-4">
           {maturities.length === 0 ? <p className="text-sm text-subtle">{text.noMaturities}</p> : (
