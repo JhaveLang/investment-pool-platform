@@ -82,7 +82,7 @@ function describe(notification: AdminNotification, text: Messages["notifications
     case "deposit.created":
       return text.depositCreated(name, amount);
     case "deposit.payment_reported":
-      return text.paymentReported(name, amount, notification.reference ?? "");
+      return text.paymentReported(name, amount);
     case "auth.registered":
       return describeRegistration(notification, text);
   }

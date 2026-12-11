@@ -251,7 +251,7 @@ export const en: Messages = {
       stepsTitle: "How your first deposit works",
       steps: [
         "Create a deposit: choose the amount and the payment method – bank transfer, crypto or exchange.",
-        "Transfer the amount with the reference shown.",
+        "Transfer the amount.",
         "As soon as our team has matched the incoming payment, the amount after fees is credited to your account.",
       ],
       terms: (termDays: number, payoutDays: number) =>
@@ -360,7 +360,7 @@ export const en: Messages = {
     edit: "Edit details",
     booking: "Transferring…",
     another: "Make another transfer",
-    success: (reference: string) => `Transfer booked. Reference: ${reference}`,
+    success: "Transfer booked.",
   },
 
   investorOptions: {
@@ -426,18 +426,16 @@ export const en: Messages = {
     submit: "Book deposit",
     pending: "Booking …",
     info: "The amount minus the fee is credited to your account as soon as our team has matched it against the payment receipt. Returns start on the 7th day after the payment is received (received on the 1st → from the 8th). Deposited capital is locked for 60 days; returns can be withdrawn at any time.",
-    success: (reference: string) =>
-      `Deposit recorded. It will be credited once the payment has been confirmed. Reference: ${reference}`,
+    success: "Deposit recorded. It will be credited once the payment has been confirmed.",
     reportSent: "I have sent the money",
     reportSentPending: "Reporting …",
     reportSentHint: "Click once you have sent the transfer. We then check for the incoming payment.",
     paymentReportedBadge: "Transfer reported",
     successTitle: "Deposit successfully reported",
-    successBody: (amount: string, reference: string) =>
-      `Thank you! Your transfer of ${amount} (reference ${reference}) is reported. As soon as the money arrives, we credit it to your account and let you know.`,
+    successBody: (amount: string) =>
+      `Thank you! Your transfer of ${amount} is reported. As soon as the money arrives, we credit it to your account and let you know.`,
     successDone: "Done",
-    paymentReported: (reference: string) =>
-      `Deposit successfully reported. We credit it to your account as soon as the money has arrived. Reference: ${reference}`,
+    paymentReported: "Deposit successfully reported. We credit it to your account as soon as the money has arrived.",
     credited: (amount: string) => `${amount} after fee`,
     receivedOn: (date: string) => `Received on ${date}`,
     promoMatures: (date: string) => `Fixed income offer matures on ${date}`,
@@ -488,8 +486,7 @@ export const en: Messages = {
     locked: (amount: string, date: string) =>
       `Your locked deposits total ${amount}. The next deposit unlocks on ${date}.`,
     info: "You receive the full amount; the fee is debited on top. The amount is reserved at once and debited from your balance when the payout is approved. From the day of the request it no longer earns returns, and the payout is made within 7 days. If the request is rejected, the reservation is released.",
-    success: (reference: string) =>
-      `Withdrawal requested. The amount is reserved until it is approved. Reference: ${reference}`,
+    success: "Withdrawal requested. The amount is reserved until it is approved.",
     debited: (amount: string) => `${amount} incl. fee`,
     historyTitle: "Your withdrawal requests",
     empty: "You have not requested any withdrawals yet.",
@@ -1095,7 +1092,7 @@ export const en: Messages = {
     },
     withdrawalRequested: (name: string, amount: string) => `${name} requested a withdrawal of ${amount}.`,
     depositCreated: (name: string, amount: string) => `${name} reported a deposit of ${amount}.`,
-    paymentReported: (name: string, amount: string, reference: string) => `${name} sent ${amount} (${reference}). Please check the incoming payment.`,
+    paymentReported: (name: string, amount: string) => `${name} sent ${amount}. Please check the incoming payment.`,
     referredBy: (referrer: string) => `Referred by ${referrer}`,
     noReferrer: "No referrer",
   },
@@ -1110,13 +1107,13 @@ export const en: Messages = {
       "withdrawal.rejected": "Withdrawal rejected",
       "returns.booked": "Monthly return booked",
     },
-    depositReconciled: (amount: string, reference: string) =>
-      `Your deposit ${reference} has been confirmed: ${amount} credited.`,
-    depositRejected: (reference: string) => `Your deposit ${reference} was cancelled.`,
-    withdrawalApproved: (amount: string, reference: string) =>
-      `Your withdrawal ${reference} of ${amount} was approved and is being transferred.`,
-    withdrawalRejected: (reference: string) =>
-      `Your withdrawal ${reference} was rejected; the reserved amount is available again.`,
+    depositReconciled: (amount: string) =>
+      `Your deposit has been confirmed: ${amount} credited.`,
+    depositRejected: "Your deposit was cancelled.",
+    withdrawalApproved: (amount: string) =>
+      `Your withdrawal of ${amount} was approved and is being transferred.`,
+    withdrawalRejected:
+      "Your withdrawal was rejected; the reserved amount is available again.",
     returnsBooked: (month: string, amount: string) => `Your return for ${month}: ${amount}.`,
   },
 
@@ -1291,7 +1288,7 @@ export const en: Messages = {
   receiving: {
     // Admin, Pool page
     title: "Deposit accounts",
-    description: "Where investors send their deposits. On the deposit page, investors choose one of the active accounts for their payment method and coin and see it with their reference. These details are never sent by email.",
+    description: "Where investors send their deposits. On the deposit page, investors choose one of the active accounts for their payment method and coin and see it. These details are never sent by email.",
     empty: "No deposit account yet. Until you add one, investors see “contact the pool team” on the deposit page.",
     add: "Add deposit account",
     kind: "Type",
@@ -1309,9 +1306,7 @@ export const en: Messages = {
     walletAddressLabel: "Receiving address",
     memo: "Memo / tag (optional)",
     referencePrefix: "Text before the payment reference (optional)",
-    referencePrefixHint: "Goes before the deposit's reference, e.g. “Private Zahlung” → “Private Zahlung EZ-AB12CD34”. The EZ reference is always included.",
     referencePrefixInvalid: "At most 40 characters: letters, digits, spaces and / ? : ( ) . , ' + -",
-    referencePendingWithPrefix: (prefix: string) => `${prefix} + reference, shown after you submit`,
     minAmount: "Minimum amount in € (optional)",
     maxAmount: "Maximum amount in € (optional)",
     amountRangeHint: "Only deposits in this range are shown this account. If several accounts fit, the one with the narrower range is used (e.g. 400–750 € before “up to 1,000 €”). Leave empty for any amount.",
@@ -1363,10 +1358,8 @@ export const en: Messages = {
     chooseAccount: "Which account do you send to?",
     toAccount: (label: string) => `To: ${label}`,
     payTitle: "Where to send your deposit",
-    payAfterSubmit: "Send the amount with your reference:",
     recipient: "Recipient",
     reference: "Reference (Verwendungszweck)",
-    referencePending: "Shown after you submit the deposit",
     network: "Coin and network",
     walletAddress: "Address",
     memoLabel: "Memo / tag",
@@ -1378,9 +1371,9 @@ export const en: Messages = {
     copied: "Copied",
     showDetails: "Payment details",
     bookedTitle: "Send your payment now",
-    bookedDescription: (reference: string) => `Your deposit ${reference} is booked. Send the amount with these details; we confirm it as soon as it arrives.`,
-    detailsTitle: (reference: string) => `Payment details · ${reference}`,
-    detailsDescription: "Send the amount to this account and use your reference, so we can assign the payment.",
+    bookedDescription: `Your deposit is booked. Send the amount with these details; we confirm it as soon as it arrives.`,
+    detailsTitle: "Payment details",
+    detailsDescription: "Send the amount to this account.",
   },
   savedMethods: {
     bankFormat: "Account type",
@@ -1627,7 +1620,7 @@ export const en: Messages = {
     recordSummary: (amount: string, credited: string) => `${amount} · no fee · credited ${credited}`,
     recording: "Booking …",
     recordSave: "Book payment",
-    booked: (reference: string) => `Payment booked and confirmed (${reference}).`,
+    booked: "Payment booked and confirmed.",
   },
   domainErrors: {
     TEMPLATE_CHANGED: "The template was changed in the meantime. Please reload the page and enter your change again.",

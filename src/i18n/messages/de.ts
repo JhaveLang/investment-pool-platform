@@ -261,7 +261,7 @@ export const de = {
       stepsTitle: "So funktioniert Ihre erste Einzahlung",
       steps: [
         "Einzahlung anlegen: Betrag und Zahlungsweg wählen – Banküberweisung, Krypto oder Börse.",
-        "Den Betrag mit der angezeigten Referenz überweisen.",
+        "Den Betrag überweisen.",
         "Sobald unser Team den Zahlungseingang bestätigt hat, wird der Betrag nach Gebühr Ihrem Konto gutgeschrieben.",
       ],
       terms: (termDays: number, payoutDays: number) =>
@@ -370,7 +370,7 @@ export const de = {
     edit: "Angaben ändern",
     booking: "Wird gebucht…",
     another: "Weitere Umbuchung",
-    success: (reference: string) => `Umbuchung gebucht. Referenz: ${reference}`,
+    success: "Umbuchung gebucht.",
   },
 
   investorOptions: {
@@ -436,18 +436,16 @@ export const de = {
     submit: "Einzahlung buchen",
     pending: "Wird gebucht …",
     info: "Der Betrag abzüglich Gebühr wird Ihrem Konto gutgeschrieben, sobald unser Team den Zahlungseingang bestätigt hat. Rendite erhalten Sie ab dem 7. Tag nach Zahlungseingang (Eingang am 1. → ab dem 8.). Eingezahltes Kapital ist 60 Tage gebunden; Renditen sind jederzeit auszahlbar.",
-    success: (reference: string) =>
-      `Einzahlung erfasst. Sie wird gutgeschrieben, sobald die Zahlung bestätigt ist. Referenz: ${reference}`,
+    success: "Einzahlung erfasst. Sie wird gutgeschrieben, sobald die Zahlung bestätigt ist.",
     reportSent: "Ich habe das Geld überwiesen",
     reportSentPending: "Wird gemeldet …",
     reportSentHint: "Klicken Sie, sobald Sie die Überweisung abgeschickt haben. Wir prüfen dann den Zahlungseingang.",
     paymentReportedBadge: "Überweisung gemeldet",
     successTitle: "Einzahlung erfolgreich gemeldet",
-    successBody: (amount: string, reference: string) =>
-      `Vielen Dank! Ihre Überweisung über ${amount} (Referenz ${reference}) ist gemeldet. Sobald das Geld eingegangen ist, schreiben wir es Ihrem Konto gut und benachrichtigen Sie.`,
+    successBody: (amount: string) =>
+      `Vielen Dank! Ihre Überweisung über ${amount} ist gemeldet. Sobald das Geld eingegangen ist, schreiben wir es Ihrem Konto gut und benachrichtigen Sie.`,
     successDone: "Fertig",
-    paymentReported: (reference: string) =>
-      `Einzahlung erfolgreich gemeldet. Wir schreiben sie Ihrem Konto gut, sobald das Geld eingegangen ist. Referenz: ${reference}`,
+    paymentReported: "Einzahlung erfolgreich gemeldet. Wir schreiben sie Ihrem Konto gut, sobald das Geld eingegangen ist.",
     credited: (amount: string) => `${amount} nach Gebühr`,
     receivedOn: (date: string) => `Eingang am ${date}`,
     promoMatures: (date: string) => `Festzinsanlage fällig am ${date}`,
@@ -498,8 +496,7 @@ export const de = {
     locked: (amount: string, date: string) =>
       `Einzahlungen in Höhe von insgesamt ${amount} sind noch gebunden. Die nächste Einzahlung wird am ${date} frei.`,
     info: "Sie erhalten den vollen Betrag, die Gebühr wird zusätzlich abgebucht. Der Betrag wird sofort reserviert und bei Genehmigung von Ihrem Kontostand abgebucht. Ab dem Tag des Antrags erhält er keine Rendite mehr; die Auszahlung erfolgt innerhalb von 7 Tagen. Wird der Antrag abgelehnt, wird die Reservierung aufgehoben.",
-    success: (reference: string) =>
-      `Auszahlung beantragt. Der Betrag ist bis zur Genehmigung reserviert. Referenz: ${reference}`,
+    success: "Auszahlung beantragt. Der Betrag ist bis zur Genehmigung reserviert.",
     debited: (amount: string) => `${amount} inkl. Gebühr`,
     historyTitle: "Ihre Auszahlungsanträge",
     empty: "Sie haben noch keine Auszahlungen beantragt.",
@@ -1110,7 +1107,7 @@ export const de = {
     } satisfies Record<AdminNotificationType, string>,
     withdrawalRequested: (name: string, amount: string) => `${name} beantragt eine Auszahlung über ${amount}.`,
     depositCreated: (name: string, amount: string) => `${name} meldet eine Einzahlung über ${amount}.`,
-    paymentReported: (name: string, amount: string, reference: string) => `${name} hat ${amount} überwiesen (${reference}). Bitte Zahlungseingang prüfen.`,
+    paymentReported: (name: string, amount: string) => `${name} hat ${amount} überwiesen. Bitte Zahlungseingang prüfen.`,
     referredBy: (referrer: string) => `Geworben von ${referrer}`,
     noReferrer: "Ohne Empfehlung",
   },
@@ -1125,13 +1122,13 @@ export const de = {
       "withdrawal.rejected": "Auszahlung abgelehnt",
       "returns.booked": "Monatsrendite verbucht",
     } satisfies Record<InvestorNotificationType, string>,
-    depositReconciled: (amount: string, reference: string) =>
-      `Ihre Einzahlung ${reference} ist bestätigt: ${amount} gutgeschrieben.`,
-    depositRejected: (reference: string) => `Ihre Einzahlung ${reference} wurde storniert.`,
-    withdrawalApproved: (amount: string, reference: string) =>
-      `Ihre Auszahlung ${reference} über ${amount} wurde genehmigt und wird überwiesen.`,
-    withdrawalRejected: (reference: string) =>
-      `Ihre Auszahlung ${reference} wurde abgelehnt; der reservierte Betrag ist wieder verfügbar.`,
+    depositReconciled: (amount: string) =>
+      `Ihre Einzahlung ist bestätigt: ${amount} gutgeschrieben.`,
+    depositRejected: "Ihre Einzahlung wurde storniert.",
+    withdrawalApproved: (amount: string) =>
+      `Ihre Auszahlung über ${amount} wurde genehmigt und wird überwiesen.`,
+    withdrawalRejected:
+      "Ihre Auszahlung wurde abgelehnt; der reservierte Betrag ist wieder verfügbar.",
     returnsBooked: (month: string, amount: string) => `Ihre Rendite für ${month}: ${amount}.`,
   },
 
@@ -1306,7 +1303,7 @@ export const de = {
   receiving: {
     // Admin, Pool-Seite
     title: "Empfangskonten für Einzahlungen",
-    description: "Wohin Anleger ihre Einzahlungen senden. Auf der Einzahlungsseite wählen Anleger eines der aktiven Konten zu ihrem Zahlungsweg und Coin und sehen es zusammen mit ihrer Referenz. Diese Daten werden nie per E-Mail versendet.",
+    description: "Wohin Anleger ihre Einzahlungen senden. Auf der Einzahlungsseite wählen Anleger eines der aktiven Konten zu ihrem Zahlungsweg und Coin und sehen es. Diese Daten werden nie per E-Mail versendet.",
     empty: "Noch kein Empfangskonto. Bis Sie eines hinzufügen, sehen Anleger auf der Einzahlungsseite „Pool-Team kontaktieren“.",
     add: "Empfangskonto hinzufügen",
     kind: "Art",
@@ -1324,9 +1321,7 @@ export const de = {
     walletAddressLabel: "Empfangsadresse",
     memo: "Memo / Tag (optional)",
     referencePrefix: "Text vor dem Verwendungszweck (optional)",
-    referencePrefixHint: "Steht vor der Referenz der Einzahlung, z. B. „Private Zahlung“ → „Private Zahlung EZ-AB12CD34“. Die EZ-Referenz bleibt immer enthalten.",
     referencePrefixInvalid: "Bitte höchstens 40 Zeichen: Buchstaben, Ziffern, Leerzeichen und / ? : ( ) . , ' + -",
-    referencePendingWithPrefix: (prefix: string) => `${prefix} + Referenz, wird nach dem Absenden angezeigt`,
     minAmount: "Mindestbetrag in € (optional)",
     maxAmount: "Höchstbetrag in € (optional)",
     amountRangeHint: "Nur Einzahlungen in diesem Bereich bekommen dieses Konto angezeigt. Passen mehrere Konten, gilt das mit dem engeren Bereich (z. B. 400–750 € vor „bis 1.000 €“). Leer lassen für alle Beträge.",
@@ -1378,10 +1373,8 @@ export const de = {
     chooseAccount: "An welches Konto senden Sie?",
     toAccount: (label: string) => `Eingang auf: ${label}`,
     payTitle: "Wohin Sie Ihre Einzahlung senden",
-    payAfterSubmit: "Senden Sie den Betrag mit Ihrer Referenz:",
     recipient: "Empfänger",
     reference: "Verwendungszweck",
-    referencePending: "Wird nach dem Absenden angezeigt",
     network: "Coin und Netzwerk",
     walletAddress: "Adresse",
     memoLabel: "Memo / Tag",
@@ -1393,9 +1386,9 @@ export const de = {
     copied: "Kopiert",
     showDetails: "Zahlungsdaten",
     bookedTitle: "Jetzt überweisen",
-    bookedDescription: (reference: string) => `Ihre Einzahlung ${reference} ist gebucht. Überweisen Sie den Betrag mit diesen Angaben; sobald er eingeht, bestätigen wir ihn.`,
-    detailsTitle: (reference: string) => `Zahlungsdaten · ${reference}`,
-    detailsDescription: "Senden Sie den Betrag an dieses Konto und geben Sie Ihre Referenz an, damit wir die Zahlung zuordnen können.",
+    bookedDescription: `Ihre Einzahlung ist gebucht. Überweisen Sie den Betrag mit diesen Angaben; sobald er eingeht, bestätigen wir ihn.`,
+    detailsTitle: "Zahlungsdaten",
+    detailsDescription: "Senden Sie den Betrag an dieses Konto.",
   },
   savedMethods: {
     bankFormat: "Kontoart",
@@ -1642,7 +1635,7 @@ export const de = {
     recordSummary: (amount: string, credited: string) => `${amount} · ohne Gebühr · Gutschrift ${credited}`,
     recording: "Wird gebucht …",
     recordSave: "Zahlung buchen",
-    booked: (reference: string) => `Zahlung gebucht und bestätigt (${reference}).`,
+    booked: "Zahlung gebucht und bestätigt.",
   },
   domainErrors: {
     TEMPLATE_CHANGED: "Die Vorlage wurde inzwischen geändert. Bitte die Seite neu laden und die Änderung noch einmal eintragen.",

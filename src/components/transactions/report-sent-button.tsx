@@ -57,7 +57,7 @@ export function PendingDepositDetails({ depositId, reference, reported, account,
         )}
       </Popup>
       <SuccessDialog open={showSuccess} title={text.successTitle} closeLabel={text.successDone} onClose={() => setShowSuccess(false)}>
-        {text.successBody(format.currency(amountCents), reference)}
+        {text.successBody(format.currency(amountCents))}
       </SuccessDialog>
     </>
   );

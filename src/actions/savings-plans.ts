@@ -77,7 +77,7 @@ export async function bookSavingsPaymentAction(planId: string, _previousState: A
     const booked = await bookSavingsPayment({ adminId: admin.id, planId, receivedOn, ipAddress: await getClientIp() });
     after(() => sendInvestorUpdateMail(booked.auditId));
     revalidatePath("/", "layout");
-    return successState(messages.adminSavings.booked(booked.reference));
+    return successState(messages.adminSavings.booked);
   } catch (error) {
     const failure = toErrorState(error, messages);
     return failure.status === "error" ? { ...failure, values: { receivedOn } } : failure;

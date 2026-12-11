@@ -97,8 +97,6 @@ export async function StatementMovements({ movements, investorName, periodLabel 
               <p className="font-medium text-fg">{messages.entryTypes[movement.kind]} · {paymentLabel(messages.paymentMethods, movement.walletType)}</p>
               <p className="text-xs text-subtle">
                 {format.calendarDate(movement.valueDate)}
-                {/* A partner commission (PV) has only an internal link as reference; it isn't shown. */}
-                {movement.kind === "partner_commission" ? null : <> · <span className="reference">{movement.reference}</span></>}
               </p>
             </div>
             <div className="text-right">

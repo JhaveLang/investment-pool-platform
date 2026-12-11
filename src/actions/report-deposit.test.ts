@@ -21,7 +21,7 @@ beforeEach(() => vi.clearAllMocks());
 it("reports the investor's own deposit and tells the team once", async () => {
   mocks.report.mockResolvedValueOnce({ ...deposit, newlyReported: true }).mockResolvedValueOnce({ ...deposit, newlyReported: false });
   const first = await reportDepositSentAction(depositId);
-  expect(first).toEqual({ status: "success", message: en.deposits.paymentReported("EZ-AB12CD34") });
+  expect(first).toEqual({ status: "success", message: en.deposits.paymentReported });
   expect(mocks.report).toHaveBeenCalledWith({ userId: "investor-1", depositId, ipAddress: null });
   expect(mocks.after).toHaveBeenCalledTimes(1);
   // Clicking again changes nothing and sends no second email.

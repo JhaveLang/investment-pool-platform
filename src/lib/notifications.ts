@@ -106,16 +106,15 @@ export function describeInvestorNotification(
   text: Messages["liveUpdates"],
   format: Formatter,
 ): string {
-  const reference = update.reference ?? "";
   switch (update.type) {
     case "deposit.reconciled":
-      return text.depositReconciled(format.currency(update.amountCents ?? 0), reference);
+      return text.depositReconciled(format.currency(update.amountCents ?? 0));
     case "deposit.rejected":
-      return text.depositRejected(reference);
+      return text.depositRejected;
     case "withdrawal.approved":
-      return text.withdrawalApproved(format.currency(update.amountCents ?? 0), reference);
+      return text.withdrawalApproved(format.currency(update.amountCents ?? 0));
     case "withdrawal.rejected":
-      return text.withdrawalRejected(reference);
+      return text.withdrawalRejected;
     case "returns.booked":
       return text.returnsBooked(format.month(update.month ?? ""), format.signedCurrency(update.amountCents ?? 0));
   }

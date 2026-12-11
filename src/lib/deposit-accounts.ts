@@ -70,13 +70,12 @@ export function accountsFor(
 }
 
 /**
- * What the investor writes as the payment reference for a deposit to this account: the deposit's reference, after the
- * account's own text when it has one ("Private Zahlung EZ-AB12CD34"). The EZ code stays in it so the payment can be
- * matched to the deposit.
+ * What the investor writes as the payment reference (Verwendungszweck) for a deposit to this account: only the
+ * account's own text ("Private Zahlung"), without a reference number, as the owner asked (10 December 2026): the team
+ * recognizes the payment by the sender's name. Null when the account has no such text.
  */
-export function paymentReference(account: Pick<DepositAccount, "referencePrefix"> | undefined, reference: string): string {
-  const prefix = account?.referencePrefix?.trim();
-  return prefix ? `${prefix} ${reference}` : reference;
+export function paymentReference(account: Pick<DepositAccount, "referencePrefix"> | undefined): string | null {
+  return account?.referencePrefix?.trim() || null;
 }
 
 /**
@@ -145,5 +144,5 @@ export function maskDepositAccount(account: Pick<DepositAccount, "label" | "kind
     : [account.asset ? coinLabel(account.asset) : null, account.walletAddress ? maskWalletAddress(account.walletAddress) : null, account.memo ? `Memo ${account.memo}` : null];
   const range = amountRangeLabel({ minAmountCents: account.minAmountCents ?? null, maxAmountCents: account.maxAmountCents ?? null });
   const prefix = account.referencePrefix?.trim();
-  return [account.label, ...details, range ? `Betrag ${range}` : null, prefix ? `Verwendungszweck „${prefix} EZ-…“` : null].filter(Boolean).join(" · ");
+  return [account.label, ...details, range ? `Betrag ${range}` : null, prefix ? `Verwendungszweck „${prefix}“` : null].filter(Boolean).join(" · ");
 }

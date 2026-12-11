@@ -44,7 +44,7 @@ it("confirms the stored review and sends only the receipts returned by the first
   const changedFields = form({ intent: "confirm", reviewId, sender: "other", recipient: "INV-003", amount: "900", remainingCents: "0" });
   const changedState = { status: "review" as const, review: { ...reviewed, recipientCode: "INV-003", amountCents: 90000 } };
   const first = await transferAction(changedState, changedFields);
-  expect(first).toEqual({ status: "success", message: en.transfers.success(receipt.reference) });
+  expect(first).toEqual({ status: "success", message: en.transfers.success });
   expect(await transferAction(changedState, changedFields)).toEqual(first);
   expect(mocks.confirm.mock.calls).toEqual(Array(2).fill(["signed-in-sender", reviewId, null]));
   expect(mocks.after).toHaveBeenCalledTimes(1);

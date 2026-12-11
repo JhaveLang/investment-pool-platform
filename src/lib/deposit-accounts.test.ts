@@ -121,11 +121,11 @@ describe("deposit ranges", () => {
 describe("paymentReference", () => {
   const privat: DepositAccount = { ...sepa, referencePrefix: "Private Zahlung" };
 
-  it("puts the account's text before the deposit reference, keeping the EZ code", () => {
-    expect(paymentReference(privat, "EZ-AB12CD34")).toBe("Private Zahlung EZ-AB12CD34");
-    expect(paymentReference(sepa, "EZ-AB12CD34")).toBe("EZ-AB12CD34");
-    expect(paymentReference({ referencePrefix: "  " }, "EZ-1")).toBe("EZ-1");
-    expect(paymentReference(undefined, "EZ-1")).toBe("EZ-1");
+  it("is only the account's text, without a reference number, and none without such a text", () => {
+    expect(paymentReference(privat)).toBe("Private Zahlung");
+    expect(paymentReference(sepa)).toBeNull();
+    expect(paymentReference({ referencePrefix: "  " })).toBeNull();
+    expect(paymentReference(undefined)).toBeNull();
   });
 
   it("gives a savings plan's standing order only the account's text, without the plan number", () => {
@@ -142,8 +142,8 @@ describe("paymentReference", () => {
   });
 
   it("is what the GiroCode carries and what the activity log records", () => {
-    const code = giroCodePayload({ name: "Josef Koch", iban: "DE89370400440532013000", amountCents: 50_000, reference: paymentReference(privat, "EZ-AB12CD34") })!;
-    expect(code.split("\n")[10]).toBe("Private Zahlung EZ-AB12CD34");
-    expect(maskDepositAccount(privat)).toBe("EU-SEPA · Pool GmbH · DE89 •••• 3000 · Verwendungszweck „Private Zahlung EZ-…“");
+    const code = giroCodePayload({ name: "Josef Koch", iban: "DE89370400440532013000", amountCents: 50_000, reference: paymentReference(privat) ?? "" })!;
+    expect(code.split("\n")[10]).toBe("Private Zahlung");
+    expect(maskDepositAccount(privat)).toBe("EU-SEPA · Pool GmbH · DE89 •••• 3000 · Verwendungszweck „Private Zahlung“");
   });
 });

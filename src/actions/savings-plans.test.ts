@@ -56,7 +56,7 @@ it("deletes only the investor's own plan", async () => {
 it("books a received payment with its date and notifies the investor; refuses a missing date", async () => {
   mocks.book.mockResolvedValue({ auditId: 7, reference: "EZ-AAAA2222", amountCents: 50_000 });
   const ok = await bookSavingsPaymentAction("plan-1", { status: "idle" }, form({ receivedOn: "2026-12-09" }));
-  expect(ok).toEqual({ status: "success", message: en.adminSavings.booked("EZ-AAAA2222") });
+  expect(ok).toEqual({ status: "success", message: en.adminSavings.booked });
   expect(mocks.book).toHaveBeenCalledWith({ adminId: "admin-1", planId: "plan-1", receivedOn: "2026-12-09", ipAddress: null });
   expect((await bookSavingsPaymentAction("plan-1", { status: "idle" }, form({ receivedOn: "" }))).status).toBe("error");
   expect(mocks.book).toHaveBeenCalledTimes(1);

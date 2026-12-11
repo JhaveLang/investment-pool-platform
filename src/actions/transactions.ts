@@ -82,7 +82,7 @@ export async function depositAction(_previousState: ActionState, formData: FormD
     }
     revalidatePath("/", "layout");
     // The form shows where to send the money with this reference.
-    return successState(messages.deposits.success(deposit.reference), {
+    return successState(messages.deposits.success, {
       reference: deposit.reference, depositAccountId: deposit.depositAccountId ?? "", amountCents: String(deposit.amountCents), depositId: deposit.id,
     });
   } catch (error) {
@@ -100,7 +100,7 @@ export async function reportDepositSentAction(depositId: string): Promise<Action
     const deposit = await reportDepositPayment({ userId: user.id, depositId, ipAddress: await getClientIp() });
     if (deposit.newlyReported) after(() => sendPaymentReportedMail(deposit, user));
     revalidatePath("/", "layout");
-    return successState(messages.deposits.paymentReported(deposit.reference));
+    return successState(messages.deposits.paymentReported);
   } catch (error) {
     return toErrorState(error, messages);
   }
@@ -193,7 +193,7 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
       after(() => sendRequestMail("withdrawal", withdrawal, user));
     }
     revalidatePath("/", "layout");
-    return successState(messages.withdrawals.success(withdrawal.reference));
+    return successState(messages.withdrawals.success);
   } catch (error) {
     const failure = toErrorState(error, messages);
     return failure.status === "error" ? { ...failure, values } : failure;

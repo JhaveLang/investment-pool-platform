@@ -42,14 +42,6 @@ function EntryIcon({ entry, className }: { entry: LedgerRow; className?: string 
   );
 }
 
-function ReferenceChip({ reference }: { reference: string }) {
-  return (
-    <span className="reference inline-flex rounded-md bg-accent-400/5 px-2 py-1 text-xs font-medium whitespace-nowrap text-accent-400">
-      {reference}
-    </span>
-  );
-}
-
 type TransactionTableProps = {
   entries: LedgerRow[];
   /** Adds the investor to each entry, for the pool-wide admin view. */
@@ -84,11 +76,6 @@ export async function TransactionTable({ entries, showInvestor = false }: Transa
                   <div className="mt-1.5">
                     <EntryStatusBadge entry={entry} />
                   </div>
-                  {entry.reference ? (
-                    <p className="label-caps mt-1 truncate text-subtle">
-                      {text.referenceShort}: <span className="reference text-accent-400">{entry.reference}</span>
-                    </p>
-                  ) : null}
                 </div>
               </div>
               <SignedAmount cents={entry.amountCents} className="shrink-0 font-display text-[15px] font-bold" />
@@ -112,7 +99,6 @@ export async function TransactionTable({ entries, showInvestor = false }: Transa
             <tr>
               <TableHeaderCell>{text.typeAndDetails}</TableHeaderCell>
               <TableHeaderCell>{text.date}</TableHeaderCell>
-              <TableHeaderCell className="hidden 2xl:table-cell">{text.reference}</TableHeaderCell>
               <TableHeaderCell className="text-right">{text.amount}</TableHeaderCell>
               <TableHeaderCell className="text-right">{text.balanceAfter}</TableHeaderCell>
             </tr>
@@ -127,10 +113,6 @@ export async function TransactionTable({ entries, showInvestor = false }: Transa
                       <p className="font-semibold text-fg">{messages.entryTypes[entry.entryType]}</p>
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
                         <span>{detailOf(entry)}</span>
-                        {/* Below 2xl the reference joins the details instead of taking its own column. */}
-                        {entry.reference ? (
-                          <span className="reference text-accent-400 2xl:hidden">{entry.reference}</span>
-                        ) : null}
                         <EntryStatusBadge entry={entry} />
                       </p>
                     </div>
@@ -139,9 +121,6 @@ export async function TransactionTable({ entries, showInvestor = false }: Transa
                 <TableCell className="whitespace-nowrap">
                   <p className="text-fg">{format.date(entry.createdAt)}</p>
                   <p className="amount text-xs text-subtle">{format.time(entry.createdAt)}</p>
-                </TableCell>
-                <TableCell className="hidden 2xl:table-cell">
-                  {entry.reference ? <ReferenceChip reference={entry.reference} /> : messages.common.emptyValue}
                 </TableCell>
                 <TableCell className="text-right">
                   <SignedAmount cents={entry.amountCents} />

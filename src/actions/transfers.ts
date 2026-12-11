@@ -32,10 +32,10 @@ export async function transferAction(_previous: TransferState, form: FormData): 
     }
     const reviewId = z.uuid().safeParse(readFormText(form, "reviewId"));
     if (!reviewId.success) return errorState(messages.domainErrors.TRANSFER_REVIEW_STALE);
-    const { reference, receipt } = await confirmTransfer(user.id, reviewId.data, await getClientIp());
+    const { receipt } = await confirmTransfer(user.id, reviewId.data, await getClientIp());
     if (receipt) after(() => sendTransferReceipts(receipt));
     revalidatePath("/", "layout");
-    return successState(messages.transfers.success(reference));
+    return successState(messages.transfers.success);
   } catch (error) {
     return toErrorState(error, messages);
   }

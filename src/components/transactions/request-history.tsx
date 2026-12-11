@@ -36,7 +36,7 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
       <>
         {deposit.paymentReportedAt ? <Badge tone="success">{text.paymentReportedBadge}</Badge> : null}
         <PendingDepositDetails depositId={deposit.id} reference={deposit.reference} reported={Boolean(deposit.paymentReportedAt)}
-          account={account} amountCents={deposit.amountCents} title={messages.receiving.detailsTitle(deposit.reference)}
+          account={account} amountCents={deposit.amountCents} title={messages.receiving.detailsTitle}
           description={messages.receiving.detailsDescription} triggerLabel={messages.receiving.showDetails}
           triggerClassName={buttonStyles({ variant: "secondary", size: "sm", className: "mt-1.5 whitespace-nowrap" })} />
       </>
