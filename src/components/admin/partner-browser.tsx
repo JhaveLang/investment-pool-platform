@@ -83,6 +83,7 @@ export function PartnersWindow({ investorName, investorCode, clients }: { invest
   const title = text.partnersFor(investorCode ? `${investorName} (${investorCode})` : investorName);
   return (
     <Popup
+      fixedHeight
       title={title}
       description={text.partnerCount(clients.length)}
       trigger={text.partners}

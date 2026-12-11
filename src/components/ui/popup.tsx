@@ -41,6 +41,11 @@ type PopupProps = {
   size?: keyof typeof sizeStyles;
   /** A key figure shown in the header's top right, before the close button (on phones at the top of the content). */
   aside?: ReactNode;
+  /**
+   * Keep one height whatever the content (a list with tabs, paging or a search): switching doesn't make the window
+   * jump. Short content leaves space below, long content scrolls inside; it always fits the screen.
+   */
+  fixedHeight?: boolean;
   /** A render function mounts fresh content on each open and receives a way to close the dialog. */
   children: ReactNode | ((close: () => void) => ReactNode);
 };
@@ -61,6 +66,7 @@ export function Popup({
   closeOnSubmit = false,
   size = "md",
   aside,
+  fixedHeight = false,
   children,
 }: PopupProps) {
   const messages = useMessages();
@@ -125,6 +131,7 @@ export function Popup({
         className={cn(
           "m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-[1.25rem] outline-none border border-line bg-surface text-left whitespace-normal text-fg shadow-[0_32px_72px_-18px_rgba(53,12,68,0.38),0_2px_6px_rgba(53,12,68,0.06)] backdrop:backdrop-blur-[3px]",
           sizeStyles[size],
+          fixedHeight && "h-[min(56rem,calc(100dvh-2rem))]",
           motionStyles,
         )}
       >

@@ -167,6 +167,7 @@ export function StatementMovementsWindow({ movements, investorName, periodLabel 
   const open = movements.filter((movement) => movement.pending && !movement.booked);
   return (
     <Popup
+      fixedHeight
       title={text.miscTitle(periodLabel)}
       description={text.miscDescription(investorName)}
       aside={
@@ -255,6 +256,7 @@ export function KontenMovementsWindow({ items, notes, otherCents, investorName, 
   const hidden = items.length - TRIMMED_MOVEMENTS;
   return (
     <Popup
+      fixedHeight
       title={text.miscTitle(periodLabel)}
       description={text.kontenMiscDescription(investorName)}
       aside={net !== null ? <HeaderTotal label={text.kontenNetChange} amount={format.signedCurrency(net)} cents={net} /> : undefined}
