@@ -76,6 +76,7 @@ export type AuditAction =
   | "returns.booked"
   | "transfer.booked"
   | "partner.assigned"
+  | "partner_commission.booked"
   | "payout.plan_changed"
   | "payment_method.added"
   | "payment_method.removed"
