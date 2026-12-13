@@ -351,6 +351,13 @@
       "when": 1797181068773,
       "tag": "0049_opening_balance_corrections_both_ways",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797185256220,
+      "tag": "0050_keep_starter_after_sign_in",
+      "breakpoints": true
     }
   ]
 }

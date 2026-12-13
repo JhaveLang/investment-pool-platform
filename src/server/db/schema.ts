@@ -164,7 +164,7 @@ export const users = pgTable(
   ],
 );
 
-/** Encrypted admin-issued passwords only, retired by a database trigger on use or replacement. */
+/** Encrypted admin-issued passwords only, retired by a database trigger when the password changes or on deactivation. */
 export const investorStarters = pgTable("investor_starters", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   ciphertext: text("ciphertext").notNull(),
@@ -172,7 +172,7 @@ export const investorStarters = pgTable("investor_starters", {
 
 /**
  * The go-live email with each investor's sign-in details. The password itself lives only as the encrypted starter
- * (`investor_starters`), which the database removes on first sign-in, a password change or deactivation.
+ * (`investor_starters`), which the database removes when the password changes or the investor is deactivated.
  */
 export const investorInvitations = pgTable(
   "investor_invitations",

@@ -325,8 +325,8 @@ export async function sendInvitationTo(actor: Actor & { userId: string }): Promi
 
 /**
  * The password list the owner asked for (download on the Anleger page, list under Online-Zugang): every active investor's
- * name, ID and admin-issued password while it is stored, i.e. until they sign in with it or change it. Each view or
- * download is recorded.
+ * name, ID and admin-issued password while it is stored, i.e. until they change it themselves. Each view or download
+ * is recorded.
  */
 export async function listAccessPasswords(actor: Actor, download?: "csv" | "txt"): Promise<{ rows: AccessListRow[]; keyConfigured: boolean }> {
   const keys = starterKeys();
@@ -334,8 +334,8 @@ export async function listAccessPasswords(actor: Actor, download?: "csv" | "txt"
     investorCode: row.investorCode ?? "",
     fullName: row.fullName,
     signedIn: row.lastLoginAt !== null,
-    // A stored password is always the current one: the database deletes it on every sign-in, password change or
-    // deactivation, and it only decrypts against the current hash. So one issued after an earlier sign-in shows too.
+    // A stored password is always the current one: the database deletes it when the password changes or the investor
+    // is deactivated (not on sign-in), and it only decrypts against the current hash.
     password: row.ciphertext && row.passwordHash
       ? readStarter({ userId: row.userId, passwordHash: row.passwordHash }, row.ciphertext, keys)
       : null,
@@ -348,7 +348,7 @@ export async function listAccessPasswords(actor: Actor, download?: "csv" | "txt"
   return { rows, keyConfigured: Boolean(keys.current || keys.original) };
 }
 
-/** The list for the team: every active investor with ID, name, email, first password (until first sign-in) and status. */
+/** The list for the team: every active investor with ID, name, email, stored password (until they change it) and status. */
 export async function exportInvitationCsv(actor: Actor, labels: Record<InvitationStatus, string> & { headers: string[]; formatDate: (date: Date) => string }) {
   const rows = await loadRows();
   const csv = buildCsv(
@@ -356,7 +356,7 @@ export async function exportInvitationCsv(actor: Actor, labels: Record<Invitatio
       { header: labels.headers[0], value: (row) => row.investorCode },
       { header: labels.headers[1], value: (row) => row.fullName },
       { header: labels.headers[2], value: (row) => row.email },
-      { header: labels.headers[3], value: (row) => (row.ciphertext && row.passwordHash && !row.lastLoginAt ? readStarter({ userId: row.userId, passwordHash: row.passwordHash }, row.ciphertext) : null) },
+      { header: labels.headers[3], value: (row) => (row.ciphertext && row.passwordHash ? readStarter({ userId: row.userId, passwordHash: row.passwordHash }, row.ciphertext) : null) },
       { header: labels.headers[4], value: (row) => labels[statusOf({ ...row, hasStarter: row.ciphertext !== null && row.passwordHash !== null })] },
       { header: labels.headers[5], value: (row) => (row.sentAt ? labels.formatDate(row.sentAt) : null) },
     ],
