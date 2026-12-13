@@ -71,6 +71,7 @@ export type AuditAction =
   | "invitation.sent"
   | "invitation.exported"
   | "invitation.passwords_viewed"
+  | "invitation.passwords_downloaded"
   | "email_template.created"
   | "email_template.updated"
   | "email_template.activated"

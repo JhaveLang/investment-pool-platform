@@ -26,7 +26,7 @@ export default async function PasswordListPage() {
         title={text.title}
         description={text.subtitle}
         actions={
-          <Link href="/admin/investors" className={buttonStyles({ variant: "secondary" })}>
+          <Link href="/admin/investors/access" className={buttonStyles({ variant: "secondary" })}>
             {text.back}
           </Link>
         }

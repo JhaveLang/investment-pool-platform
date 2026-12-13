@@ -324,10 +324,10 @@ export async function sendInvitationTo(actor: Actor & { userId: string }): Promi
 }
 
 /**
- * The password list the owner asked for (Admin → Online-Zugang → Passwortliste): every active investor's name, ID and
- * first password while it is stored, i.e. until the first sign-in. Each view is recorded, like the CSV export.
+ * The password list the owner asked for (download on the Anleger page, list under Online-Zugang): every active investor's
+ * name, ID and first password while it is stored, i.e. until the first sign-in. Each view or download is recorded.
  */
-export async function listAccessPasswords(actor: Actor): Promise<{ rows: AccessListRow[]; keyConfigured: boolean }> {
+export async function listAccessPasswords(actor: Actor, use: "viewed" | "downloaded" = "viewed"): Promise<{ rows: AccessListRow[]; keyConfigured: boolean }> {
   const keys = starterKeys();
   const rows = (await loadRows()).map((row) => ({
     investorCode: row.investorCode ?? "",
@@ -338,7 +338,7 @@ export async function listAccessPasswords(actor: Actor): Promise<{ rows: AccessL
       : null,
   }));
   await recordAudit(getDb(), {
-    actorUserId: actor.adminId, action: "invitation.passwords_viewed", entityType: "user",
+    actorUserId: actor.adminId, action: use === "viewed" ? "invitation.passwords_viewed" : "invitation.passwords_downloaded", entityType: "user",
     metadata: { count: rows.length, withPassword: rows.filter((row) => row.password).length }, ipAddress: actor.ipAddress,
   });
   return { rows, keyConfigured: Boolean(keys.current || keys.original) };
