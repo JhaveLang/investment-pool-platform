@@ -337,6 +337,13 @@
       "when": 1797008711458,
       "tag": "0047_commission_correction_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797175662354,
+      "tag": "0048_opening_balance_corrections",
+      "breakpoints": true
     }
   ]
 }

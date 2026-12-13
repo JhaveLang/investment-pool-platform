@@ -1,0 +1,2 @@
+DROP INDEX "ledger_opening_balance_once";--> statement-breakpoint
+CREATE UNIQUE INDEX "ledger_opening_balance_once" ON "ledger_entries" USING btree ("opening_balance_id") WHERE "ledger_entries"."amount_cents" > 0;

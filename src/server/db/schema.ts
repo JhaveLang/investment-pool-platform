@@ -708,7 +708,8 @@ export const ledgerEntries = pgTable(
     ),
     uniqueIndex("ledger_commission_once").on(table.rewardEntryId),
     /** An opening balance is booked exactly once. */
-    uniqueIndex("ledger_opening_balance_once").on(table.openingBalanceId),
+    // The balance itself is booked once; later corrections of it (e.g. a missed 2 % bank fee) are negative lines on it.
+    uniqueIndex("ledger_opening_balance_once").on(table.openingBalanceId).where(sql`${table.amountCents} > 0`),
     uniqueIndex("ledger_transfer_once").on(table.transferId, table.entryType),
     index("ledger_entries_account_created_idx").on(table.accountId, table.createdAt, table.id),
     /** Each account receives at most one return per booked month. */
