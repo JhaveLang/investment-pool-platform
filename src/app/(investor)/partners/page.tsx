@@ -1,5 +1,6 @@
 import Link from "@/components/ui/navigation-link";
 import { Card } from "@/components/ui/card";
+import { RemovePartnerButton } from "@/components/partners/remove-partner-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { segmentGroupStyles, segmentStyles } from "@/components/ui/segmented";
@@ -108,6 +109,8 @@ export default async function PartnersPage({ searchParams }: PageProps<"/partner
                   <p className={cn("amount shrink-0 text-right text-sm font-semibold", row.commissionCents ? "text-gain" : "text-subtle")}>
                     {row.commissionCents ? format.currency(row.commissionCents) : text.noCommission}
                   </p>
+                  {/* Only current partners; the own investment's commission is agreed with the team. */}
+                  {!row.isSelf && current.has(row.clientAccountId) ? <RemovePartnerButton clientAccountId={row.clientAccountId} name={label} /> : null}
                 </li>
               );
             })}

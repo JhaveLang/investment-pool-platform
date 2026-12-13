@@ -325,7 +325,8 @@ export async function sendInvitationTo(actor: Actor & { userId: string }): Promi
 
 /**
  * The password list the owner asked for (download on the Anleger page, list under Online-Zugang): every active investor's
- * name, ID and first password while it is stored, i.e. until the first sign-in. Each view or download is recorded.
+ * name, ID and admin-issued password while it is stored, i.e. until they sign in with it or change it. Each view or
+ * download is recorded.
  */
 export async function listAccessPasswords(actor: Actor, download?: "csv" | "txt"): Promise<{ rows: AccessListRow[]; keyConfigured: boolean }> {
   const keys = starterKeys();
@@ -333,7 +334,9 @@ export async function listAccessPasswords(actor: Actor, download?: "csv" | "txt"
     investorCode: row.investorCode ?? "",
     fullName: row.fullName,
     signedIn: row.lastLoginAt !== null,
-    password: row.ciphertext && row.passwordHash && !row.lastLoginAt
+    // A stored password is always the current one: the database deletes it on every sign-in, password change or
+    // deactivation, and it only decrypts against the current hash. So one issued after an earlier sign-in shows too.
+    password: row.ciphertext && row.passwordHash
       ? readStarter({ userId: row.userId, passwordHash: row.passwordHash }, row.ciphertext, keys)
       : null,
   }));

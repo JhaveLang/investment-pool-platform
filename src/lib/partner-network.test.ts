@@ -20,6 +20,8 @@ describe("buildPartnerTree", () => {
     expect(tree[0]).toMatchObject({ code: "DIRK", balanceCents: 500_00, commissionCents: 15_50, isSelf: false });
     expect(tree[0].children[0]).toMatchObject({ code: "RUEDIGER", commissionCents: 1_00 });
     expect(tree[0].children[0].children[0]).toMatchObject({ code: "MICHAEL", commissionCents: 0, children: [] });
+    // Each row names the link it shows, so it can be removed: Michael is Rüdiger's partner.
+    expect(tree[0].children[0].children[0]).toMatchObject({ accountId: "michael", partnerAccountId: "ruediger" });
     expect(countPartners(tree)).toBe(3);
   });
 

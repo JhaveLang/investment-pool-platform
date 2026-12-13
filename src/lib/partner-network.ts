@@ -16,6 +16,9 @@ export type ClientCommission = { partnerAccountId: string; clientAccountId: stri
 /** One partner in the admin's partner window, with their own partners underneath. */
 export type PartnerTreeNode = {
   userId: string;
+  /** The partner link this row shows: this account is the client of `partnerAccountId` (the row above). */
+  accountId: string;
+  partnerAccountId: string;
   name: string;
   code: string | null;
   balanceCents: number;
@@ -56,6 +59,8 @@ export function buildPartnerTree(
       if (!isSelf) visited.add(client.accountId);
       return [{
         userId: client.userId,
+        accountId: client.accountId,
+        partnerAccountId,
         name: client.name,
         code: client.code,
         balanceCents: client.balanceCents,

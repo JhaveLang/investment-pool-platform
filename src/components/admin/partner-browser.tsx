@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, useTransition } from "react";
+import { removePartnerLinkAction } from "@/actions/investor-options";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { showToast } from "@/components/ui/toaster";
 import { inputStyles } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
 import { ListPager } from "@/components/ui/list-pager";
@@ -21,8 +24,48 @@ function flatten(nodes: readonly PartnerTreeNode[], parentName: string | null = 
   return nodes.flatMap((node) => [{ node, parentName }, ...flatten(node.children, node.name)]);
 }
 
-/** One partner: badge, name and ID (to their detail page), balance and commission; their own partners open below. */
-function PartnerRow({ node, parentName }: { node: PartnerTreeNode; parentName: string | null }) {
+/** "Entfernen" on a row: ends the link between this partner and the investor above them, after a confirmation. */
+function RemoveLink({ node, partnerName }: { node: PartnerTreeNode; partnerName: string }) {
+  const text = useMessages().investorOptions;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [pending, startTransition] = useTransition();
+  const remove = () => {
+    dialogRef.current?.close();
+    startTransition(async () => {
+      const state = await removePartnerLinkAction(node.accountId, node.partnerAccountId);
+      if (state.status !== "idle") showToast({ tone: state.status === "success" ? "success" : "warning", message: state.message });
+    });
+  };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => dialogRef.current?.showModal()}
+        disabled={pending}
+        aria-label={text.partnerRemove(node.name)}
+        title={text.partnerRemove(node.name)}
+        className={buttonStyles({ variant: "danger", size: "iconSm" })}
+      >
+        <Icon name="close" className="size-3.5" />
+      </button>
+      <ConfirmDialog
+        dialogRef={dialogRef}
+        title={node.isSelf ? text.partnerRemoveSelfTitle(node.name) : text.partnerRemoveTitle(node.name, partnerName)}
+        confirmLabel={text.partnerRemoveConfirm}
+        cancelLabel={text.partnerRemoveCancel}
+        onConfirm={remove}
+      >
+        {text.partnerRemoveBody(partnerName)}
+      </ConfirmDialog>
+    </>
+  );
+}
+
+/**
+ * One partner: badge, name and ID (to their detail page), balance and commission, and "Entfernen"; their own partners
+ * open below. `partnerName` is the investor this row is a partner of (for the confirmation).
+ */
+function PartnerRow({ node, parentName, partnerName }: { node: PartnerTreeNode; parentName: string | null; partnerName: string }) {
   const text = useMessages().investorOptions;
   const format = useFormatter();
   const [open, setOpen] = useState(false);
@@ -56,6 +99,7 @@ function PartnerRow({ node, parentName }: { node: PartnerTreeNode; parentName: s
           </p>
           <p className="text-[11px] text-muted">{text.partnerCommission}</p>
         </div>
+        <RemoveLink node={node} partnerName={partnerName} />
       </div>
       {childCount > 0 ? (
         <button
@@ -70,7 +114,7 @@ function PartnerRow({ node, parentName }: { node: PartnerTreeNode; parentName: s
       ) : null}
       {open ? (
         <ul className="mb-1 ml-6 flex flex-col gap-0.5 border-l border-line pl-2">
-          {node.children.map((child) => <PartnerRow key={child.userId} node={child} parentName={null} />)}
+          {node.children.map((child) => <PartnerRow key={child.userId} node={child} parentName={null} partnerName={node.name} />)}
         </ul>
       ) : null}
     </li>
@@ -81,7 +125,7 @@ function PartnerRow({ node, parentName }: { node: PartnerTreeNode; parentName: s
  * The partners window: search by name or ID across every level, then the partners a page at a time, each with balance
  * and the commission they earned, and their own partners to open underneath.
  */
-export function PartnerBrowser({ tree, emptyText }: { tree: PartnerTreeNode[]; emptyText: string }) {
+export function PartnerBrowser({ tree, emptyText, investorName }: { tree: PartnerTreeNode[]; emptyText: string; investorName: string }) {
   const text = useMessages().investorOptions;
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -112,7 +156,9 @@ export function PartnerBrowser({ tree, emptyText }: { tree: PartnerTreeNode[]; e
         <p className="py-8 text-center text-sm text-muted">{text.partnerSearchEmpty}</p>
       ) : (
         <ul className="-mx-2 mt-3 flex flex-col gap-0.5">
-          {shown.map(({ node, parentName }) => <PartnerRow key={node.userId} node={node} parentName={parentName} />)}
+          {shown.map(({ node, parentName }) => (
+            <PartnerRow key={node.userId} node={node} parentName={parentName} partnerName={parentName ?? investorName} />
+          ))}
         </ul>
       )}
       <ListPager page={current} pageSize={PAGE_SIZE} totalCount={matches.length} onPage={setPage} />
@@ -135,7 +181,7 @@ export function PartnersWindow({ investorName, investorCode, tree }: { investorN
       triggerLabel={title}
       triggerClassName={buttonStyles({ variant: "secondary", size: "sm" })}
     >
-      {() => <PartnerBrowser tree={tree} emptyText={text.noDirectClients} />}
+      {() => <PartnerBrowser tree={tree} emptyText={text.noDirectClients} investorName={investorName} />}
     </Popup>
   );
 }
