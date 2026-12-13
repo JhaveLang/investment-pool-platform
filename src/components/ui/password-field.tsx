@@ -6,16 +6,19 @@ import { buttonStyles } from "./button";
 import { FormField } from "./form-field";
 import { Icon } from "./icon";
 
-type PasswordFieldProps = Omit<ComponentProps<typeof FormField>, "type" | "trailing" | "ref">;
+type PasswordFieldProps = Omit<ComponentProps<typeof FormField>, "type" | "trailing" | "ref"> & {
+  /** Start shown, e.g. for a suggested password the admin passes on. */
+  defaultVisible?: boolean;
+};
 
 /**
  * A `FormField` for passwords with an eye button that shows and hides what was typed. Submitting hides it again, so
  * the browser treats it as a password and never remembers it as ordinary text.
  */
-export function PasswordField(props: PasswordFieldProps) {
+export function PasswordField({ defaultVisible = false, ...props }: PasswordFieldProps) {
   const text = useMessages().common;
   const inputRef = useRef<HTMLInputElement>(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(defaultVisible);
   const label = visible ? text.hidePassword : text.showPassword;
 
   useEffect(() => {

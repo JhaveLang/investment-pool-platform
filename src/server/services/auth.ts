@@ -56,6 +56,13 @@ async function nextSequentialCode(tx: DbTransaction): Promise<string> {
   return nextInvestorCode(issued.map((row) => row.code));
 }
 
+/** The ID the next new account would get, without reserving it (for the "Neuer Anleger" form's password suggestion). */
+export async function peekNextInvestorCode(): Promise<string> {
+  const issued = await getDb().select({ code: users.investorCode }).from(users)
+    .where(sql`${users.investorCode} ~ ${SEQUENTIAL_CODE_SQL_PATTERN}`);
+  return nextInvestorCode(issued.map((row) => row.code));
+}
+
 /** `generateCode` replaces the sequence in tests. */
 async function insertInvestor(tx: DbTransaction, input: InvestorIdentity, generateCode?: () => string): Promise<SessionUser> {
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {

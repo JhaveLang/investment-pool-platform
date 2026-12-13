@@ -28,7 +28,9 @@ import {
   updateInvestorProfile,
   type UpdateInvestorCodesResult,
 } from "@/server/services/account";
-import { createInvestor } from "@/server/services/auth";
+import { createInvestor, peekNextInvestorCode } from "@/server/services/auth";
+import { nextRunningNumber } from "@/server/services/investor-starters";
+import { getDb } from "@/server/db/client";
 
 /** Lets the signed-in user change their own password; every other session is ended. Never echoes passwords. */
 export async function changePasswordAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
@@ -78,6 +80,19 @@ function takenFieldError(error: unknown, messages: Messages): FieldErrors | null
     return { investorCode: messages.domainErrors.INVESTOR_CODE_TAKEN };
   }
   return null;
+}
+
+/**
+ * The "Neuer Anleger" form's password suggestion (team pattern: investor ID + running number): the ID the account will
+ * get when the ID field stays empty, and a running number that is never handed out twice.
+ */
+export async function suggestNewInvestorPasswordAction(): Promise<{ investorCode: string; runningNumber: number }> {
+  await requireAdmin();
+  const [investorCode, runningNumber] = await Promise.all([
+    peekNextInvestorCode(),
+    getDb().transaction((tx) => nextRunningNumber(tx)),
+  ]);
+  return { investorCode, runningNumber };
 }
 
 /** Admin creates an investor with a starting password and an optional referrer, then opens their profile. */
