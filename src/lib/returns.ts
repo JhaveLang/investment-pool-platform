@@ -92,6 +92,76 @@ export function sumCapitalDays(
   return capitalDays;
 }
 
+/**
+ * A change of capital for the owner's month formula (`kontenMonthReturn`): it earns from `effectiveOn`. `carriedOver` marks
+ * money that came in before the month but starts earning during it (a deposit whose 7 days run into the month).
+ */
+export type KontenCapitalChange = CapitalChange & { carriedOver: boolean };
+
+/** The owner's Konten page treats every month as 31 days for the part of a month that new money earns. */
+export const KONTEN_MONTH_DAYS = 31;
+
+const dayOfMonth = (date: IsoDate) => Number(date.slice(8, 10));
+
+/**
+ * The month's return the way the owner's Konten page computed it (reverse-engineered from his own figures in
+ * December 2026; tests and docs/superpowers/specs/2026-12-14-konten-return-method.md):
+ * - capital earning from the 1st gets the full monthly rate;
+ * - new money that starts earning during the month (a deposit 7 days after receipt, a Fixed Income maturity, an incoming
+ *   transfer) earns (31 − start day) of 31 parts, at most to the month's end: a deposit received on the 20th of November
+ *   starts on the 27th and earns 4/31 of the month;
+ * - a deposit from the previous month whose 7 days run into this month is part of the month's capital but misses the
+ *   days before its start: (start day − 1) of 31 parts;
+ * - money going out during the month still earns this month (its change takes effect on the 1st of the next month,
+ *   see `accrualStart`);
+ * - every part is rounded to the cent on its own, as the page did.
+ * Paused days (a deactivated investor) earn nothing.
+ */
+export function kontenMonthReturn(
+  changes: readonly KontenCapitalChange[],
+  periodStart: IsoDate,
+  periodEnd: IsoDate,
+  ratePpm: number,
+  paused: readonly PausedRange[] = [],
+): PeriodReturn {
+  const monthDays = daysBetween(periodStart, periodEnd) + 1;
+  const rate = BigInt(ratePpm);
+  const partDays = BigInt(KONTEN_MONTH_DAYS);
+  const activeDays = monthDays - pausedDaysBetween(periodStart, periodEnd, paused);
+  let baseCents = 0;
+  let returnCents = ZERO;
+  let capitalParts = ZERO; // capital × earning parts, over 31 × monthDays, for the average shown to admins
+  for (const change of changes) {
+    if (change.effectiveOn > periodEnd || change.amountCents === 0) continue;
+    const amount = BigInt(change.amountCents);
+    if (change.effectiveOn <= periodStart) {
+      baseCents += change.amountCents;
+      continue;
+    }
+    const start = dayOfMonth(change.effectiveOn);
+    if (change.carriedOver) {
+      // Part of the month's capital, but the days before its start earn nothing.
+      baseCents += change.amountCents;
+      const missed = start - 1 - pausedDaysBetween(periodStart, addDays(change.effectiveOn, -1), paused);
+      returnCents -= divideRounded(amount * rate * BigInt(missed), partDays * PPM_PER_UNIT);
+      capitalParts -= amount * BigInt(missed) * BigInt(monthDays);
+      continue;
+    }
+    const days = Math.min(KONTEN_MONTH_DAYS - start, monthDays - start + 1)
+      - pausedDaysBetween(addDays(change.effectiveOn, 1), periodEnd, paused);
+    if (days <= 0) continue;
+    returnCents += divideRounded(amount * rate * BigInt(days), partDays * PPM_PER_UNIT);
+    capitalParts += amount * BigInt(days) * BigInt(monthDays);
+  }
+  const base = BigInt(baseCents);
+  returnCents += divideRounded(base * rate * BigInt(activeDays), BigInt(monthDays) * PPM_PER_UNIT);
+  capitalParts += base * BigInt(activeDays) * partDays;
+  return {
+    averageCapitalCents: Number(divideRounded(capitalParts, partDays * BigInt(monthDays))),
+    returnCents: Number(returnCents),
+  };
+}
+
 /** Divides and rounds half away from zero, in BigInt so large balances never lose precision. */
 function divideRounded(numerator: bigint, denominator: bigint): bigint {
   const sign = numerator < ZERO ? -ONE : ONE;

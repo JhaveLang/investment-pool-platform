@@ -1,8 +1,8 @@
 import "server-only";
 import { asc, eq, inArray, sql } from "drizzle-orm";
-import { daysInMonth, firstDayOfMonth, lastDayOfMonth, todayIsoDate, type IsoMonth } from "@/lib/calendar";
+import { firstDayOfMonth, lastDayOfMonth, todayIsoDate, type IsoMonth } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
-import { calculatePeriodReturn, pausedDaysBetween, sumCapitalDays, type CapitalChange } from "@/lib/returns";
+import { kontenMonthReturn, pausedDaysBetween, type KontenCapitalChange } from "@/lib/returns";
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { accounts, returnPeriods, users, type ReturnPeriod } from "@/server/db/schema";
 import {
@@ -68,8 +68,8 @@ async function assertBookable(executor: DbExecutor, month: IsoMonth): Promise<vo
 }
 
 /**
- * Applies the monthly rate to every account's day-weighted capital (see `src/lib/returns.ts`). Days on which an
- * investor was deactivated count for neither return nor loss.
+ * Applies the monthly rate to every account the way the owner's Konten page did (`kontenMonthReturn` in
+ * `src/lib/returns.ts`). Days on which an investor was deactivated count for neither return nor loss.
  */
 async function calculateMonthlyReturn(
   executor: DbExecutor,
@@ -80,7 +80,7 @@ async function calculateMonthlyReturn(
   const periodEnd = lastDayOfMonth(month);
   const changes = await loadCapitalChanges(executor, periodStart, periodEnd);
 
-  const changesByAccount = new Map<string, CapitalChange[]>();
+  const changesByAccount = new Map<string, KontenCapitalChange[]>();
   for (const { accountId, ...change } of changes) {
     const accountChanges = changesByAccount.get(accountId) ?? [];
     accountChanges.push(change);
@@ -119,8 +119,8 @@ async function calculateMonthlyReturn(
   const rows: MonthlyReturnRow[] = [];
   for (const account of accountRows) {
     const paused = pausedByAccount.get(account.accountId) ?? [];
-    const capitalDays = sumCapitalDays(changesByAccount.get(account.accountId) ?? [], periodStart, periodEnd, paused);
-    const { averageCapitalCents, returnCents } = calculatePeriodReturn(capitalDays, ratePpm, daysInMonth(month));
+    // The owner's Konten formula: full rate on the month's capital, (31 − start day)/31 for money that comes in.
+    const { averageCapitalCents, returnCents } = kontenMonthReturn(changesByAccount.get(account.accountId) ?? [], periodStart, periodEnd, ratePpm, paused);
     if (averageCapitalCents === 0) {
       continue;
     }

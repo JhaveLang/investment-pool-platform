@@ -70,6 +70,7 @@ export type AuditAction =
   | "invitation.credentials_created"
   | "invitation.sent"
   | "invitation.exported"
+  | "invitation.passwords_viewed"
   | "email_template.created"
   | "email_template.updated"
   | "email_template.activated"
@@ -707,9 +708,10 @@ export const ledgerEntries = pgTable(
       sql`num_nonnulls(${table.depositId}, ${table.withdrawalId}, ${table.returnPeriodId}, ${table.promoBookingId}, ${table.transferId}, ${table.rewardEntryId}, ${table.openingBalanceId}) = case when ${table.entryType}::text = 'commission_correction' then 0 else 1 end`,
     ),
     uniqueIndex("ledger_commission_once").on(table.rewardEntryId),
-    /** An opening balance is booked exactly once. */
-    // The balance itself is booked once; later corrections of it (e.g. a missed 2 % bank fee) are negative lines on it.
-    uniqueIndex("ledger_opening_balance_once").on(table.openingBalanceId).where(sql`${table.amountCents} > 0`),
+    // An opening balance is booked once per account (`opening_balances` is unique per account). Corrections of it are
+    // further lines on it, in either direction (a missed 2 % bank fee, the owner's November method), so they count from
+    // its balance date.
+    index("ledger_entries_opening_balance_idx").on(table.openingBalanceId),
     uniqueIndex("ledger_transfer_once").on(table.transferId, table.entryType),
     index("ledger_entries_account_created_idx").on(table.accountId, table.createdAt, table.id),
     /** Each account receives at most one return per booked month. */

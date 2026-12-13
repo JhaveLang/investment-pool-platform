@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import type { AccessListRow } from "@/lib/access-list";
 import { buildCsv } from "@/lib/csv";
 import { renderTemplate, templateProblems } from "@/lib/email-template";
 import { INVITATION_DAILY_LIMIT } from "@/lib/invitation-mail";
@@ -320,6 +321,27 @@ export async function sendInvitationTo(actor: Actor & { userId: string }): Promi
       .where(eq(investorInvitations.userId, actor.userId));
   });
   await deliverOne({ ...row, ciphertext: row.ciphertext }, setup, actor, template, false);
+}
+
+/**
+ * The password list the owner asked for (Admin → Online-Zugang → Passwortliste): every active investor's name, ID and
+ * first password while it is stored, i.e. until the first sign-in. Each view is recorded, like the CSV export.
+ */
+export async function listAccessPasswords(actor: Actor): Promise<{ rows: AccessListRow[]; keyConfigured: boolean }> {
+  const keys = starterKeys();
+  const rows = (await loadRows()).map((row) => ({
+    investorCode: row.investorCode ?? "",
+    fullName: row.fullName,
+    signedIn: row.lastLoginAt !== null,
+    password: row.ciphertext && row.passwordHash && !row.lastLoginAt
+      ? readStarter({ userId: row.userId, passwordHash: row.passwordHash }, row.ciphertext, keys)
+      : null,
+  }));
+  await recordAudit(getDb(), {
+    actorUserId: actor.adminId, action: "invitation.passwords_viewed", entityType: "user",
+    metadata: { count: rows.length, withPassword: rows.filter((row) => row.password).length }, ipAddress: actor.ipAddress,
+  });
+  return { rows, keyConfigured: Boolean(keys.current || keys.original) };
 }
 
 /** The list for the team: every active investor with ID, name, email, first password (until first sign-in) and status. */

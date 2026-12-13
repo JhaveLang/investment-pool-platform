@@ -108,6 +108,11 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
               <Icon name="send" className="size-4" />
               {messages.invitations.open}
             </Link>
+            {/* Not prefetched: opening the list decrypts the passwords and is recorded. */}
+            <Link href="/admin/investors/access/passwords" prefetch={false} className={buttonStyles({ variant: "secondary" })}>
+              <Icon name="lock" className="size-4" />
+              {messages.invitations.passwordList.title}
+            </Link>
             <CreateInvestorButton initiallyOpen={firstParam(params.new) === "1"} />
           </>
         }

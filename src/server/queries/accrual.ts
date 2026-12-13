@@ -4,7 +4,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { IsoDate } from "@/lib/calendar";
 import { APP_TIME_ZONE } from "@/lib/format";
 import { MIN_STANDARD_POOL_BALANCE_CENTS } from "@/lib/promo";
-import { ACCRUAL_DELAY_DAYS, MINIMUM_TERM_DAYS, type CapitalChange, type PausedRange } from "@/lib/returns";
+import { ACCRUAL_DELAY_DAYS, MINIMUM_TERM_DAYS, type KontenCapitalChange, type PausedRange } from "@/lib/returns";
 import type { DbExecutor } from "@/server/db/client";
 import { openingBalances, accounts, auditLogs, deposits, ledgerEntries, promoBookings, returnPeriods, withdrawals } from "@/server/db/schema";
 
@@ -20,29 +20,42 @@ export function berlinDate(column: AnyPgColumn): SQL<string> {
 export const depositValueDate = sql<string>`coalesce(${deposits.receivedOn}, ${berlinDate(deposits.createdAt)})`;
 
 /**
- * First day on which a ledger entry changes the earning capital. Fees and reversals share the
- * day of their deposit or withdrawal, so a cancelled deposit or rejected withdrawal nets to
- * zero. A month's return earns from the first day of the following month (compounding). A partner commission earns
- * from the first day of the month it is paid in (November's, booked in early December, from 1 December), as the team
- * counted it; a correction of it likewise. An opening balance carried over from the Konten page earns from its balance date.
- * Needs the ledger joined with deposits, withdrawals and return periods.
+ * First day on which a ledger entry changes the earning capital, following the owner's Konten page (reverse-engineered
+ * from his figures, December 2026; see `kontenMonthReturn`):
+ * - money going out (payouts with their fee and refund, transfers to another investor) still earns the month it leaves
+ *   in and leaves the capital on the 1st of the next month, so a payout never reduces that month's return;
+ * - a deposit earns from 7 days after receipt; a Fixed Income maturity (principal and return) and an incoming transfer
+ *   from their day; a deposit straight into a Fixed Income from its maturity;
+ * - a month's return earns from the 1st of the following month (compounding), partner commission from the 1st of the
+ *   month it is paid in (November's, booked in early December, from 1 December), as is a correction of it;
+ * - an opening balance carried over from the Konten page earns from its balance date;
+ * - a move into a Fixed Income leaves the capital on the day it is processed (the page shows no such case).
+ * Fees and reversals share the day of their deposit or withdrawal, so a cancelled deposit or rejected withdrawal nets
+ * to zero. Needs the ledger joined with deposits, withdrawals, return periods, promo bookings and opening balances.
  */
+const nextMonthOf = (day: SQL<string>) => sql<string>`(date_trunc('month', ${day}::timestamp) + interval '1 month')::date`;
 const accrualStart = sql<string>`case
+  when ${ledgerEntries.entryType} in ('withdrawal', 'withdrawal_fee', 'withdrawal_reversal') then ${nextMonthOf(berlinDate(withdrawals.createdAt))}
+  when ${ledgerEntries.entryType} = 'transfer_out' then ${nextMonthOf(berlinDate(ledgerEntries.createdAt))}
   when ${ledgerEntries.transferId} is not null then ${berlinDate(ledgerEntries.createdAt)}
   when ${ledgerEntries.openingBalanceId} is not null then ${openingBalances.balanceDate}
   when ${ledgerEntries.entryType} in ('partner_commission', 'commission_correction') then date_trunc('month', ${berlinDate(ledgerEntries.createdAt)}::timestamp)
-  when ${ledgerEntries.entryType} in ('promo_return', 'promo_principal_return') then date_trunc('month', ${berlinDate(ledgerEntries.createdAt)}::timestamp) + interval '1 month'
+  when ${ledgerEntries.entryType} in ('promo_return', 'promo_principal_return') then ${berlinDate(ledgerEntries.createdAt)}
   when ${ledgerEntries.entryType} = 'promo_transfer' then ${berlinDate(promoBookings.processedAt)}
   when ${ledgerEntries.returnPeriodId} is not null then (${returnPeriods.periodStart} + interval '1 month')::date
-  when ${deposits.promoTermMonths} is not null then (${depositValueDate} + (${deposits.promoTermMonths} || ' months')::interval)::date + ${sql.raw(String(ACCRUAL_DELAY_DAYS))}
+  when ${deposits.promoTermMonths} is not null then (${depositValueDate} + (${deposits.promoTermMonths} || ' months')::interval)::date
   when ${ledgerEntries.depositId} is not null then ${depositValueDate} + ${sql.raw(String(ACCRUAL_DELAY_DAYS))}
   else ${berlinDate(withdrawals.createdAt)}
 end`;
 
+/** A deposit received before the month whose 7 days run into it: it misses the month's first days (`kontenMonthReturn`). */
+const carriedOverDeposit = (periodStart: IsoDate) => sql<boolean>`(${ledgerEntries.depositId} is not null and ${deposits.promoTermMonths} is null
+  and ${depositValueDate} < ${periodStart}::date and ${accrualStart} > ${periodStart}::date)`;
+
 /** Requested but not yet approved, under the approval rule (older requests were debited when they were made). */
 const undebitedPendingWithdrawal = and(eq(withdrawals.status, "pending"), isNull(withdrawals.debitedAt));
 
-export type AccountCapitalChange = CapitalChange & { accountId: string };
+export type AccountCapitalChange = KontenCapitalChange & { accountId: string };
 
 /**
  * Every account's changes of earning capital up to `periodEnd`, summed per effective day.
@@ -59,6 +72,7 @@ export async function loadCapitalChanges(
     .select({
       accountId: ledgerEntries.accountId,
       effectiveOn: sql<string>`greatest(${accrualStart}, ${periodStart}::date)`.as("effective_on"),
+      carriedOver: sql<boolean>`${carriedOverDeposit(periodStart)}`.as("carried_over"),
       amountCents: ledgerEntries.amountCents,
     })
     .from(ledgerEntries)
@@ -74,20 +88,22 @@ export async function loadCapitalChanges(
     .select({
       accountId: entries.accountId,
       effectiveOn: sql<string>`to_char(${entries.effectiveOn}, 'YYYY-MM-DD')`,
+      carriedOver: entries.carriedOver,
       amountCents: sql<number>`sum(${entries.amountCents})`.mapWith(Number),
     })
     .from(entries)
-    .groupBy(entries.accountId, entries.effectiveOn);
+    .groupBy(entries.accountId, entries.effectiveOn, entries.carriedOver);
 
   const requestDay = berlinDate(withdrawals.createdAt);
   const pendingPayouts = await executor
     .select({
       accountId: withdrawals.accountId,
-      effectiveOn: sql<string>`to_char(greatest(${requestDay}, ${periodStart}::date), 'YYYY-MM-DD')`,
+      effectiveOn: sql<string>`to_char(greatest(${nextMonthOf(requestDay)}, ${periodStart}::date), 'YYYY-MM-DD')`,
+      carriedOver: sql<boolean>`false`,
       amountCents: sql<number>`-(${withdrawals.amountCents} + ${withdrawals.feeCents})`.mapWith(Number),
     })
     .from(withdrawals)
-    .where(and(undebitedPendingWithdrawal, sql`${requestDay} <= ${periodEnd}::date`));
+    .where(and(undebitedPendingWithdrawal, sql`${nextMonthOf(requestDay)} <= ${periodEnd}::date`));
 
   return [...ledgerChanges, ...pendingPayouts];
 }

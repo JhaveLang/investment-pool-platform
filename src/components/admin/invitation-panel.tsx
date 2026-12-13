@@ -175,10 +175,17 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
           <h2 className="font-display text-base font-semibold text-fg">{text.listTitle}</h2>
           <p className="text-sm leading-relaxed text-muted">{text.listText}</p>
           {/* A plain link: the file is a download, and a Link would prefetch it (and log an export). */}
-          <a href="/api/admin/invitations/export" download className={buttonStyles({ variant: "secondary", className: "mt-auto self-start" })}>
-            <Icon name="download" className="size-4" />
-            {text.download}
-          </a>
+          <div className="mt-auto flex flex-wrap gap-2">
+            <a href="/api/admin/invitations/export" download className={buttonStyles({ variant: "secondary" })}>
+              <Icon name="download" className="size-4" />
+              {text.download}
+            </a>
+            {/* Not prefetched: opening the list decrypts the passwords and is recorded. */}
+            <Link href="/admin/investors/access/passwords" prefetch={false} className={buttonStyles({ variant: "secondary" })}>
+              <Icon name="lock" className="size-4" />
+              {text.passwordList.open}
+            </Link>
+          </div>
         </Card>
         <Card className="flex flex-col gap-3 p-5">
           <h2 className="font-display text-base font-semibold text-fg">{text.sendTitle}</h2>

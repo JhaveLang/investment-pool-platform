@@ -8,6 +8,7 @@ import {
   pausedDaysBetween,
   sumCapitalDays,
   type CapitalChange,
+  kontenMonthReturn,
 } from "./returns";
 
 const NOVEMBER_START = "2026-11-01";
@@ -160,5 +161,46 @@ describe("deactivated investors (paused days)", () => {
     expect(
       sumCapitalDays(depositFrom15th, NOVEMBER_START, NOVEMBER_END, [{ from: "2026-11-10", until: "2026-11-20" }]),
     ).toBe(BigInt(100_000 * 11));
+  });
+});
+
+describe("kontenMonthReturn (the owner's Konten page formula)", () => {
+  const change = (effectiveOn: string, amountCents: number, carriedOver = false) => ({ effectiveOn, amountCents, carriedOver });
+
+  it("Pia K., November 2026: 2.851,72 × 4,66 % plus 980 € from the 27th for 4/31 of the month (132,89 + 5,89)", () => {
+    const result = kontenMonthReturn([change("2026-11-01", 285172), change("2026-11-27", 98000)], "2026-11-01", "2026-11-30", 46_600);
+    expect(result.returnCents).toBe(13289 + 589);
+  });
+
+  it("reproduces the page's October figures to the cent", () => {
+    const october = (changes: ReturnType<typeof change>[]) => kontenMonthReturn(changes, "2026-10-01", "2026-10-31", 47_000).returnCents;
+    // Fixed Income maturities count from their day: 17.10. → 14 days, 20.10. → 11 days.
+    expect(october([change("2026-10-01", 1837394), change("2026-10-17", 1501500)])).toBe(118229);
+    expect(october([change("2026-10-01", 154123), change("2026-10-20", 1274000)])).toBe(28491);
+    // A 700 € bank deposit on 19.10. (686 € after the 2 % fee) earns from the 26th: 5 days.
+    expect(october([change("2026-10-01", 341366), change("2026-10-26", 68600)])).toBe(16564);
+    // 1.000 € received 29.09. (980 € credited) is in the 1 October balance but earns only from 6.10.: 5 days missing.
+    expect(october([change("2026-10-01", 202074 - 98000), change("2026-10-06", 98000, true)])).toBe(8754);
+  });
+
+  it("gives the full month to capital from the 1st and nothing to money that starts on the 31st", () => {
+    expect(kontenMonthReturn([change("2026-12-01", 100000)], "2026-12-01", "2026-12-31", 40_000).returnCents).toBe(4000);
+    expect(kontenMonthReturn([change("2026-12-31", 100000)], "2026-12-01", "2026-12-31", 40_000).returnCents).toBe(0);
+  });
+
+  it("ignores changes that take effect after the month, such as a payout during it", () => {
+    const result = kontenMonthReturn([change("2026-12-01", 100000), change("2027-01-01", -50000)], "2026-12-01", "2026-12-31", 40_000);
+    expect(result.returnCents).toBe(4000);
+  });
+
+  it("never counts past the end of a short month", () => {
+    // start on 27 February: at most the 27th and 28th, not 31 − 27 = 4 days
+    expect(kontenMonthReturn([change("2027-02-27", 310000)], "2027-02-01", "2027-02-28", 10_000).returnCents).toBe(200);
+  });
+
+  it("books losses with the same formula and earns nothing in a fully paused month", () => {
+    expect(kontenMonthReturn([change("2026-12-01", 100000)], "2026-12-01", "2026-12-31", -20_000).returnCents).toBe(-2000);
+    const paused = [{ from: "2026-11-01", until: null }];
+    expect(kontenMonthReturn([change("2026-12-01", 100000)], "2026-12-01", "2026-12-31", 40_000, paused).returnCents).toBe(0);
   });
 });
