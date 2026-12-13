@@ -18,8 +18,7 @@ export async function removeOwnPartnerAction(clientAccountId: string): Promise<A
   try {
     const { accountId } = await getAccountBalance(user.id);
     await removePartner({ clientAccountId, partnerAccountId: accountId, actorUserId: user.id, by: "investor", allowSelf: false, ipAddress: await getClientIp() });
-    // The menu shows the tab only while there are partners or commission, so the layout is refreshed too.
-    revalidatePath("/", "layout");
+    revalidatePath("/partners");
     return successState(messages.partners.removed);
   } catch (error) {
     return toErrorState(error, messages);

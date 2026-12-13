@@ -18,3 +18,8 @@ export const PUBLIC_PAGES = [
 export const PRIVATE_PATHS = [
   "/dashboard", "/transactions", "/partners", "/deposit", "/withdraw", "/transfer", "/promos", "/profile", "/admin", "/api/",
 ] as const;
+
+/** The link an investor shares to bring in partners: registration with their ID filled in as the referral code. */
+export function referralLink(investorCode: string): string {
+  return `${SITE_ORIGIN}/register?ref=${encodeURIComponent(investorCode)}`;
+}

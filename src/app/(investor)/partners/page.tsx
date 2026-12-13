@@ -1,5 +1,6 @@
 import Link from "@/components/ui/navigation-link";
 import { Card } from "@/components/ui/card";
+import { ReferralInvite } from "@/components/partners/referral-invite";
 import { RemovePartnerButton } from "@/components/partners/remove-partner-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
@@ -49,6 +50,16 @@ export default async function PartnersPage({ searchParams }: PageProps<"/partner
   const ownFixedCents = partners.find((partner) => partner.accountId === accountId)?.fixedCommissionCents ?? null;
   const monthLabel = month ? format.month(month) : null;
   const carriedOver = month !== null && rows.length > 0 && rows.every((row) => row.returnCents === null);
+  const code = user.investorCode;
+
+  // Nothing yet (no partners, no commission): the page opens with the invitation and how it works.
+  if (partners.length === 0 && months.length === 0 && code) {
+    return (
+      <div className="flex flex-col gap-4 lg:gap-6">
+        <ReferralInvite code={code} opening />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
@@ -123,6 +134,7 @@ export default async function PartnersPage({ searchParams }: PageProps<"/partner
           <p>{text.privacy}</p>
         </div>
       </Card>
+      {code ? <ReferralInvite code={code} opening={false} /> : null}
     </div>
   );
 }

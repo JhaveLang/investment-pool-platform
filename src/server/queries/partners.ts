@@ -78,18 +78,6 @@ export async function listAccountNames(accountIds: readonly string[]): Promise<M
   return new Map(result.rows.map((row) => [row.account_id, row.name]));
 }
 
-/**
- * Whether the Partner menu entry shows: the investor has partners now (themself included), or commission that does not
- * net to zero. Someone whose wrongly booked commission was fully corrected away and who has no partners sees no entry.
- */
-export async function hasPartnerArea(userId: string): Promise<boolean> {
-  const result = await getDb().execute<{ yes: boolean }>(sql`
-    select exists (select 1 from referrals referral join accounts account on account.id = referral.partner_account_id where account.user_id = ${userId}::uuid)
-        or coalesce((select sum(entry.amount_cents) from ledger_entries entry join accounts account on account.id = entry.account_id
-                     where account.user_id = ${userId}::uuid and entry.entry_type in ('partner_commission', 'commission_correction')), 0) <> 0 as yes`);
-  return Boolean(result.rows[0]?.yes);
-}
-
 /** Every investor with balance and partner link, for the admin's partner windows (server side only). */
 export async function listPartnerNetwork(): Promise<NetworkInvestor[]> {
   const result = await getDb().execute<{ account_id: string; user_id: string; name: string; code: string | null; balance_cents: string; partner_account_id: string | null }>(sql`

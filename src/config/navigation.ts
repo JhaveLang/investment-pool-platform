@@ -23,13 +23,13 @@ export function isNavItemActive(item: NavItem, pathname: string): boolean {
   return [item.href, ...(item.alsoActiveOn ?? [])].some((prefix) => pathname.startsWith(prefix));
 }
 
-// Deposit and withdraw share one "Geld bewegen" entry; both pages switch between each other.
+// Deposit, withdraw and transfer share one "Geld bewegen" entry; the savings plan has its own (also a tab there).
 export const investorNavItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: "grid" },
-  { href: "/deposit", labelKey: "moveMoney", icon: "swap", alsoActiveOn: ["/withdraw", "/transfer", "/savings-plan"] },
+  { href: "/deposit", labelKey: "moveMoney", icon: "swap", alsoActiveOn: ["/withdraw", "/transfer"] },
+  { href: "/savings-plan", labelKey: "savingsPlan", icon: "clock" },
   { href: "/transactions", labelKey: "transactions", icon: "list" },
   { href: "/promos", labelKey: "promos", icon: "percent" },
-  // Shown only to investors with partners or commission (see the investor layout).
   { href: "/partners", labelKey: "partners", icon: "users" },
 ];
 

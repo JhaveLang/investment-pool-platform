@@ -13,6 +13,7 @@ import { Brand, BrandMark } from "./brand";
 import { LocaleSwitcher } from "./locale-switcher";
 import { MobileDock } from "./mobile-dock";
 import { NavLinks } from "./nav-links";
+import { ReferralCard } from "@/components/partners/referral-card";
 import { RulesCard } from "./rules-card";
 import { Avatar, UserChip } from "./user-chip";
 
@@ -58,6 +59,7 @@ export async function AppShell({ user, navItems, homeHref, topBarActions, childr
           <NavLinks items={navItems} />
         </div>
         <div className="flex flex-col gap-2 pt-6">
+          {!isAdmin && user.investorCode ? <ReferralCard code={user.investorCode} /> : null}
           <RulesCard role={user.role} />
           {logoutButton}
         </div>
