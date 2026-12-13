@@ -1,6 +1,7 @@
 import Form from "next/form";
 import Link from "@/components/ui/navigation-link";
 import { InvestorCodeEditor, InvestorCodeSaveBar } from "@/components/admin/investor-code-editor";
+import { CredentialsDownload } from "@/components/admin/credentials-download";
 import { CreateInvestorButton } from "@/components/admin/create-investor-button";
 import { InvestorTable } from "@/components/admin/investor-table";
 import { StatementExport } from "@/components/admin/statement-export";
@@ -108,11 +109,7 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
               <Icon name="send" className="size-4" />
               {messages.invitations.open}
             </Link>
-            {/* A plain link: the file is a download, and a Link would prefetch it (and record a download). */}
-            <a href="/api/admin/invitations/passwords" download className={buttonStyles({ variant: "secondary" })}>
-              <Icon name="download" className="size-4" />
-              {messages.invitations.passwordList.downloadButton}
-            </a>
+            <CredentialsDownload />
             <CreateInvestorButton initiallyOpen={firstParam(params.new) === "1"} />
           </>
         }

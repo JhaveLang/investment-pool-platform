@@ -8,7 +8,7 @@ import { Icon } from "@/components/ui/icon";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
 import { showToast } from "@/components/ui/toaster";
 import { useMessages } from "@/i18n/client";
-import { accessListLine, matchesAccessSearch, type AccessListRow } from "@/lib/access-list";
+import { accessListLine, accessListText, matchesAccessSearch, type AccessListRow } from "@/lib/access-list";
 import { cn } from "@/lib/cn";
 
 /**
@@ -33,8 +33,7 @@ export function PasswordList({ rows, fileName }: { rows: AccessListRow[]; fileNa
     }
   };
   const download = () => {
-    // With a byte order mark, so Windows editors read the dashes and umlauts as UTF-8.
-    const url = URL.createObjectURL(new Blob([`﻿${lines.join("\r\n")}\r\n`], { type: "text/plain;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([accessListText(shown, labels)], { type: "text/plain;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = fileName;

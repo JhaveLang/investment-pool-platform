@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessListLine, matchesAccessSearch } from "./access-list";
+import { accessListCsv, accessListLine, accessListText, matchesAccessSearch } from "./access-list";
 
 const labels = { password: "Password", signedIn: "already signed in, password no longer stored", none: "no password yet" };
 
@@ -31,5 +31,24 @@ describe("matchesAccessSearch", () => {
 
   it("never searches the password", () => {
     expect(matchesAccessSearch({ ...row, password: "SECRET123" }, "secret")).toBe(false);
+  });
+});
+
+describe("the downloads", () => {
+  const rows = [
+    { fullName: "Max Muster", investorCode: "96MM01", password: "96MM01002", signedIn: false },
+    { fullName: "Peter Client", investorCode: "96PK02", password: null, signedIn: true },
+  ];
+
+  it("writes the text file as one line per investor", () => {
+    expect(accessListText(rows, labels)).toBe(
+      "\uFEFFMax Muster – 96MM01 – Password 96MM01002\r\nPeter Client – 96PK02 – already signed in, password no longer stored\r\n",
+    );
+  });
+
+  it("writes the CSV with name, ID and password for Excel", () => {
+    expect(accessListCsv(rows, labels, ["Name", "Investor ID", "Password"])).toBe(
+      "\uFEFFName;Investor ID;Password\r\nMax Muster;96MM01;96MM01002\r\nPeter Client;96PK02;already signed in, password no longer stored\r\n",
+    );
   });
 });

@@ -32,7 +32,7 @@ export default async function PasswordListPage() {
         }
       />
       {!list.keyConfigured ? <Alert tone="error" className="mb-6">{messages.invitations.errors.NO_KEY}</Alert> : null}
-      <PasswordList rows={list.rows} fileName={text.fileName(todayIsoDate())} />
+      <PasswordList rows={list.rows} fileName={text.fileName(todayIsoDate(), "txt")} />
     </>
   );
 }
