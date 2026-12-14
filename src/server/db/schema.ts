@@ -79,6 +79,7 @@ export type AuditAction =
   | "email_template.test_sent"
   | "deposit.reconciled"
   | "deposit.rejected"
+  | "deposit.value_date_corrected"
   | "withdrawal.requested"
   | "withdrawal.approved"
   | "withdrawal.rejected"

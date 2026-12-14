@@ -139,8 +139,9 @@ export function PartnerBrowser({ tree, emptyText, investorName }: { tree: Partne
   const current = Math.min(page, totalPages);
   const shown = matches.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
+  // Fills the window, so the paging stays at its bottom whether a page has one partner or eight.
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
       <div className="relative">
         <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" />
         <input
@@ -161,7 +162,9 @@ export function PartnerBrowser({ tree, emptyText, investorName }: { tree: Partne
           ))}
         </ul>
       )}
-      <ListPager page={current} pageSize={PAGE_SIZE} totalCount={matches.length} onPage={setPage} />
+      <div className="mt-auto">
+        <ListPager page={current} pageSize={PAGE_SIZE} totalCount={matches.length} onPage={setPage} />
+      </div>
     </div>
   );
 }

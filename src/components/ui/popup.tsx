@@ -131,7 +131,8 @@ export function Popup({
         className={cn(
           "m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-[1.25rem] outline-none border border-line bg-surface text-left whitespace-normal text-fg shadow-[0_32px_72px_-18px_rgba(53,12,68,0.38),0_2px_6px_rgba(53,12,68,0.06)] backdrop:backdrop-blur-[3px]",
           sizeStyles[size],
-          fixedHeight && "h-[min(56rem,calc(100dvh-2rem))]",
+          // A fixed-height window is a column, so its content can fill it and keep e.g. paging at the bottom.
+          fixedHeight && "h-[min(56rem,calc(100dvh-2rem))] open:flex open:flex-col",
           motionStyles,
         )}
       >
@@ -156,7 +157,7 @@ export function Popup({
         {description ? (
           <p className="border-b border-line bg-raised px-5 pb-4 text-sm leading-relaxed text-pretty text-muted sm:px-6">{description}</p>
         ) : null}
-        <div key={openDialog?.version} className="px-5 py-5 sm:px-6">
+        <div key={openDialog?.version} className={cn("px-5 py-5 sm:px-6", fixedHeight && "flex flex-1 flex-col")}>
           {aside ? <div className="mb-4 rounded-xl border border-line bg-raised px-4 py-3 text-right sm:hidden">{aside}</div> : null}
           {lazy ? (openDialog && children(() => openDialog.dialog.close())) : children}
         </div>

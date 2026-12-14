@@ -1,4 +1,5 @@
 import { ledgerWalletType, paymentLabel } from "@/lib/payment-rails";
+import { formatIsoDate } from "@/lib/format";
 import { InvestorCode } from "@/components/admin/investor-code";
 import { EntryStatusBadge } from "@/components/status-badges";
 import { SignedAmount } from "@/components/ui/amount";
@@ -53,6 +54,9 @@ type TransactionTableProps = {
 export async function TransactionTable({ entries, showInvestor = false }: TransactionTableProps) {
   const { messages, format } = await getI18n();
   const text = messages.transactions;
+  // The real date leads; the booking time follows, with its date when the team booked the entry on a later day.
+  const bookedLabel = (entry: LedgerRow) =>
+    formatIsoDate(entry.createdAt) === entry.valueDate ? format.time(entry.createdAt) : text.bookedOn(format.dateTime(entry.createdAt));
   const detailOf = (entry: LedgerRow) => (
     <>
       {paymentLabel(messages.paymentMethods, ledgerWalletType(entry.entryType, entry.method), entry.asset)}
@@ -73,7 +77,9 @@ export async function TransactionTable({ entries, showInvestor = false }: Transa
                     {messages.entryTypes[entry.entryType]}
                   </p>
                   <p className="truncate text-xs text-muted">{detailOf(entry)}</p>
-                  <p className="mt-0.5 text-xs text-subtle">{format.dateTime(entry.createdAt)}</p>
+                  <p className="mt-0.5 text-xs text-subtle">
+                    {format.calendarDate(entry.valueDate)} · {bookedLabel(entry)}
+                  </p>
                   <div className="mt-1.5">
                     <EntryStatusBadge entry={entry} />
                   </div>
@@ -120,8 +126,8 @@ export async function TransactionTable({ entries, showInvestor = false }: Transa
                   </div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap">
-                  <p className="text-fg">{format.date(entry.createdAt)}</p>
-                  <p className="amount text-xs text-subtle">{format.time(entry.createdAt)}</p>
+                  <p className="text-fg">{format.calendarDate(entry.valueDate)}</p>
+                  <p className="amount text-xs text-subtle">{bookedLabel(entry)}</p>
                 </TableCell>
                 <TableCell className="text-right">
                   <SignedAmount cents={entry.amountCents} />
