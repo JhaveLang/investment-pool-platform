@@ -20,6 +20,7 @@ const entryIcons: Record<LedgerEntryType, { icon: IconName; tile: string }> = {
   monthly_return: { icon: "trendingUp", tile: "bg-warn/10 text-warn" },
   promo_transfer: { icon: "arrowUpRight", tile: "bg-overlay text-muted" },
   promo_principal_return: { icon: "arrowDownLeft", tile: "bg-gain/10 text-gain" },
+  fix_pool_maturity: { icon: "percent", tile: "bg-gain/10 text-gain" },
   transfer_in: { icon: "arrowDownLeft", tile: "bg-gain/10 text-gain" },
   transfer_out: { icon: "arrowUpRight", tile: "bg-overlay text-muted" },
   partner_commission: { icon: "trendingUp", tile: "bg-gain/10 text-gain" },

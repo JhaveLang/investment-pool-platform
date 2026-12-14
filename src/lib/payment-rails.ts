@@ -43,6 +43,7 @@ export function ledgerWalletType(kind: LedgerEntryType, method: PaymentMethod | 
     case "transfer_in":
     case "transfer_out":
     case "opening_balance":
+    case "fix_pool_maturity":
       return "internal";
   }
 }

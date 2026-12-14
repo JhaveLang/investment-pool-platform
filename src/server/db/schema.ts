@@ -46,6 +46,8 @@ export const ledgerEntryTypeEnum = pgEnum("ledger_entry_type", [
   "opening_balance",
   /** A manual correction of partner commission already booked (± amount); carries no source, the audit log holds why. */
   "commission_correction",
+  /** A Fix-Pool run outside the platform ends and is paid into the account ("Ablauf Fix-Pool", `fixPoolMaturities`). */
+  "fix_pool_maturity",
 ]);
 
 export const paymentMethodEnum = pgEnum("payment_method", PAYMENT_METHODS);
@@ -92,6 +94,7 @@ export type AuditAction =
   | "payment_method.added"
   | "payment_method.removed"
   | "opening_balance.booked"
+  | "fix_pool_maturity.booked"
   | "pool.receiving_updated"
   | "deposit_account.added"
   | "deposit_account.updated"
@@ -300,6 +303,25 @@ export const openingBalances = pgTable("opening_balances", {
 }, (table) => [
   check("opening_balances_amount_positive", sql`${table.amountCents} > 0`),
   check("opening_balances_first_of_month", sql`extract(day from ${table.balanceDate}) = 1`),
+]);
+
+/**
+ * "Ablauf Fix-Pool": a Fix-Pool (Fixed Income) the owner ran outside the platform ends, and its payout is credited to
+ * the account. Only the payout is booked here (one ledger line, no fee). It earns from its maturity day, as on the
+ * owner's Konten page, e.g. 18.12. → 13/31 of December (`accrualStart` in src/server/queries/accrual.ts).
+ */
+export const fixPoolMaturities = pgTable("fix_pool_maturities", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id").notNull().references(() => accounts.id),
+  amountCents: cents("amount_cents").notNull(),
+  maturedOn: date("matured_on", { mode: "string" }).notNull(),
+  /** Where the figure comes from, e.g. the Konten note "+500 (18.12. Ablauf Fix-Pool)". */
+  note: varchar("note", { length: 300 }),
+  createdByUserId: uuid("created_by_user_id").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (table) => [
+  check("fix_pool_maturities_amount_positive", sql`${table.amountCents} > 0`),
+  index("fix_pool_maturities_account_idx").on(table.accountId),
 ]);
 
 /**
@@ -697,6 +719,7 @@ export const ledgerEntries = pgTable(
     transferId: uuid("transfer_id").references(() => transfers.id),
     rewardEntryId: bigint("reward_entry_id", { mode: "number" }).references((): AnyPgColumn => ledgerEntries.id),
     openingBalanceId: uuid("opening_balance_id").references(() => openingBalances.id),
+    fixPoolMaturityId: uuid("fix_pool_maturity_id").references(() => fixPoolMaturities.id),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
       .references(() => users.id),
@@ -708,9 +731,11 @@ export const ledgerEntries = pgTable(
     check(
       "ledger_entries_single_source",
       // A commission correction has no source row; every other entry has exactly one. (Text compare: see migration 0045.)
-      sql`num_nonnulls(${table.depositId}, ${table.withdrawalId}, ${table.returnPeriodId}, ${table.promoBookingId}, ${table.transferId}, ${table.rewardEntryId}, ${table.openingBalanceId}) = case when ${table.entryType}::text = 'commission_correction' then 0 else 1 end`,
+      sql`num_nonnulls(${table.depositId}, ${table.withdrawalId}, ${table.returnPeriodId}, ${table.promoBookingId}, ${table.transferId}, ${table.rewardEntryId}, ${table.openingBalanceId}, ${table.fixPoolMaturityId}) = case when ${table.entryType}::text = 'commission_correction' then 0 else 1 end`,
     ),
     uniqueIndex("ledger_commission_once").on(table.rewardEntryId),
+    /** A Fix-Pool maturity is credited exactly once. */
+    uniqueIndex("ledger_fix_pool_maturity_once").on(table.fixPoolMaturityId).where(sql`${table.fixPoolMaturityId} is not null`),
     // An opening balance is booked once per account (`opening_balances` is unique per account). Corrections of it are
     // further lines on it, in either direction (a missed 2 % bank fee, the owner's November method), so they count from
     // its balance date.

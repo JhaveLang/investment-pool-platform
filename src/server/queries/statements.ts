@@ -4,16 +4,17 @@ import type { IsoDate, IsoMonth } from "@/lib/calendar";
 import type { StatementPeriod } from "@/lib/statement-period";
 import type { FixedIncomeMovement, StatementEntry, StatementMovement } from "@/lib/statements";
 import { getDb, type DbExecutor } from "@/server/db/client";
-import { deposits, ledgerEntries, openingBalances, promoBookings, publishedAccountStatements, transfers, returnPeriods, withdrawals, type PublishedStatementMonth } from "@/server/db/schema";
+import { deposits, fixPoolMaturities, ledgerEntries, openingBalances, promoBookings, publishedAccountStatements, transfers, returnPeriods, withdrawals, type PublishedStatementMonth } from "@/server/db/schema";
 import { berlinDate, depositValueDate } from "./accrual";
 
 export type StatementData = { entries: StatementEntry[]; movements: StatementMovement[] };
 
-const isFixedIncome = inArray(ledgerEntries.entryType, ["promo_transfer", "promo_principal_return", "promo_return", "transfer_in", "transfer_out", "partner_commission", "commission_correction", "opening_balance"]);
+const isFixedIncome = inArray(ledgerEntries.entryType, ["promo_transfer", "promo_principal_return", "promo_return", "transfer_in", "transfer_out", "partner_commission", "commission_correction", "opening_balance", "fix_pool_maturity"]);
 // An opening balance belongs to the day before its balance date, so that month's opening equals it.
 const fixedIncomeDay = sql<string>`case when ${ledgerEntries.entryType} = 'promo_transfer'
   then ${berlinDate(promoBookings.processedAt)}
   when ${ledgerEntries.entryType} = 'opening_balance' then ${openingBalances.balanceDate} - 1
+  when ${ledgerEntries.entryType} = 'fix_pool_maturity' then ${fixPoolMaturities.maturedOn}
   else ${berlinDate(ledgerEntries.createdAt)} end`;
 const returnValueDate = sql<string>`(${returnPeriods.periodStart} + interval '1 month')::date`;
 const withdrawalDay = berlinDate(withdrawals.createdAt);
@@ -77,6 +78,7 @@ export async function loadStatementData(
       .leftJoin(transfers, eq(ledgerEntries.transferId, transfers.id))
       .leftJoin(promoBookings, eq(ledgerEntries.promoBookingId, promoBookings.id))
       .leftJoin(openingBalances, eq(ledgerEntries.openingBalanceId, openingBalances.id))
+      .leftJoin(fixPoolMaturities, eq(ledgerEntries.fixPoolMaturityId, fixPoolMaturities.id))
       .where(and(inArray(ledgerEntries.accountId, accountIds), sql`${entryValueDate} <= ${upTo}::date`))
       // By position: the value date contains a bound parameter (the time zone), so repeating the expression here
       // wouldn't match the selected one.

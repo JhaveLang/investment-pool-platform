@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { setInvestorPasswordAction, setInvestorStatusAction, updateInvestorAction } from "@/actions/account";
+import { FixPoolMaturityForm } from "@/components/admin/fix-pool-form";
 import { ReferralForm } from "@/components/admin/referral-form";
 import { getPartnerLink, listReferralCandidates, listReferredClients } from "@/server/queries/investor-options";
 import { DetailRow } from "@/components/account/detail-row";
@@ -90,6 +91,16 @@ export default async function AdminInvestorEditPage({ params }: PageProps<"/admi
               {clients.length > 0 && <div><h3 className="label-caps">{messages.investorOptions.clients}</h3>
                 <ul>{clients.map(client => <li key={client.code}>{client.code}</li>)}</ul>
               </div>}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader
+              title={messages.investorOptions.fixPool.title}
+              description={messages.investorOptions.fixPool.description}
+              icon="percent"
+            />
+            <CardContent>
+              <FixPoolMaturityForm userId={investor.id} />
             </CardContent>
           </Card>
           <Card>

@@ -12,6 +12,7 @@ const fixedIncomeEntries = {
     partner_commission: "Partner-Provision (PV)",
     commission_correction: "Partner-Provision",
     opening_balance: "Anfangssaldo (Konten)",
+    fix_pool_maturity: "Ablauf Fix-Pool",
 
   promo_transfer: "Übertrag in Festzinsanlage",
   promo_principal_return: "Festzins-Kapitalrückzahlung",
@@ -478,6 +479,24 @@ export const de = {
     partnerRemoveConfirm: "Partner entfernen",
     partnerRemoveCancel: "Abbrechen",
     partnerRemoved: "Der Partner wurde entfernt.",
+    fixPool: {
+      title: "Ablauf Fix-Pool buchen",
+      description: "Läuft ein Fix-Pool außerhalb des Systems ab, wird die Auszahlung hier gutgeschrieben: ohne Gebühr, mit Rendite ab dem Ablauftag. Der Anleger erhält keine E-Mail.",
+      date: "Ablaufdatum",
+      amount: "Betrag (€)",
+      amountHint: "Der Betrag, der dem Konto gutgeschrieben wird.",
+      note: "Notiz (optional)",
+      notePlaceholder: "z. B. Konten: +500 (18.12. Ablauf Fix-Pool)",
+      submit: "Ablauf buchen",
+      submitPending: "Wird gebucht …",
+      confirmTitle: "Ablauf Fix-Pool buchen?",
+      confirmBody: (amount: string, date: string) =>
+        `${amount} werden dem Konto mit Ablauf am ${date} gutgeschrieben, ohne Gebühr. Die Buchung lässt sich nicht löschen.`,
+      cancel: "Abbrechen",
+      booked: "Ablauf Fix-Pool gebucht.",
+      amountInvalid: "Bitte einen Betrag über 0 € eingeben.",
+      dateInvalid: "Bitte ein gültiges Datum eingeben.",
+    },
     networkSize: (count: number) => `${count} im gesamten Netzwerk`,
     searchInvestor: "Nach Anleger-ID oder Name suchen",
     noMatches: "Keine passenden Anleger gefunden.",
@@ -1297,6 +1316,7 @@ export const de = {
     "payment_method.added": "Auszahlungsmethode hinzugefügt",
     "payment_method.removed": "Auszahlungsmethode entfernt",
     "opening_balance.booked": "Anfangssaldo gebucht (Konten)",
+    "fix_pool_maturity.booked": "Ablauf Fix-Pool gebucht",
     "pool.receiving_updated": "Empfangskonten geändert",
     "deposit_account.added": "Empfangskonto hinzugefügt",
     "deposit_account.updated": "Empfangskonto geändert",
@@ -1772,6 +1792,7 @@ export const de = {
     MINIMUM_TERM:
       "Dieser Betrag übersteigt das jetzt auszahlbare Guthaben. Eingezahltes Kapital ist ab Zahlungseingang 60 Tage gebunden; Renditen können jederzeit ausgezahlt werden.",
     INVALID_RECEIPT_DATE: "Der Zahlungseingang muss zwischen dem Buchungstag der Einzahlung und heute liegen.",
+    INVALID_MATURITY_DATE: "Das Ablaufdatum muss zwischen dem Anfangssaldo (1. Dezember) und heute liegen.",
     PERIOD_NOT_ENDED: "Dieser Monat ist noch nicht abgeschlossen.",
     PERIOD_ALREADY_BOOKED: "Für diesen Monat wurde die Rendite bereits verbucht.",
     PERIOD_OUT_OF_ORDER:

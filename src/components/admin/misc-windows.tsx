@@ -62,6 +62,7 @@ const MOVEMENT_ICONS: Record<WindowMovement["kind"], IconName> = {
   promo_transfer: "percent",
   promo_principal_return: "percent",
   promo_return: "percent",
+  fix_pool_maturity: "percent",
   opening_balance: "wallet",
 };
 
@@ -109,6 +110,7 @@ const MOVEMENT_TAB: Record<WindowMovement["kind"], Exclude<MovementTab, "all">> 
   promo_transfer: "fixed",
   promo_principal_return: "fixed",
   promo_return: "fixed",
+  fix_pool_maturity: "fixed",
   opening_balance: "opening",
 };
 

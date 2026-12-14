@@ -9,6 +9,7 @@ import { berlinDate, depositValueDate } from "./accrual";
 import {
   accounts,
   deposits,
+  fixPoolMaturities,
   ledgerEntries,
   openingBalances,
   promoBookings,
@@ -41,13 +42,14 @@ const rewardDay = sql.raw(`case when r.opening_balance_id is not null then ob.ba
 
 /**
  * The day the money actually moved, shown in the bookings list (the booking time can be days later for entries the
- * team booked afterwards): a deposit and its fee on its receipt date, a payout on its request date, a carried-over
+ * team booked afterwards): a deposit and its fee on its receipt date, a Fix-Pool maturity on its maturity day, a payout on its request date, a carried-over
  * balance and its corrections on the balance date, a monthly return on its month's last day, partner commission (and
  * a correction of it) on the day of the return it was earned on. Needs the ledger joined with deposits, withdrawals,
  * return periods, promo bookings and opening balances.
  */
 export const entryRealDate = sql<string>`to_char(case
   when ${ledgerEntries.openingBalanceId} is not null then ${openingBalances.balanceDate}
+  when ${ledgerEntries.fixPoolMaturityId} is not null then ${fixPoolMaturities.maturedOn}
   when ${ledgerEntries.depositId} is not null then ${depositValueDate}
   when ${ledgerEntries.withdrawalId} is not null then ${berlinDate(withdrawals.createdAt)}
   when ${ledgerEntries.returnPeriodId} is not null then (${returnPeriods.periodStart} + interval '1 month' - interval '1 day')::date
@@ -180,6 +182,7 @@ export async function listLedgerEntries(options: ListLedgerOptions): Promise<Pag
       .leftJoin(transfers, eq(ledgerEntries.transferId, transfers.id))
       .leftJoin(promoBookings, eq(ledgerEntries.promoBookingId, promoBookings.id))
       .leftJoin(openingBalances, eq(ledgerEntries.openingBalanceId, openingBalances.id))
+      .leftJoin(fixPoolMaturities, eq(ledgerEntries.fixPoolMaturityId, fixPoolMaturities.id))
       .where(filter)
       .orderBy(direction(ledgerEntries.createdAt), direction(ledgerEntries.id))
       .limit(pageSize)
