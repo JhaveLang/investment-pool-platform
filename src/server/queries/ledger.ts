@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { PaymentMethod } from "@/lib/fees";
 import { ENTRY_GROUP_TYPES, type EntryGroup } from "@/lib/ledger-groups";
 import { DEFAULT_PAGE_SIZE, toPaginatedResult, type PaginatedResult } from "@/lib/pagination";
@@ -63,13 +63,16 @@ export const entryRealDate = sql<string>`to_char(case
 end, 'YYYY-MM-DD')`;
 
 /**
- * Partner commission is listed as its final amount (the user's decision, 14.12.2026). A correction is folded into the
- * commission line it corrects in the same account. Lines that end at 0 (commission moved to another partner) aren't
- * listed. A correction that moved commission in from another partner stands as that partner's commission line.
+ * Partner commission and the carried-over 1 December balance are listed as their final amounts, the result of the
+ * current calculation (the user's decision, 14.12.2026); the corrections booked afterwards aren't listed on their own.
+ * - Commission: a correction is folded into the commission line it corrects in the same account. Lines that end at 0
+ *   (commission moved to another partner) aren't listed, and a correction that moved commission in from another
+ *   partner stands as that partner's commission line.
+ * - 1 December balance: all its lines (the balance and its later corrections) show as one line, the first one.
  * `shown` is what an entry lists, and `delta` (shown − booked) shifts "Saldo danach", so every listed line still adds
  * up. The ledger itself is unchanged; the CSV exports keep every booking.
  */
-const commissionShown = sql.raw(`(
+const foldedEntries = sql.raw(`(
   with shares as (
     select e.id as entry_id, e.account_id, e.id as line_id, e.amount_cents as cents
       from ledger_entries e where e.entry_type = 'partner_commission'
@@ -81,21 +84,29 @@ const commissionShown = sql.raw(`(
       where k.entry_type = 'commission_correction' and not exists (select 1 from commission_correction_parts p where p.correction_entry_id = k.id)
   ), lines as (
     select account_id, line_id, min(entry_id) as anchor, sum(cents) as net from shares group by account_id, line_id
+  ), commission as (
+    select c.id, c.account_id, coalesce(sum(l.net), 0) as shown, c.amount_cents
+      from ledger_entries c left join lines l on l.anchor = c.id and l.account_id = c.account_id
+      where c.entry_type in ('partner_commission', 'commission_correction')
+      group by c.id, c.account_id, c.amount_cents
+  ), opening as (
+    select o.id, o.account_id, o.amount_cents,
+      case when o.id = min(o.id) over (partition by o.opening_balance_id) then sum(o.amount_cents) over (partition by o.opening_balance_id) else 0 end as shown
+      from ledger_entries o where o.opening_balance_id is not null
   )
-  select c.id, c.account_id, coalesce(sum(l.net), 0) as shown, coalesce(sum(l.net), 0) - c.amount_cents as delta
-    from ledger_entries c left join lines l on l.anchor = c.id and l.account_id = c.account_id
-    where c.entry_type in ('partner_commission', 'commission_correction')
-    group by c.id, c.account_id, c.amount_cents
+  select id, account_id, shown, shown - amount_cents as delta from commission
+  union all
+  select id, account_id, shown, shown - amount_cents as delta from opening
 )`);
-const isCommission = inArray(ledgerEntries.entryType, ["partner_commission", "commission_correction"]);
-/** The amount a ledger line lists (`commissionShown`). */
-const listedAmount = sql<number>`case when ${isCommission}
-  then (select s.shown from ${commissionShown} s where s.id = ${ledgerEntries.id}) else ${ledgerEntries.amountCents} end`.mapWith(Number);
-/** "Saldo danach" with the folded commission corrections (`commissionShown`). */
-const listedBalanceAfter = sql<number>`${ledgerEntries.balanceAfterCents} + coalesce((select sum(s.delta) from ${commissionShown} s
+const isFolded = or(inArray(ledgerEntries.entryType, ["partner_commission", "commission_correction"]), isNotNull(ledgerEntries.openingBalanceId));
+/** The amount a ledger line lists (`foldedEntries`). */
+const listedAmount = sql<number>`case when ${isFolded}
+  then (select s.shown from ${foldedEntries} s where s.id = ${ledgerEntries.id}) else ${ledgerEntries.amountCents} end`.mapWith(Number);
+/** "Saldo danach" with the folded corrections (`foldedEntries`). */
+const listedBalanceAfter = sql<number>`${ledgerEntries.balanceAfterCents} + coalesce((select sum(s.delta) from ${foldedEntries} s
   where s.account_id = ${ledgerEntries.accountId} and s.id <= ${ledgerEntries.id}), 0)`.mapWith(Number);
-/** Commission lines folded into another line, or netting to 0, aren't listed. */
-const listedEntry = sql`${ledgerEntries.id} not in (select s.id from ${commissionShown} s where s.shown = 0)`;
+/** Lines folded into another line, or netting to 0, aren't listed. */
+const listedEntry = sql`${ledgerEntries.id} not in (select s.id from ${foldedEntries} s where s.shown = 0)`;
 
 export type SortOrder = "asc" | "desc";
 
