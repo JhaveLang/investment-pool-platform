@@ -1,7 +1,7 @@
 /** The public address of the platform, for absolute links that search engines need (sitemap, robots.txt). */
 export const SITE_ORIGIN = "https://poolkonto.com";
 
-/** Public pages listed in the sitemap. Language is chosen by cookie, so each page has a single address. */
+/** Public pages listed in the sitemap (Impressum and Datenschutz only while published). Language is chosen by cookie, so each page has a single address. */
 export const PUBLIC_PAGES = [
   { path: "/", changeFrequency: "weekly", priority: 1 },
   { path: "/services", changeFrequency: "monthly", priority: 0.8 },
