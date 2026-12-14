@@ -5,16 +5,35 @@ import type { StatementPeriod } from "@/lib/statement-period";
 import type { FixedIncomeMovement, StatementEntry, StatementMovement } from "@/lib/statements";
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { deposits, fixPoolMaturities, ledgerEntries, openingBalances, promoBookings, publishedAccountStatements, transfers, returnPeriods, withdrawals, type PublishedStatementMonth } from "@/server/db/schema";
+import { APP_TIME_ZONE } from "@/lib/format";
 import { berlinDate, depositValueDate } from "./accrual";
 
 export type StatementData = { entries: StatementEntry[]; movements: StatementMovement[] };
 
 const isFixedIncome = inArray(ledgerEntries.entryType, ["promo_transfer", "promo_principal_return", "promo_return", "transfer_in", "transfer_out", "partner_commission", "commission_correction", "opening_balance", "fix_pool_maturity"]);
-// An opening balance belongs to the day before its balance date, so that month's opening equals it.
+/**
+ * The statement day of the reward `r` (with `ob` and `rp` joined) a partner commission was earned on: the carried-over
+ * balance on the day before its balance date, a monthly return on the 1st of the following month (like the return),
+ * anything else on its booking day.
+ */
+const rewardStatementDay = sql.raw(`case when r.opening_balance_id is not null then ob.balance_date - 1
+    when r.return_period_id is not null then (rp.period_start + interval '1 month')::date
+    else (r.created_at at time zone '${APP_TIME_ZONE}')::date end`);
+// An opening balance belongs to the day before its balance date, so that month's opening equals it. Partner commission
+// counts with the return it was earned on, as on the owner's Konten page: November's commission (on the carried-over
+// balance) is part of the 1 December balance, not of the month it was booked in. A correction follows the commission
+// it corrects.
 const fixedIncomeDay = sql<string>`case when ${ledgerEntries.entryType} = 'promo_transfer'
   then ${berlinDate(promoBookings.processedAt)}
   when ${ledgerEntries.entryType} = 'opening_balance' then ${openingBalances.balanceDate} - 1
   when ${ledgerEntries.entryType} = 'fix_pool_maturity' then ${fixPoolMaturities.maturedOn}
+  when ${ledgerEntries.entryType} = 'partner_commission' then coalesce((select ${rewardStatementDay} from ledger_entries r
+      left join opening_balances ob on ob.id = r.opening_balance_id left join return_periods rp on rp.id = r.return_period_id
+      where r.id = ${ledgerEntries.rewardEntryId}), ${berlinDate(ledgerEntries.createdAt)})
+  when ${ledgerEntries.entryType} = 'commission_correction' then coalesce((select min(${rewardStatementDay}) from commission_correction_parts cp
+      join ledger_entries c on c.id = cp.corrected_entry_id join ledger_entries r on r.id = c.reward_entry_id
+      left join opening_balances ob on ob.id = r.opening_balance_id left join return_periods rp on rp.id = r.return_period_id
+      where cp.correction_entry_id = ${ledgerEntries.id}), ${berlinDate(ledgerEntries.createdAt)})
   else ${berlinDate(ledgerEntries.createdAt)} end`;
 const returnValueDate = sql<string>`(${returnPeriods.periodStart} + interval '1 month')::date`;
 const withdrawalDay = berlinDate(withdrawals.createdAt);
