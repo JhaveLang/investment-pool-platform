@@ -18,8 +18,9 @@ import { InvestorPartners } from "./referral-directory";
 import { KontenMovements, StatementAmount, StatementClosingAmount, StatementMovements } from "./statement-cells";
 
 // When the table is wider than the screen it scrolls sideways; the actions stay pinned to the right edge so they are
-// always in reach (where everything fits, pinning changes nothing).
-const pinnedActions = "sticky right-0 shadow-[-12px_0_12px_-12px_rgba(29,22,33,0.16)]";
+// always in reach (where everything fits, pinning changes nothing). `w-px` keeps the column as narrow as its buttons,
+// so spare width goes to the figures instead of an empty strip after the last button.
+const pinnedActions = "sticky right-0 w-px shadow-[-12px_0_12px_-12px_rgba(29,22,33,0.16)]";
 
 type InvestorTableProps = {
   investors: InvestorRow[];
