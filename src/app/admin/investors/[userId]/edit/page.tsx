@@ -81,7 +81,7 @@ export default async function AdminInvestorEditPage({ params }: PageProps<"/admi
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4 pt-5">
               {/* The investor themself is a valid choice: they then earn the PV on their own investment. */}
               <ReferralForm key={investor.id} userId={investor.id} code={partnerLink.code} candidates={candidates} />
               {partnerLink.fixedCommissionCents !== null && (
