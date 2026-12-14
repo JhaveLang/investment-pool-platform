@@ -16,7 +16,7 @@ export const PUBLIC_PAGES = [
 
 /** Signed-in areas and the API: never crawled. */
 export const PRIVATE_PATHS = [
-  "/dashboard", "/transactions", "/partners", "/deposit", "/withdraw", "/transfer", "/promos", "/profile", "/admin", "/api/",
+  "/dashboard", "/transactions", "/partners", "/savings-plan", "/deposit", "/withdraw", "/transfer", "/promos", "/profile", "/admin", "/api/",
 ] as const;
 
 /** The link an investor shares to bring in partners: registration with their ID filled in as the referral code. */
