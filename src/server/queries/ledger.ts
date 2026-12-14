@@ -62,6 +62,41 @@ export const entryRealDate = sql<string>`to_char(case
   else ${berlinDate(ledgerEntries.createdAt)}
 end, 'YYYY-MM-DD')`;
 
+/**
+ * Partner commission is listed as its final amount (the user's decision, 14.12.2026). A correction is folded into the
+ * commission line it corrects in the same account. Lines that end at 0 (commission moved to another partner) aren't
+ * listed. A correction that moved commission in from another partner stands as that partner's commission line.
+ * `shown` is what an entry lists, and `delta` (shown − booked) shifts "Saldo danach", so every listed line still adds
+ * up. The ledger itself is unchanged; the CSV exports keep every booking.
+ */
+const commissionShown = sql.raw(`(
+  with shares as (
+    select e.id as entry_id, e.account_id, e.id as line_id, e.amount_cents as cents
+      from ledger_entries e where e.entry_type = 'partner_commission'
+    union all
+    select k.id, k.account_id, cp.corrected_entry_id, cp.amount_cents
+      from commission_correction_parts cp join ledger_entries k on k.id = cp.correction_entry_id
+    union all
+    select k.id, k.account_id, -k.id, k.amount_cents from ledger_entries k
+      where k.entry_type = 'commission_correction' and not exists (select 1 from commission_correction_parts p where p.correction_entry_id = k.id)
+  ), lines as (
+    select account_id, line_id, min(entry_id) as anchor, sum(cents) as net from shares group by account_id, line_id
+  )
+  select c.id, c.account_id, coalesce(sum(l.net), 0) as shown, coalesce(sum(l.net), 0) - c.amount_cents as delta
+    from ledger_entries c left join lines l on l.anchor = c.id and l.account_id = c.account_id
+    where c.entry_type in ('partner_commission', 'commission_correction')
+    group by c.id, c.account_id, c.amount_cents
+)`);
+const isCommission = inArray(ledgerEntries.entryType, ["partner_commission", "commission_correction"]);
+/** The amount a ledger line lists (`commissionShown`). */
+const listedAmount = sql<number>`case when ${isCommission}
+  then (select s.shown from ${commissionShown} s where s.id = ${ledgerEntries.id}) else ${ledgerEntries.amountCents} end`.mapWith(Number);
+/** "Saldo danach" with the folded commission corrections (`commissionShown`). */
+const listedBalanceAfter = sql<number>`${ledgerEntries.balanceAfterCents} + coalesce((select sum(s.delta) from ${commissionShown} s
+  where s.account_id = ${ledgerEntries.accountId} and s.id <= ${ledgerEntries.id}), 0)`.mapWith(Number);
+/** Commission lines folded into another line, or netting to 0, aren't listed. */
+const listedEntry = sql`${ledgerEntries.id} not in (select s.id from ${commissionShown} s where s.shown = 0)`;
+
 export type SortOrder = "asc" | "desc";
 
 /** The original request's payment details, shared by the on-screen and exported journals. */
@@ -105,6 +140,7 @@ export async function listLedgerEntries(options: ListLedgerOptions): Promise<Pag
   const filter = and(
     options.accountId ? eq(ledgerEntries.accountId, options.accountId) : undefined,
     options.group ? inArray(ledgerEntries.entryType, [...ENTRY_GROUP_TYPES[options.group]]) : undefined,
+    listedEntry,
   );
   const direction = options.order === "asc" ? asc : desc;
 
@@ -115,8 +151,8 @@ export async function listLedgerEntries(options: ListLedgerOptions): Promise<Pag
         createdAt: ledgerEntries.createdAt,
         valueDate: entryRealDate,
         entryType: ledgerEntries.entryType,
-        amountCents: ledgerEntries.amountCents,
-        balanceAfterCents: ledgerEntries.balanceAfterCents,
+        amountCents: listedAmount,
+        balanceAfterCents: listedBalanceAfter,
         reference: ledgerReference,
         investorName: users.fullName,
         investorCode: users.investorCode,
@@ -148,7 +184,7 @@ export type EntryGroupCounts = Record<EntryGroup | "all", number>;
 /** Number of entries per filter group, for the counts on the filter chips. */
 export async function countLedgerGroups(accountId?: string): Promise<EntryGroupCounts> {
   const db = getDb();
-  const accountFilter = accountId ? eq(ledgerEntries.accountId, accountId) : undefined;
+  const accountFilter = and(accountId ? eq(ledgerEntries.accountId, accountId) : undefined, listedEntry);
   const countGroup = (group: EntryGroup) =>
     db.$count(ledgerEntries, and(accountFilter, inArray(ledgerEntries.entryType, [...ENTRY_GROUP_TYPES[group]])));
   const [all, deposits, returns, withdrawals] = await Promise.all([
