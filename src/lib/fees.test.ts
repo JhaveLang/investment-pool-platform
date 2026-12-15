@@ -25,14 +25,19 @@ describe("deposit fees", () => {
 });
 
 describe("withdrawal fees", () => {
-  it("debits 1.020,40 € for a 1.000,00 € bank payout (1.000 ÷ 0,98)", () => {
-    expect(withdrawalDebitCents(100_000, "bank_transfer")).toBe(102_040);
-    expect(withdrawalFeeCents(100_000, "bank_transfer")).toBe(2_040);
+  it("debits 1.020,41 € for a 1.000,00 € bank payout (1.000 ÷ 0,98, to the nearest cent)", () => {
+    expect(withdrawalDebitCents(100_000, "bank_transfer")).toBe(102_041);
+    expect(withdrawalFeeCents(100_000, "bank_transfer")).toBe(2_041);
   });
 
-  it("debits 1.030,92 € for a 1.000,00 € payout to an exchange (1.000 ÷ 0,97)", () => {
-    expect(withdrawalDebitCents(100_000, "exchange")).toBe(103_092);
-    expect(withdrawalFeeCents(100_000, "exchange")).toBe(3_092);
+  it("matches the owner's figures: 990 ÷ 0,98 = 1.010,20 and 235 ÷ 0,98 = 239,80", () => {
+    expect(withdrawalDebitCents(99_000, "bank_transfer")).toBe(101_020);
+    expect(withdrawalDebitCents(23_500, "bank_transfer")).toBe(23_980);
+  });
+
+  it("debits 1.030,93 € for a 1.000,00 € payout to an exchange (1.000 ÷ 0,97, to the nearest cent)", () => {
+    expect(withdrawalDebitCents(100_000, "exchange")).toBe(103_093);
+    expect(withdrawalFeeCents(100_000, "exchange")).toBe(3_093);
   });
 
   it("charges nothing for crypto payouts", () => {
@@ -48,8 +53,9 @@ describe("withdrawal fees", () => {
 
 describe("maxWithdrawalPayoutCents", () => {
   it.each([
-    ["bank_transfer", 102_040, 100_000],
-    ["exchange", 103_092, 100_000],
+    ["bank_transfer", 102_041, 100_000],
+    ["bank_transfer", 102_040, 99_999],
+    ["exchange", 103_093, 100_000],
     ["crypto", 100_000, 100_000],
     ["bank_transfer", 0, 0],
   ] as const)("pays out at most %s from %i cents available: %i", (method, availableCents, expectedPayout) => {
