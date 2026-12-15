@@ -54,6 +54,8 @@ export type InvitationRow = {
   status: InvitationStatus;
   sentAt: Date | null;
   lastError: string | null;
+  /** How often sending was tried (a failed email can be tried again). */
+  attempts: number;
 };
 
 function statusOf(row: { lastLoginAt: Date | null; hasInvitation: boolean; hasStarter: boolean; email: string | null; sentAt: Date | null; lastError: string | null }): InvitationStatus {
@@ -71,6 +73,7 @@ async function loadRows() {
       passwordHash: users.passwordHash, hasInvitation: sql<boolean>`${investorInvitations.userId} is not null`,
       shared: sql<boolean>`${users.email} is null and ${users.sharedEmail} is not null`,
       ciphertext: investorStarters.ciphertext, sentAt: investorInvitations.sentAt, lastError: investorInvitations.lastError,
+      attempts: sql<number>`coalesce(${investorInvitations.attempts}, 0)`.mapWith(Number),
     })
     .from(users)
     .leftJoin(investorInvitations, eq(investorInvitations.userId, users.id))
@@ -99,7 +102,7 @@ export type InvitationOverview = {
 export async function getInvitationOverview(): Promise<InvitationOverview> {
   const [loaded, today] = await Promise.all([loadRows(), sentToday(getDb())]);
   const rows = loaded.map((row) => ({
-    userId: row.userId, investorCode: row.investorCode ?? "", fullName: row.fullName, email: row.email, shared: row.shared, sentAt: row.sentAt, lastError: row.lastError,
+    userId: row.userId, investorCode: row.investorCode ?? "", fullName: row.fullName, email: row.email, shared: row.shared, sentAt: row.sentAt, lastError: row.lastError, attempts: row.attempts,
     status: statusOf({ ...row, hasStarter: row.ciphertext !== null && row.passwordHash !== null }),
   }));
   const counts = { signed_in: 0, no_credentials: 0, no_email: 0, error: 0, sent: 0, ready: 0 };

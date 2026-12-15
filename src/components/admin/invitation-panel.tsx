@@ -17,6 +17,7 @@ import { useMessages } from "@/i18n/client";
 import { EMAIL_TEMPLATES_PATH } from "@/lib/email-template";
 import { TemplatePreview } from "./template-preview";
 import { cn } from "@/lib/cn";
+import { invitationFailure, SUSPECT_ADDRESS_AFTER } from "@/lib/invitation-failure";
 import type { InvitationStatus } from "@/server/services/invitations";
 
 export type InvitationPanelRow = {
@@ -28,6 +29,7 @@ export type InvitationPanelRow = {
   status: InvitationStatus;
   sentOn: string | null;
   lastError: string | null;
+  attempts: number;
 };
 
 type InvitationPanelProps = {
@@ -144,6 +146,13 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
     setBusy(null);
   }
 
+  const failed = rows.filter((row) => row.status === "error");
+  const failureText = (row: InvitationPanelRow) => {
+    const kind = invitationFailure(row.lastError);
+    return kind === "other" ? text.failure.other(row.lastError ?? "") : text.failure[kind];
+  };
+  const openSendOne = (row: InvitationPanelRow) => { setSelected(row); oneDialogRef.current?.showModal(); };
+
   const query = filter.trim().toLowerCase();
   const shown = query
     ? rows.filter((row) => [row.investorCode, row.fullName, row.email ?? ""].some((value) => value.toLowerCase().includes(query)))
@@ -151,9 +160,10 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 2xl:grid-cols-7">
         <StatCard label={text.statTotal} value={String(counts.total)} />
         <StatCard label={text.statReady} value={String(counts.ready)} />
+        <StatCard label={text.statFailed} value={String(counts.error)} className={counts.error > 0 ? "border-loss/40 bg-loss/5" : undefined} />
         <StatCard label={text.statSent} value={String(counts.sent)} />
         <StatCard label={text.statSignedIn} value={String(counts.signed_in)} />
         <StatCard label={text.statNoEmail} value={String(counts.no_email)} />
@@ -161,6 +171,38 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
       </div>
 
       {error ? <Alert tone="error">{error}</Alert> : null}
+
+      {failed.length > 0 ? (
+        <Card className="border-loss/40 p-5">
+          <h2 className="flex items-center gap-2 font-display text-base font-semibold text-fg">
+            <Icon name="send" className="size-4 text-loss" />
+            {text.failedTitle(failed.length)}
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">{text.failedText}</p>
+          <ul className="mt-3 divide-y divide-line">
+            {failed.map((row) => (
+              <li key={row.userId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0 flex-[1_1_18rem]">
+                  <p className="font-medium text-fg">
+                    {row.fullName} <span className="reference text-xs font-normal text-muted">{row.investorCode}</span>
+                  </p>
+                  <p className="text-sm break-all text-muted">{row.email ?? "—"}</p>
+                  <p className="mt-1 text-xs text-loss">
+                    {failureText(row)} <span className="text-subtle">({text.failedAttempts(row.attempts)})</span>
+                  </p>
+                  {row.attempts >= SUSPECT_ADDRESS_AFTER ? <p className="mt-0.5 text-xs font-medium text-loss">{text.failedSuspect}</p> : null}
+                </div>
+                {row.email ? (
+                  <Button size="sm" variant="secondary" disabled={!canSend || busy !== null} onClick={() => openSendOne(row)}>
+                    <Icon name="send" className="size-3.5" />
+                    {text.sendAgain}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="flex flex-col gap-3 p-5">
@@ -265,9 +307,9 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
                       size="sm"
                       variant="secondary"
                       disabled={!canSend || busy !== null}
-                      onClick={() => { setSelected(row); oneDialogRef.current?.showModal(); }}
+                      onClick={() => openSendOne(row)}
                     >
-                      {row.sentOn ? text.sendAgain : text.sendOne}
+                      {row.sentOn || row.status === "error" ? text.sendAgain : text.sendOne}
                     </Button>
                   ) : null}
                 </TableCell>

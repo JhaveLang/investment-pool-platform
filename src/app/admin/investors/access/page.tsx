@@ -37,7 +37,7 @@ export default async function InvestorAccessPage() {
       <InvitationPanel
         rows={overview.rows.map((row) => ({
           userId: row.userId, investorCode: row.investorCode, fullName: row.fullName, email: row.email, shared: row.shared, status: row.status,
-          sentOn: row.sentAt ? format.dateTime(row.sentAt) : null, lastError: row.lastError,
+          sentOn: row.sentAt ? format.dateTime(row.sentAt) : null, lastError: row.lastError, attempts: row.attempts,
         }))}
         counts={overview.counts}
         canCreate={overview.keyConfigured}
