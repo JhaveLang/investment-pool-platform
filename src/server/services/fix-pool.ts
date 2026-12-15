@@ -30,6 +30,13 @@ export async function bookFixPoolMaturity(input: {
     if (input.maturedOn > todayIsoDate() || (carried && input.maturedOn < carried.balanceDate)) {
       throw new DomainError("INVALID_MATURITY_DATE");
     }
+    // A retried or doubled submit must not credit the payout twice: the account is locked, so this sees every booking.
+    // The table is append-only, so a double booking could not be undone.
+    const [booked] = await tx.select({ id: fixPoolMaturities.id }).from(fixPoolMaturities).where(and(
+      eq(fixPoolMaturities.accountId, account.id), eq(fixPoolMaturities.maturedOn, input.maturedOn),
+      eq(fixPoolMaturities.amountCents, input.amountCents),
+    )).limit(1);
+    if (booked) throw new DomainError("MATURITY_ALREADY_BOOKED");
     const [maturity] = await tx.insert(fixPoolMaturities).values({
       accountId: account.id, amountCents: input.amountCents, maturedOn: input.maturedOn, note: input.note,
       createdByUserId: input.adminId,

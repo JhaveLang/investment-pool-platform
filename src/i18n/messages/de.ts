@@ -1793,6 +1793,7 @@ export const de = {
       "Dieser Betrag übersteigt das jetzt auszahlbare Guthaben. Eingezahltes Kapital ist ab Zahlungseingang 60 Tage gebunden; Renditen können jederzeit ausgezahlt werden.",
     INVALID_RECEIPT_DATE: "Der Zahlungseingang muss zwischen dem Buchungstag der Einzahlung und heute liegen.",
     INVALID_MATURITY_DATE: "Das Ablaufdatum muss zwischen dem Anfangssaldo (1. Dezember) und heute liegen.",
+    MATURITY_ALREADY_BOOKED: "Dieses Ablauf Fix-Pool (gleicher Tag und Betrag) ist für diesen Anleger bereits gebucht.",
     PERIOD_NOT_ENDED: "Dieser Monat ist noch nicht abgeschlossen.",
     PERIOD_ALREADY_BOOKED: "Für diesen Monat wurde die Rendite bereits verbucht.",
     PERIOD_OUT_OF_ORDER:

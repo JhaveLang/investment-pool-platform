@@ -76,7 +76,7 @@ export async function getAccountOverview(userId: string): Promise<AccountOvervie
     db
       .select({
         depositedCents:
-          sql<number>`coalesce(sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('deposit', 'deposit_fee', 'deposit_reversal', 'promo_principal_return', 'transfer_in', 'opening_balance')), 0)`.mapWith(
+          sql<number>`coalesce(sum(${ledgerEntries.amountCents}) filter (where ${ledgerEntries.entryType} in ('deposit', 'deposit_fee', 'deposit_reversal', 'promo_principal_return', 'transfer_in', 'opening_balance', 'fix_pool_maturity')), 0)`.mapWith(
             Number,
           ),
         withdrawnCents:

@@ -64,6 +64,8 @@ export function accountsWithStatementActivity({ from, to }: StatementPeriod) {
       .leftJoin(returnPeriods, eq(ledgerEntries.returnPeriodId, returnPeriods.id))
       .leftJoin(transfers, eq(ledgerEntries.transferId, transfers.id))
       .leftJoin(promoBookings, eq(ledgerEntries.promoBookingId, promoBookings.id))
+      .leftJoin(openingBalances, eq(ledgerEntries.openingBalanceId, openingBalances.id))
+      .leftJoin(fixPoolMaturities, eq(ledgerEntries.fixPoolMaturityId, fixPoolMaturities.id))
       .where(and(or(isNotNull(ledgerEntries.returnPeriodId), isFixedIncome), between(postingDay, from, to))));
 }
 

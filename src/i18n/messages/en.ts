@@ -1778,6 +1778,7 @@ export const en: Messages = {
       "This amount exceeds what you can withdraw right now. Deposited capital is locked for 60 days from receipt; returns can be withdrawn at any time.",
     INVALID_RECEIPT_DATE: "The receipt date must be between the deposit's booking date and today.",
     INVALID_MATURITY_DATE: "The maturity date must be between the opening balance (1 December) and today.",
+    MATURITY_ALREADY_BOOKED: "This Fix-Pool payout (same day and amount) is already booked for this investor.",
     PERIOD_NOT_ENDED: "This month has not ended yet.",
     PERIOD_ALREADY_BOOKED: "The return for this month has already been booked.",
     PERIOD_OUT_OF_ORDER: "Months are booked in order without gaps. Please choose the next open month.",
