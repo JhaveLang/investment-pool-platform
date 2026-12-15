@@ -1,4 +1,5 @@
 import "server-only";
+import type { BookedBalance } from "@/lib/konten-figures";
 import { and, between, eq, inArray, isNotNull, min, ne, or, sql } from "drizzle-orm";
 import type { IsoDate, IsoMonth } from "@/lib/calendar";
 import type { StatementPeriod } from "@/lib/statement-period";
@@ -193,8 +194,8 @@ export async function getFirstDepositMonth(executor: DbExecutor = getDb()): Prom
 type PublishedMonths = {
   months: PublishedStatementMonth[];
   notes: string;
-  /** The opening balance booked from the Konten page, if any (one per account). */
-  booked: { balanceDate: string; amountCents: number } | null;
+  /** The opening balance booked from the Konten page with its corrections, and the commission earned for its month. */
+  booked: BookedBalance | null;
 };
 
 export async function loadPublishedMonths(accountIds: string[]): Promise<Map<string, PublishedMonths>> {
@@ -202,7 +203,17 @@ export async function loadPublishedMonths(accountIds: string[]): Promise<Map<str
   const rows = await getDb()
     .select({
       accountId: publishedAccountStatements.accountId, months: publishedAccountStatements.months, notes: publishedAccountStatements.notes,
-      bookedOn: openingBalances.balanceDate, bookedCents: openingBalances.amountCents,
+      bookedOn: openingBalances.balanceDate,
+      // The 1 Dec balance with every correction since, and the partner commission earned for November (on that balance).
+      bookedCents: sql<number | null>`(select sum(l.amount_cents) from ledger_entries l where l.opening_balance_id = ${openingBalances.id})`
+        .mapWith((value) => (value === null ? null : Number(value))),
+      commissionCents: sql<number>`coalesce((select sum(x.cents) from (
+          select c.amount_cents as cents from ledger_entries c join ledger_entries r on r.id = c.reward_entry_id
+            where c.account_id = ${publishedAccountStatements.accountId} and c.entry_type = 'partner_commission' and r.opening_balance_id is not null
+          union all
+          select cp.amount_cents from commission_correction_parts cp join ledger_entries k on k.id = cp.correction_entry_id
+            join ledger_entries c on c.id = cp.corrected_entry_id join ledger_entries r on r.id = c.reward_entry_id
+            where k.account_id = ${publishedAccountStatements.accountId} and r.opening_balance_id is not null) x), 0)`.mapWith(Number),
     })
     .from(publishedAccountStatements)
     .leftJoin(openingBalances, eq(openingBalances.accountId, publishedAccountStatements.accountId))
@@ -211,6 +222,8 @@ export async function loadPublishedMonths(accountIds: string[]): Promise<Map<str
   // Oldest first, so a newer statement of the same account replaces an older one.
   return new Map(rows.map((row) => [row.accountId, {
     months: row.months, notes: row.notes,
-    booked: row.bookedOn && row.bookedCents !== null ? { balanceDate: row.bookedOn, amountCents: row.bookedCents } : null,
+    booked: row.bookedOn && row.bookedCents !== null
+      ? { balanceDate: row.bookedOn, amountCents: row.bookedCents, commissionCents: row.commissionCents }
+      : null,
   }]));
 }

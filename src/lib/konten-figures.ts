@@ -1,3 +1,4 @@
+import { depositCreditCents, withdrawalDebitCents } from "./fees";
 import { parseAmountToCents } from "./money";
 
 /** One column pair of the former Konten page: the balance on `balanceDate` and the return earned in that month. */
@@ -40,23 +41,44 @@ function nextMonthStart(monthStart: string): string {
   return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
 }
 
+/** The balance booked on the 1st after the last published month: all its lines, and the partner commission earned for that month. */
+export type BookedBalance = { balanceDate: string; amountCents: number; commissionCents: number };
+
 /**
- * For the last month the Konten page published, the next balance is missing; the opening balance booked for the 1st
- * of the following month is that balance. It closes the month, and the return is what remains after the month's
- * dated note entries (the same rule the booked balances were built with): closing − opening − movements.
+ * What a Konten note entry did to the balance, by the owner's rules (src/lib/fees.ts): a bank deposit ("B") credits
+ * 98 %, a bank payout is charged payout : 0,98. Fix-Pool maturities, crypto and transfers count in full.
+ */
+export function bookedNoteItem(item: KontenNoteItem): KontenNoteItem {
+  if (item.code !== "B" || /fix/i.test(item.label)) return item;
+  return item.amountCents > 0
+    ? { ...item, amountCents: depositCreditCents(item.amountCents, "bank_transfer") }
+    : { ...item, amountCents: -withdrawalDebitCents(-item.amountCents, "bank_transfer") };
+}
+
+/**
+ * For the last month the Konten page published, the next balance is missing; the balance booked for the 1st of the
+ * following month (with every correction since) plus the partner commission earned for the month closes it, as on the
+ * owner's page. Its entries show what they did to the balance (`bookedNoteItem`), with the commission as an entry of
+ * its own, and the return is what remains: booked balance − opening − entries. Other months keep the page's figures.
  */
 export function closeWithBookedBalance(
   figures: KontenFigures,
   monthStart: string,
-  booked: { balanceDate: string; amountCents: number } | null,
+  booked: BookedBalance | null,
   items: KontenNoteItem[],
-): KontenFigures {
+): KontenFigures & { items: KontenNoteItem[] } {
   if (figures.closingCents !== null || figures.openingCents === null || !booked || booked.balanceDate !== nextMonthStart(monthStart)) {
-    return figures;
+    return { ...figures, items };
   }
-  const movedCents = items.reduce((total, item) => total + item.amountCents, 0);
+  const entries = items.map(bookedNoteItem);
+  const movedCents = entries.reduce((total, item) => total + item.amountCents, 0);
   const returnCents = figures.returnCents ?? booked.amountCents - figures.openingCents - movedCents;
-  return { ...figures, returnCents, closingCents: booked.amountCents, otherCents: booked.amountCents - figures.openingCents - returnCents };
+  const closingCents = booked.amountCents + booked.commissionCents;
+  const [, month, day] = booked.balanceDate.split("-");
+  const commission = booked.commissionCents
+    ? [{ amountCents: booked.commissionCents, code: "PV", day: `${day}.${month}.`, label: "Partner-Provision" }]
+    : [];
+  return { ...figures, returnCents, closingCents, otherCents: closingCents - figures.openingCents - returnCents, items: [...entries, ...commission] };
 }
 
 /** A row's Konten figures for the selected month, with the full note and its entries dated in that month. */

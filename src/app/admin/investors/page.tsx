@@ -80,7 +80,7 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
     if (figures && period.from.endsWith("-01")) {
       const items = kontenNoteItems(published.notes, period.from);
       // The last published month closes with the balance booked on the next 1st (the page's column for it is gone).
-      konten[accountId] = { ...closeWithBookedBalance(figures, period.from, published.booked, items), notes: published.notes, items };
+      konten[accountId] = { ...closeWithBookedBalance(figures, period.from, published.booked, items), notes: published.notes };
     }
   }
   const exportTo = upcoming ? currentMonth : month;

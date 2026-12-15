@@ -91,15 +91,33 @@ describe("closeWithBookedBalance", () => {
   const items = kontenNoteItems(notes, "2026-11-01");
 
   it("closes the last published month with the balance booked on the next 1st and derives the return", () => {
-    expect(closeWithBookedBalance(november, "2026-11-01", { balanceDate: "2026-12-01", amountCents: 2788425 }, items)).toEqual({
+    expect(closeWithBookedBalance(november, "2026-11-01", { balanceDate: "2026-12-01", amountCents: 2788425, commissionCents: 0 }, items)).toMatchObject({
       openingCents: 2314980, closingCents: 2788425, returnCents: 108445, otherCents: 365000,
     });
   });
 
+  it("matches the owner's 03LP02 (mail of 15.12.): bank payout at : 0,98 and the November commission in the 1 Dec balance", () => {
+    // 1 Nov 4.468,61; return 208,24 (4,66 %); partner 15 % on 179,96 = 26,99; bank payout 235,00 : 0,98 = 239,80 → 4.464,04
+    const figures = kontenFiguresForMonth([{ balanceDate: "2026-11-01", opening: "4.468,61", earned: null }], "2026-11-01")!;
+    const closed = closeWithBookedBalance(figures, "2026-11-01", { balanceDate: "2026-12-01", amountCents: 443705, commissionCents: 2699 },
+      kontenNoteItems("-235 B (02.11.)", "2026-11-01"));
+    expect(closed).toMatchObject({ openingCents: 446861, returnCents: 20824, closingCents: 446404, otherCents: -21281 });
+    expect(closed.items.map((item) => [item.amountCents, item.code, item.day])).toEqual([[-23980, "B", "02.11."], [2699, "PV", "01.12."]]);
+  });
+
+  it("credits a bank deposit at 98 % in the last published month", () => {
+    const figures = kontenFiguresForMonth([{ balanceDate: "2026-11-01", opening: "2.851,72", earned: null }], "2026-11-01")!;
+    const closed = closeWithBookedBalance(figures, "2026-11-01", { balanceDate: "2026-12-01", amountCents: 397050, commissionCents: 0 },
+      kontenNoteItems("+1000 B (20.11.)", "2026-11-01"));
+    // Pia K.: 2.851,72 + 980,00 + 138,78 return (Josef) = 3.970,50
+    expect(closed).toMatchObject({ returnCents: 13878, closingCents: 397050 });
+    expect(closed.items[0].amountCents).toBe(98000);
+  });
+
   it("keeps the published figures when the page has the next balance, or the booking is for another date", () => {
     const october = kontenFiguresForMonth(months, "2026-10-01")!;
-    expect(closeWithBookedBalance(october, "2026-10-01", { balanceDate: "2026-11-01", amountCents: 1 }, [])).toBe(october);
-    expect(closeWithBookedBalance(november, "2026-11-01", { balanceDate: "2027-01-01", amountCents: 2788425 }, items)).toBe(november);
-    expect(closeWithBookedBalance(november, "2026-11-01", null, items)).toBe(november);
+    expect(closeWithBookedBalance(october, "2026-10-01", { balanceDate: "2026-11-01", amountCents: 1, commissionCents: 0 }, [])).toEqual({ ...october, items: [] });
+    expect(closeWithBookedBalance(november, "2026-11-01", { balanceDate: "2027-01-01", amountCents: 2788425, commissionCents: 0 }, items)).toEqual({ ...november, items });
+    expect(closeWithBookedBalance(november, "2026-11-01", null, items)).toEqual({ ...november, items });
   });
 });
