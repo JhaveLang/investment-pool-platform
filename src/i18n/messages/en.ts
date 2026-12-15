@@ -1581,8 +1581,30 @@ export const en: Messages = {
     statSignedIn: "Already signed in",
     statNoEmail: "Without email",
     statFailed: "Failed",
-    failedTitle: (count: number) => (count === 1 ? "1 email failed" : `${count} emails failed`),
-    failedText: "These investors did not get their email. Sending the next emails does not retry them: “Send again” sends the email once more, one at a time (same password).",
+    statusLists: {
+      show: "Show",
+      search: "ID, name or email",
+      empty: "Nobody in this list.",
+      noMatch: "No matches.",
+      sent: {
+        title: (count: number) => `Email sent (${count})`,
+        description: "These investors received their email with the sign-in details but have not signed in yet.",
+      },
+      error: {
+        title: (count: number) => `Failed (${count})`,
+        description: "These investors did not get their email. Sending the next emails does not retry them: “Send again” sends the email once more, one at a time (same password).",
+      },
+      signed_in: {
+        title: (count: number) => `Already signed in (${count})`,
+        description: "These investors have already signed in with their details.",
+      },
+      no_email: {
+        title: (count: number) => `Without email (${count})`,
+        description: "No email address is on file for these investors, so no email can be sent. Add the address on the investor or hand over the sign-in details another way.",
+      },
+      signedInOn: (date: string) => `Last signed in ${date}`,
+      addEmail: "Add email address",
+    },
     failedAttempts: (count: number) => (count === 1 ? "1 attempt" : `${count} attempts`),
     failure: {
       timeout: "The mail server did not answer in time. Usually temporary: just send again.",

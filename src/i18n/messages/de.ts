@@ -1597,8 +1597,30 @@ export const de = {
     statNoEmail: "Ohne E-Mail",
     statFailed: "Fehlgeschlagen",
     statToday: "Heute gesendet",
-    failedTitle: (count: number) => (count === 1 ? "1 E-Mail fehlgeschlagen" : `${count} E-Mails fehlgeschlagen`),
-    failedText: "Diese Anleger haben ihre E-Mail nicht bekommen. Beim Senden der nächsten E-Mails werden sie nicht automatisch wiederholt: „Erneut senden“ schickt die E-Mail einzeln noch einmal (gleiches Passwort).",
+    statusLists: {
+      show: "Anzeigen",
+      search: "ID, Name oder E-Mail",
+      empty: "Niemand in dieser Liste.",
+      noMatch: "Keine Treffer.",
+      sent: {
+        title: (count: number) => `E-Mail gesendet (${count})`,
+        description: "Diese Anleger haben ihre E-Mail mit den Zugangsdaten bekommen, sich aber noch nicht angemeldet.",
+      },
+      error: {
+        title: (count: number) => `Fehlgeschlagen (${count})`,
+        description: "Diese Anleger haben ihre E-Mail nicht bekommen. Beim Senden der nächsten E-Mails werden sie nicht automatisch wiederholt: „Erneut senden“ schickt die E-Mail einzeln noch einmal (gleiches Passwort).",
+      },
+      signed_in: {
+        title: (count: number) => `Bereits angemeldet (${count})`,
+        description: "Diese Anleger haben sich schon mit ihren Zugangsdaten angemeldet.",
+      },
+      no_email: {
+        title: (count: number) => `Ohne E-Mail (${count})`,
+        description: "Für diese Anleger ist keine E-Mail-Adresse hinterlegt, deshalb kann keine E-Mail gesendet werden. Adresse beim Anleger eintragen oder die Zugangsdaten anders übergeben.",
+      },
+      signedInOn: (date: string) => `Zuletzt angemeldet am ${date}`,
+      addEmail: "E-Mail-Adresse eintragen",
+    },
     failedAttempts: (count: number) => (count === 1 ? "1 Versuch" : `${count} Versuche`),
     failure: {
       timeout: "Der Mailserver hat nicht rechtzeitig geantwortet. Meist vorübergehend: einfach erneut senden.",

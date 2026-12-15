@@ -18,6 +18,7 @@ import { EMAIL_TEMPLATES_PATH } from "@/lib/email-template";
 import { TemplatePreview } from "./template-preview";
 import { cn } from "@/lib/cn";
 import { invitationFailure, SUSPECT_ADDRESS_AFTER } from "@/lib/invitation-failure";
+import { InvitationStatusList } from "./invitation-status-list";
 import type { InvitationStatus } from "@/server/services/invitations";
 
 export type InvitationPanelRow = {
@@ -30,6 +31,7 @@ export type InvitationPanelRow = {
   sentOn: string | null;
   lastError: string | null;
   attempts: number;
+  signedInOn: string | null;
 };
 
 type InvitationPanelProps = {
@@ -146,12 +148,25 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
     setBusy(null);
   }
 
-  const failed = rows.filter((row) => row.status === "error");
+  const lists = text.statusLists;
+  const byStatus = {
+    sent: rows.filter((row) => row.status === "sent"),
+    error: rows.filter((row) => row.status === "error"),
+    signed_in: rows.filter((row) => row.status === "signed_in"),
+    no_email: rows.filter((row) => row.status === "no_email"),
+  };
   const failureText = (row: InvitationPanelRow) => {
     const kind = invitationFailure(row.lastError);
     return kind === "other" ? text.failure.other(row.lastError ?? "") : text.failure[kind];
   };
   const openSendOne = (row: InvitationPanelRow) => { setSelected(row); oneDialogRef.current?.showModal(); };
+  // From a list window: close it first, then ask for confirmation.
+  const sendAgainButton = (row: InvitationPanelRow, close: () => void) => (row.email ? (
+    <Button size="sm" variant="secondary" disabled={!canSend || busy !== null} onClick={() => { close(); openSendOne(row); }}>
+      <Icon name="send" className="size-3.5" />
+      {text.sendAgain}
+    </Button>
+  ) : null);
 
   const query = filter.trim().toLowerCase();
   const shown = query
@@ -160,49 +175,53 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 2xl:grid-cols-7">
-        <StatCard label={text.statTotal} value={String(counts.total)} />
-        <StatCard label={text.statReady} value={String(counts.ready)} />
-        <StatCard label={text.statFailed} value={String(counts.error)} className={counts.error > 0 ? "border-loss/40 bg-loss/5" : undefined} />
-        <StatCard label={text.statSent} value={String(counts.sent)} />
-        <StatCard label={text.statSignedIn} value={String(counts.signed_in)} />
-        <StatCard label={text.statNoEmail} value={String(counts.no_email)} />
-        <StatCard label={text.statToday} value={text.ofLimit(counts.sentToday, counts.dailyLimit)} />
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <StatCard label={text.statTotal} value={String(counts.total)} />
+          <StatCard label={text.statReady} value={String(counts.ready)} />
+          <StatCard label={text.statToday} value={text.ofLimit(counts.sentToday, counts.dailyLimit)} />
+        </div>
+        {/* Each figure opens the list of those investors. */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <InvitationStatusList
+            label={text.statSent} title={lists.sent.title(byStatus.sent.length)} description={lists.sent.description}
+            rows={byStatus.sent} text={lists}
+            detail={(row) => (row.sentOn ? <p className="mt-1 text-xs text-subtle">{text.sentOn(row.sentOn)}</p> : null)}
+            action={sendAgainButton}
+          />
+          <InvitationStatusList
+            label={text.statFailed} title={lists.error.title(byStatus.error.length)} description={lists.error.description}
+            rows={byStatus.error} text={lists} alert={byStatus.error.length > 0}
+            detail={(row) => (
+              <>
+                <p className="mt-1 text-xs text-loss">
+                  {failureText(row)} <span className="text-subtle">({text.failedAttempts(row.attempts)})</span>
+                </p>
+                {row.attempts >= SUSPECT_ADDRESS_AFTER ? <p className="mt-0.5 text-xs font-medium text-loss">{text.failedSuspect}</p> : null}
+              </>
+            )}
+            action={sendAgainButton}
+          />
+          <InvitationStatusList
+            label={text.statSignedIn} title={lists.signed_in.title(byStatus.signed_in.length)} description={lists.signed_in.description}
+            rows={byStatus.signed_in} text={lists}
+            detail={(row) => (row.signedInOn ? <p className="mt-1 text-xs text-subtle">{lists.signedInOn(row.signedInOn)}</p> : null)}
+          />
+          <InvitationStatusList
+            label={text.statNoEmail} title={lists.no_email.title(byStatus.no_email.length)} description={lists.no_email.description}
+            rows={byStatus.no_email} text={lists}
+            detail={() => null}
+            action={(row) => (
+              <Link href={`/admin/investors/${row.userId}/edit`} className={buttonStyles({ variant: "secondary", size: "sm" })}>
+                <Icon name="pencil" className="size-3.5" />
+                {lists.addEmail}
+              </Link>
+            )}
+          />
+        </div>
       </div>
 
       {error ? <Alert tone="error">{error}</Alert> : null}
-
-      {failed.length > 0 ? (
-        <Card className="border-loss/40 p-5">
-          <h2 className="flex items-center gap-2 font-display text-base font-semibold text-fg">
-            <Icon name="send" className="size-4 text-loss" />
-            {text.failedTitle(failed.length)}
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted">{text.failedText}</p>
-          <ul className="mt-3 divide-y divide-line">
-            {failed.map((row) => (
-              <li key={row.userId} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0 flex-[1_1_18rem]">
-                  <p className="font-medium text-fg">
-                    {row.fullName} <span className="reference text-xs font-normal text-muted">{row.investorCode}</span>
-                  </p>
-                  <p className="text-sm break-all text-muted">{row.email ?? "—"}</p>
-                  <p className="mt-1 text-xs text-loss">
-                    {failureText(row)} <span className="text-subtle">({text.failedAttempts(row.attempts)})</span>
-                  </p>
-                  {row.attempts >= SUSPECT_ADDRESS_AFTER ? <p className="mt-0.5 text-xs font-medium text-loss">{text.failedSuspect}</p> : null}
-                </div>
-                {row.email ? (
-                  <Button size="sm" variant="secondary" disabled={!canSend || busy !== null} onClick={() => openSendOne(row)}>
-                    <Icon name="send" className="size-3.5" />
-                    {text.sendAgain}
-                  </Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="flex flex-col gap-3 p-5">

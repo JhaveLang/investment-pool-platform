@@ -38,6 +38,7 @@ export default async function InvestorAccessPage() {
         rows={overview.rows.map((row) => ({
           userId: row.userId, investorCode: row.investorCode, fullName: row.fullName, email: row.email, shared: row.shared, status: row.status,
           sentOn: row.sentAt ? format.dateTime(row.sentAt) : null, lastError: row.lastError, attempts: row.attempts,
+          signedInOn: row.lastLoginAt ? format.dateTime(row.lastLoginAt) : null,
         }))}
         counts={overview.counts}
         canCreate={overview.keyConfigured}
