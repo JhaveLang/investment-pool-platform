@@ -39,6 +39,7 @@ export default async function InvestorAccessPage() {
           userId: row.userId, investorCode: row.investorCode, fullName: row.fullName, email: row.email, shared: row.shared, status: row.status,
           sentOn: row.sentAt ? format.dateTime(row.sentAt) : null, lastError: row.lastError, attempts: row.attempts,
           signedInOn: row.lastLoginAt ? format.dateTime(row.lastLoginAt) : null,
+          sentAtMs: row.sentAt?.getTime() ?? 0, signedInMs: row.lastLoginAt?.getTime() ?? 0,
         }))}
         counts={overview.counts}
         canCreate={overview.keyConfigured}

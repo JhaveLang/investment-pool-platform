@@ -1598,28 +1598,37 @@ export const de = {
     statFailed: "Fehlgeschlagen",
     statToday: "Heute gesendet",
     statusLists: {
-      show: "Anzeigen",
+      show: "Liste anzeigen",
       search: "ID, Name oder E-Mail",
+      ofTotal: (total: number) => `von ${total} Anlegern`,
+      share: (percent: number) => `${percent} %`,
       empty: "Niemand in dieser Liste.",
       noMatch: "Keine Treffer.",
       sent: {
-        title: (count: number) => `E-Mail gesendet (${count})`,
+        title: "E-Mail gesendet",
         description: "Diese Anleger haben ihre E-Mail mit den Zugangsdaten bekommen, sich aber noch nicht angemeldet.",
       },
       error: {
-        title: (count: number) => `Fehlgeschlagen (${count})`,
+        title: "Fehlgeschlagen",
         description: "Diese Anleger haben ihre E-Mail nicht bekommen. Beim Senden der nächsten E-Mails werden sie nicht automatisch wiederholt: „Erneut senden“ schickt die E-Mail einzeln noch einmal (gleiches Passwort).",
       },
       signed_in: {
-        title: (count: number) => `Bereits angemeldet (${count})`,
+        title: "Bereits angemeldet",
         description: "Diese Anleger haben sich schon mit ihren Zugangsdaten angemeldet.",
       },
       no_email: {
-        title: (count: number) => `Ohne E-Mail (${count})`,
+        title: "Ohne E-Mail",
         description: "Für diese Anleger ist keine E-Mail-Adresse hinterlegt, deshalb kann keine E-Mail gesendet werden. Adresse beim Anleger eintragen oder die Zugangsdaten anders übergeben.",
       },
       signedInOn: (date: string) => `Zuletzt angemeldet am ${date}`,
       addEmail: "E-Mail-Adresse eintragen",
+    },
+    progress: {
+      reached: (count: number, total: number) => `${count} von ${total} Anlegern erreicht`,
+      reachedNote: "Erreicht heißt: E-Mail mit den Zugangsdaten gesendet oder schon angemeldet.",
+      notYet: (count: number) => (count === 1 ? "1 Anleger hat noch keine E-Mail" : `${count} Anleger haben noch keine E-Mail`),
+      ready: "Bereit zum Senden",
+      today: "Heute gesendet",
     },
     failedAttempts: (count: number) => (count === 1 ? "1 Versuch" : `${count} Versuche`),
     failure: {

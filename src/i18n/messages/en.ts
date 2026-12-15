@@ -1582,28 +1582,37 @@ export const en: Messages = {
     statNoEmail: "Without email",
     statFailed: "Failed",
     statusLists: {
-      show: "Show",
+      show: "Show list",
       search: "ID, name or email",
+      ofTotal: (total: number) => `of ${total} investors`,
+      share: (percent: number) => `${percent}%`,
       empty: "Nobody in this list.",
       noMatch: "No matches.",
       sent: {
-        title: (count: number) => `Email sent (${count})`,
+        title: "Email sent",
         description: "These investors received their email with the sign-in details but have not signed in yet.",
       },
       error: {
-        title: (count: number) => `Failed (${count})`,
+        title: "Failed",
         description: "These investors did not get their email. Sending the next emails does not retry them: “Send again” sends the email once more, one at a time (same password).",
       },
       signed_in: {
-        title: (count: number) => `Already signed in (${count})`,
+        title: "Already signed in",
         description: "These investors have already signed in with their details.",
       },
       no_email: {
-        title: (count: number) => `Without email (${count})`,
+        title: "Without email",
         description: "No email address is on file for these investors, so no email can be sent. Add the address on the investor or hand over the sign-in details another way.",
       },
       signedInOn: (date: string) => `Last signed in ${date}`,
       addEmail: "Add email address",
+    },
+    progress: {
+      reached: (count: number, total: number) => `${count} of ${total} investors reached`,
+      reachedNote: "Reached means: email with the sign-in details sent, or already signed in.",
+      notYet: (count: number) => (count === 1 ? "1 investor has no email yet" : `${count} investors have no email yet`),
+      ready: "Ready to send",
+      today: "Sent today",
     },
     failedAttempts: (count: number) => (count === 1 ? "1 attempt" : `${count} attempts`),
     failure: {

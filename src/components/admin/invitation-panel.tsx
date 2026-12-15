@@ -9,7 +9,6 @@ import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { inputStyles } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
-import { StatCard } from "@/components/ui/stat-card";
 import { showToast } from "@/components/ui/toaster";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
 import Link from "@/components/ui/navigation-link";
@@ -18,7 +17,7 @@ import { EMAIL_TEMPLATES_PATH } from "@/lib/email-template";
 import { TemplatePreview } from "./template-preview";
 import { cn } from "@/lib/cn";
 import { invitationFailure, SUSPECT_ADDRESS_AFTER } from "@/lib/invitation-failure";
-import { InvitationStatusList } from "./invitation-status-list";
+import { InvitationProgress, InvitationStatusList } from "./invitation-status-list";
 import type { InvitationStatus } from "@/server/services/invitations";
 
 export type InvitationPanelRow = {
@@ -32,6 +31,9 @@ export type InvitationPanelRow = {
   lastError: string | null;
   attempts: number;
   signedInOn: string | null;
+  /** For sorting the lists: newest first. */
+  sentAtMs: number;
+  signedInMs: number;
 };
 
 type InvitationPanelProps = {
@@ -149,12 +151,14 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
   }
 
   const lists = text.statusLists;
+  // Newest first; failures with the most attempts first (the address is the likely problem there).
   const byStatus = {
-    sent: rows.filter((row) => row.status === "sent"),
-    error: rows.filter((row) => row.status === "error"),
-    signed_in: rows.filter((row) => row.status === "signed_in"),
+    sent: rows.filter((row) => row.status === "sent").sort((first, second) => second.sentAtMs - first.sentAtMs),
+    error: rows.filter((row) => row.status === "error").sort((first, second) => second.attempts - first.attempts),
+    signed_in: rows.filter((row) => row.status === "signed_in").sort((first, second) => second.signedInMs - first.signedInMs),
     no_email: rows.filter((row) => row.status === "no_email"),
   };
+  const reached = byStatus.sent.length + byStatus.signed_in.length;
   const failureText = (row: InvitationPanelRow) => {
     const kind = invitationFailure(row.lastError);
     return kind === "other" ? text.failure.other(row.lastError ?? "") : text.failure[kind];
@@ -176,40 +180,49 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <StatCard label={text.statTotal} value={String(counts.total)} />
-          <StatCard label={text.statReady} value={String(counts.ready)} />
-          <StatCard label={text.statToday} value={text.ofLimit(counts.sentToday, counts.dailyLimit)} />
-        </div>
-        {/* Each figure opens the list of those investors. */}
+        <InvitationProgress
+          total={counts.total}
+          parts={[
+            { label: text.statSignedIn, count: byStatus.signed_in.length, tone: "gain" },
+            { label: text.statSent, count: byStatus.sent.length, tone: "indigo" },
+            { label: text.statFailed, count: byStatus.error.length, tone: "loss" },
+            { label: text.statNoEmail, count: byStatus.no_email.length, tone: "warn" },
+          ]}
+          reached={reached}
+          ready={counts.ready}
+          sentToday={counts.sentToday}
+          dailyLimit={counts.dailyLimit}
+          text={{ ...text.progress, ofLimit: text.ofLimit }}
+        />
+        {/* Each status opens the list of those investors; the dots are the colours of the bar above. */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <InvitationStatusList
-            label={text.statSent} title={lists.sent.title(byStatus.sent.length)} description={lists.sent.description}
-            rows={byStatus.sent} text={lists}
+            label={text.statSignedIn} title={lists.signed_in.title} description={lists.signed_in.description}
+            rows={byStatus.signed_in} total={counts.total} tone="gain" text={lists}
+            detail={(row) => (row.signedInOn ? <p className="mt-1 text-xs text-subtle">{lists.signedInOn(row.signedInOn)}</p> : null)}
+          />
+          <InvitationStatusList
+            label={text.statSent} title={lists.sent.title} description={lists.sent.description}
+            rows={byStatus.sent} total={counts.total} tone="indigo" text={lists}
             detail={(row) => (row.sentOn ? <p className="mt-1 text-xs text-subtle">{text.sentOn(row.sentOn)}</p> : null)}
             action={sendAgainButton}
           />
           <InvitationStatusList
-            label={text.statFailed} title={lists.error.title(byStatus.error.length)} description={lists.error.description}
-            rows={byStatus.error} text={lists} alert={byStatus.error.length > 0}
+            label={text.statFailed} title={lists.error.title} description={lists.error.description}
+            rows={byStatus.error} total={counts.total} tone="loss" alert={byStatus.error.length > 0} text={lists}
             detail={(row) => (
-              <>
-                <p className="mt-1 text-xs text-loss">
-                  {failureText(row)} <span className="text-subtle">({text.failedAttempts(row.attempts)})</span>
+              <div className="mt-2 rounded-lg border border-loss/20 bg-loss/5 px-3 py-2 text-xs leading-relaxed text-loss">
+                <p>
+                  {failureText(row)} <span className="text-muted">({text.failedAttempts(row.attempts)})</span>
                 </p>
-                {row.attempts >= SUSPECT_ADDRESS_AFTER ? <p className="mt-0.5 text-xs font-medium text-loss">{text.failedSuspect}</p> : null}
-              </>
+                {row.attempts >= SUSPECT_ADDRESS_AFTER ? <p className="mt-1 font-semibold">{text.failedSuspect}</p> : null}
+              </div>
             )}
             action={sendAgainButton}
           />
           <InvitationStatusList
-            label={text.statSignedIn} title={lists.signed_in.title(byStatus.signed_in.length)} description={lists.signed_in.description}
-            rows={byStatus.signed_in} text={lists}
-            detail={(row) => (row.signedInOn ? <p className="mt-1 text-xs text-subtle">{lists.signedInOn(row.signedInOn)}</p> : null)}
-          />
-          <InvitationStatusList
-            label={text.statNoEmail} title={lists.no_email.title(byStatus.no_email.length)} description={lists.no_email.description}
-            rows={byStatus.no_email} text={lists}
+            label={text.statNoEmail} title={lists.no_email.title} description={lists.no_email.description}
+            rows={byStatus.no_email} total={counts.total} tone="warn" alert={byStatus.no_email.length > 0} text={lists}
             detail={() => null}
             action={(row) => (
               <Link href={`/admin/investors/${row.userId}/edit`} className={buttonStyles({ variant: "secondary", size: "sm" })}>
