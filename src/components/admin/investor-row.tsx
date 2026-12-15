@@ -5,15 +5,19 @@ import { createInvestorPasswordAction, setInvestorPasswordAction } from "@/actio
 import { hasInvestorStarter, readInvestorStarter } from "@/actions/investor-handoff";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
-import { Popup } from "@/components/ui/popup";
+import Link from "@/components/ui/navigation-link";
 import { TableCell } from "@/components/ui/table";
 import { useMessages } from "@/i18n/client";
+import { cn } from "@/lib/cn";
 import type { InvestorRow } from "@/server/queries/admin";
 import { InvestorPasswordForm } from "./investor-password-form";
 
-type RowProps = Pick<InvestorRow, "id" | "investorCode" | "fullName" | "email" | "loginReady"> & {
+type RowProps = Pick<InvestorRow, "fullName"> & {
   inactive: boolean;
+  /** The list's address with this investor's window open. */
+  openHref: string;
   codeEditor: ReactNode;
   children: ReactNode;
 };
@@ -138,9 +142,8 @@ function LoginCredentials({ userId, investorCode, hasPassword }: { userId: strin
   };
 
   return (
-    <section className="mt-4">
-      <h3 className="label-caps text-muted">{messages.auth.password}</h3>
-      {loading ? <p role="status" className="mt-2 text-sm text-muted">{text.checkingPassword}</p> : available ? (
+    <section>
+      {loading ? <p role="status" className="text-sm text-muted">{text.checkingPassword}</p> : available ? (
         <>
           <div className="mt-1.5 flex min-h-12 items-center gap-1 rounded-lg border border-line-strong bg-well py-1 pr-1 pl-3.5">
             <span className="min-w-0 flex-1 font-mono text-base font-semibold whitespace-pre-wrap wrap-anywhere select-all">
@@ -209,8 +212,11 @@ function LoginCredentials({ userId, investorCode, hasPassword }: { userId: strin
   );
 }
 
-/** The name is the keyboard-accessible trigger. Plain cells delegate to that same button. */
-export function InvestorDetailsRow({ id, investorCode, fullName, email, loginReady, inactive, codeEditor, children }: RowProps) {
+/**
+ * The investor window's "Zugangsdaten": investor ID, name and email, and the first password (show, copy, copy
+ * sign-in details, or create a new one). Mount it only while the tab is shown: it checks the stored password on mount.
+ */
+export function InvestorAccess({ id, investorCode, fullName, email, loginReady, inactive }: Pick<InvestorRow, "id" | "investorCode" | "fullName" | "email" | "loginReady"> & { inactive: boolean }) {
   const messages = useMessages();
   const text = messages.admin.investorDetail;
   const fields = [
@@ -218,7 +224,42 @@ export function InvestorDetailsRow({ id, investorCode, fullName, email, loginRea
     [text.fullName, fullName],
     [messages.auth.email, email ?? text.noEmail],
   ];
+  // Two cards across the window: who it is, and the password with its actions.
+  return (
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
+      <Card className="min-w-0">
+        <CardHeader title={messages.columns.investor} icon="users" />
+        <CardContent>
+          <dl className="divide-y divide-line">
+            {fields.map(([label, value]) => (
+              <div key={label} className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[10rem_1fr]">
+                <dt className="text-sm text-muted">{label}</dt>
+                <dd className={cn("font-medium wrap-anywhere", label === messages.auth.email && !email && "text-warn")}>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
+      <Card className="min-w-0">
+        <CardHeader title={messages.auth.password} icon="lock" />
+        <CardContent>
+          {inactive ? (
+            <Badge>{messages.investorStatus.deactivated}</Badge>
+          ) : (
+            <LoginCredentials key={id + investorCode} userId={id} investorCode={investorCode} hasPassword={loginReady} />
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
+/**
+ * A row of the investor list. A click on the row (or on the name, the keyboard-reachable link) opens the investor
+ * window on its "Zugangsdaten" tab; buttons, links and fields in the row keep their own action.
+ */
+export function InvestorDetailsRow({ fullName, inactive, openHref, codeEditor, children }: RowProps) {
+  const messages = useMessages();
   return (
     <tr
       className="cursor-pointer"
@@ -226,36 +267,22 @@ export function InvestorDetailsRow({ id, investorCode, fullName, email, loginRea
         const target = event.target;
         if (!(target instanceof Element) || target.closest("button, a, input, select, textarea, label, dialog, form, summary, [role=button]")) return;
         if (window.getSelection()?.type === "Range") return;
-        event.currentTarget.querySelector<HTMLButtonElement>("[data-investor-details] > button")?.click();
+        event.currentTarget.querySelector<HTMLAnchorElement>("a[data-investor-open]")?.click();
       }}
     >
       <TableCell className="whitespace-nowrap">{codeEditor}</TableCell>
       <TableCell className="font-medium text-fg">
-        <div data-investor-details className="flex flex-wrap items-center gap-2">
-          <Popup
-            title={text.accessTitle}
-            trigger={fullName}
-            triggerLabel={`${text.accessTitle} – ${fullName}`}
-            triggerClassName="cursor-pointer rounded-xs text-left hover:underline focus-visible:outline-2 focus-visible:outline-accent-400"
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={openHref}
+            scroll={false}
+            prefetch={false}
+            data-investor-open
+            aria-label={`${messages.admin.investorModal.open} – ${fullName}`}
+            className="rounded-xs text-left hover:underline focus-visible:outline-2 focus-visible:outline-accent-400"
           >
-            {() => (
-              <div className="cursor-auto font-normal">
-                <dl className="divide-y divide-line border-y border-line text-sm">
-                  {fields.map(([label, value]) => (
-                    <div key={label} className="grid gap-1 py-2.5 sm:grid-cols-[9rem_1fr]">
-                      <dt className="text-muted">{label}</dt>
-                      <dd className="font-medium wrap-anywhere">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-                {inactive ? (
-                  <div className="mt-4"><Badge>{messages.investorStatus.deactivated}</Badge></div>
-                ) : (
-                  <LoginCredentials key={id + investorCode} userId={id} investorCode={investorCode} hasPassword={loginReady} />
-                )}
-              </div>
-            )}
-          </Popup>
+            {fullName}
+          </Link>
           {inactive ? <Badge>{messages.investorStatus.deactivated}</Badge> : null}
         </div>
       </TableCell>

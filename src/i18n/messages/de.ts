@@ -1000,6 +1000,17 @@ export const de = {
       withdrawalsEmpty: "Keine Auszahlungen.",
       activityEmpty: "Keine Einträge.",
     },
+    investorModal: {
+      open: "Anleger öffnen",
+      close: "Schließen",
+      tabsLabel: "Bereiche des Anlegers",
+      tabs: { zugang: "Zugangsdaten", sonstiges: "Sonstiges", partner: "Partner", konto: "Konto", profil: "Profil" },
+      balance: (amount: string) => `Saldo ${amount}`,
+      monthTitle: (month: string) => `Monat ${month}`,
+      monthNote: "Der Monat, der in der Liste gewählt ist; ein anderer Monat lässt sich oben in der Liste wählen.",
+      noMovements: "In diesem Monat gibt es keine Einzahlungen, Auszahlungen oder anderen Bewegungen.",
+      fullPage: "Als ganze Seite öffnen",
+    },
     investorDetail: {
       accessTitle: "Anlegerdetails",
       noEmail: "Keine E-Mail-Adresse hinterlegt",

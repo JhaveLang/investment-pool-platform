@@ -4,6 +4,12 @@ import { InvestorCodeEditor, InvestorCodeSaveBar } from "@/components/admin/inve
 import { CredentialsDownload } from "@/components/admin/credentials-download";
 import { CreateInvestorButton } from "@/components/admin/create-investor-button";
 import { InvestorTable } from "@/components/admin/investor-table";
+import { InvestorAccountSections } from "@/components/admin/investor-account-sections";
+import { InvestorModal } from "@/components/admin/investor-modal";
+import { InvestorProfileSections } from "@/components/admin/investor-profile-sections";
+import { InvestorAccess } from "@/components/admin/investor-row";
+import { InvestorMonthTab, InvestorPartnerTab } from "@/components/admin/investor-window-tabs";
+import { Badge } from "@/components/ui/badge";
 import { StatementExport } from "@/components/admin/statement-export";
 import { StatusFilter } from "@/components/admin/status-filter";
 import { AutoSubmitSelect } from "@/components/ui/auto-submit-select";
@@ -19,11 +25,12 @@ import { getI18n, pageMetadata } from "@/i18n/server";
 import { cn } from "@/lib/cn";
 import { addDays, addMonths, todayIsoDate, type IsoMonth } from "@/lib/calendar";
 import { firstParam, parseChoiceParam, parsePageParam } from "@/lib/pagination";
-import { directoryStatementMonths } from "@/lib/statement-period";
+import { directoryStatementMonths, statementPeriodLabel } from "@/lib/statement-period";
+import { INVESTOR_WINDOW_PARAMS, INVESTOR_WINDOW_TABS, investorListHref } from "@/lib/investor-window";
 import { closeWithBookedBalance, kontenFiguresForMonth, kontenNoteItems, type KontenRow } from "@/lib/konten-figures";
 import { buildPeriodStatement, type StatementFigures } from "@/lib/statements";
 import { requireAdmin } from "@/server/auth/guards";
-import { INVESTOR_LIST_FILTERS, listInvestors } from "@/server/queries/admin";
+import { getInvestorDetail, INVESTOR_LIST_FILTERS, listInvestors } from "@/server/queries/admin";
 import { buildPartnerTree, commissionTotals } from "@/lib/partner-network";
 import { listClientCommissions, listPartnerNetwork } from "@/server/queries/partners";
 import { getFirstDepositMonth, loadPublishedMonths, loadStatementData } from "@/server/queries/statements";
@@ -56,26 +63,34 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
   const month = period.value;
   const monthQuery = month === currentMonth ? undefined : month;
   const upcoming = month > currentMonth;
-  const [result, firstMonth, network, commissions] = await Promise.all([
-    listInvestors({ status, search, page: parsePageParam(params.page) }),
+  const listPage = parsePageParam(params.page);
+  // The investor window (`?investor=…&tab=…`): an unknown or malformed id simply shows the list.
+  const windowTab = parseChoiceParam(firstParam(params[INVESTOR_WINDOW_PARAMS.tab]), INVESTOR_WINDOW_TABS, "zugang");
+  const windowId = firstParam(params[INVESTOR_WINDOW_PARAMS.investor]);
+  const [result, firstMonth, network, commissions, windowInvestor] = await Promise.all([
+    listInvestors({ status, search, page: listPage }),
     getFirstDepositMonth(),
-    listPartnerNetwork(),
-    listClientCommissions(),
+    // Only the investor window's Partner tab needs the network.
+    windowId ? listPartnerNetwork() : Promise.resolve([]),
+    windowId ? listClientCommissions() : Promise.resolve([]),
+    windowId ? getInvestorDetail(windowId) : Promise.resolve(null),
   ]);
-  // Each row's partner window gets only its own partners, with their partners underneath.
+  const listQuery = { q: search, status: explicitStatus ? status : undefined, month: monthQuery, page: listPage > 1 ? String(listPage) : undefined };
+  // The rows' figures, and the open window's investor's even when they are on another page of the list.
+  const figureAccounts = [...new Set([...result.rows.map((row) => row.accountId), ...(windowInvestor ? [windowInvestor.accountId] : [])])];
+  // The window's Partner tab shows only that investor's partners, with their partners underneath.
   const totals = commissionTotals(commissions);
-  const partnerTrees = new Map(result.rows.map((row) => [row.accountId, buildPartnerTree(row.accountId, network, totals)]));
   const statements: Record<string, StatementFigures> = {};
   if (!upcoming) {
     // Month-end returns have a ledger value date on the following day.
-    const data = await loadStatementData(result.rows.map((row) => row.accountId), addDays(period.to, 1));
+    const data = await loadStatementData(figureAccounts, addDays(period.to, 1));
     for (const [accountId, account] of data) {
       statements[accountId] = buildPeriodStatement(account.entries, account.movements, period);
     }
   }
   // For September to November 2026 the figures published before this system stand in for the row, shown like any other month.
   const konten: Record<string, KontenRow> = {};
-  for (const [accountId, published] of await loadPublishedMonths(result.rows.map((row) => row.accountId))) {
+  for (const [accountId, published] of await loadPublishedMonths(figureAccounts)) {
     const figures = kontenFiguresForMonth(published.months, period.from);
     if (figures && period.from.endsWith("-01")) {
       const items = kontenNoteItems(published.notes, period.from);
@@ -162,7 +177,7 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
         </p>
         <PendingResults>
           <Card>
-            <InvestorTable investors={result.rows} partnerTrees={partnerTrees} period={period} statements={statements} konten={konten} />
+            <InvestorTable investors={result.rows} period={period} statements={statements} konten={konten} listQuery={listQuery} />
             {result.totalCount > 0 && (
               <Pagination result={result} basePath="/admin/investors" query={{ q: search, status, month: monthQuery }} />
             )}
@@ -170,6 +185,74 @@ export default async function AdminInvestorsPage({ searchParams }: PageProps<"/a
         </PendingResults>
         </PendingResultsScope>
       </InvestorCodeEditor>
+      {windowInvestor ? (
+        <InvestorModal
+          key={windowInvestor.id}
+          title={windowInvestor.fullName}
+          code={windowInvestor.investorCode}
+          badge={windowInvestor.deactivatedAt ? <Badge>{messages.investorStatus.deactivated}</Badge> : undefined}
+          subtitle={[
+            windowInvestor.email ?? (windowInvestor.sharedEmail && text.investorDetail.sharedEmailShort(windowInvestor.sharedEmail)),
+            text.investorModal.balance(format.currency(windowInvestor.balanceCents)),
+            !windowInvestor.loginReady && messages.auth.pendingSetup,
+          ].filter(Boolean).join(" · ")}
+          initialTab={windowTab}
+          closeHref={investorListHref(listQuery)}
+          fullPageHrefs={{ view: `/admin/investors/${windowInvestor.id}`, edit: `/admin/investors/${windowInvestor.id}/edit` }}
+          tabs={[
+            {
+              key: "zugang", label: text.investorModal.tabs.zugang, onlyWhileShown: true,
+              content: (
+                <InvestorAccess
+                  id={windowInvestor.id}
+                  investorCode={windowInvestor.investorCode}
+                  fullName={windowInvestor.fullName}
+                  email={windowInvestor.email ?? windowInvestor.sharedEmail}
+                  loginReady={windowInvestor.loginReady}
+                  inactive={windowInvestor.deactivatedAt !== null}
+                />
+              ),
+            },
+            {
+              key: "sonstiges", label: text.investorModal.tabs.sonstiges,
+              content: (
+                <InvestorMonthTab
+                  periodLabel={statementPeriodLabel(period, format)}
+                  openingHeader={format.dayMonthName(period.from)}
+                  closingHeader={addDays(period.to, 1).endsWith("-01") ? format.dayMonthName(addDays(period.to, 1)) : text.investorMonth.balanceAsOf(format.dayMonthName(period.to))}
+                  statement={statements[windowInvestor.accountId]}
+                  published={konten[windowInvestor.accountId]}
+                />
+              ),
+            },
+            {
+              key: "partner", label: text.investorModal.tabs.partner,
+              content: <InvestorPartnerTab investor={windowInvestor} tree={buildPartnerTree(windowInvestor.accountId, network, totals)} />,
+            },
+            {
+              key: "konto", label: text.investorModal.tabs.konto,
+              content: (
+                <InvestorAccountSections
+                  investor={windowInvestor}
+                  showPartners={false}
+                  ledgerPage={parsePageParam(params[INVESTOR_WINDOW_PARAMS.ledger])}
+                  activityPage={parsePageParam(params[INVESTOR_WINDOW_PARAMS.activity])}
+                  pager={{
+                    basePath: "/admin/investors",
+                    query: { ...listQuery, [INVESTOR_WINDOW_PARAMS.investor]: windowInvestor.id, [INVESTOR_WINDOW_PARAMS.tab]: "konto" },
+                    ledgerParam: INVESTOR_WINDOW_PARAMS.ledger,
+                    activityParam: INVESTOR_WINDOW_PARAMS.activity,
+                  }}
+                />
+              ),
+            },
+            {
+              key: "profil", label: text.investorModal.tabs.profil,
+              content: <InvestorProfileSections investor={windowInvestor} showReferral={false} />,
+            },
+          ]}
+        />
+      ) : null}
     </>
   );
 }

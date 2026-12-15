@@ -2,7 +2,7 @@ import { getI18n } from "@/i18n/server";
 import { cn } from "@/lib/cn";
 import type { KontenRow } from "@/lib/konten-figures";
 import { statementVarianceCents, type StatementFigures, type StatementMovement } from "@/lib/statements";
-import { KontenMovementsWindow, StatementMovementsWindow, type WindowMovement } from "./misc-windows";
+import { KontenMovementsPanel, KontenMovementsWindow, StatementMovementsPanel, StatementMovementsWindow, type WindowMovement } from "./misc-windows";
 
 /** An amount of the monthly statement, or "–" when there is none (nothing booked yet, return not booked). */
 export async function StatementAmount({ cents, signed = false }: { cents: number | null; signed?: boolean }) {
@@ -44,4 +44,18 @@ export function StatementMovements({ movements, investorName, periodLabel }: { m
 export function KontenMovements({ row, investorName, periodLabel }: { row: KontenRow; investorName: string; periodLabel: string }) {
   const items = row.items.map(({ amountCents, code, day, label }) => ({ amountCents, code, day, label }));
   return <KontenMovementsWindow items={items} notes={row.notes} otherCents={row.otherCents} investorName={investorName} periodLabel={periodLabel} />;
+}
+
+const plainMovements = (movements: StatementMovement[]) => movements.map(({ kind, status, walletType, valueDate, amountCents, pending, booked }) =>
+  ({ kind, status, walletType, valueDate, amountCents, pending, booked }) as WindowMovement);
+
+/** The month's movements in place (the investor window), without reference numbers. */
+export function StatementMovementsInline({ movements, emptyText }: { movements: StatementMovement[]; emptyText: string }) {
+  return <StatementMovementsPanel movements={plainMovements(movements)} emptyText={emptyText} />;
+}
+
+/** "Sonstiges" from the Konten page in place (the investor window). */
+export function KontenMovementsInline({ row }: { row: KontenRow }) {
+  const items = row.items.map(({ amountCents, code, day, label }) => ({ amountCents, code, day, label }));
+  return <KontenMovementsPanel items={items} notes={row.notes} otherCents={row.otherCents} />;
 }

@@ -8,13 +8,12 @@ import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/ta
 import { getI18n } from "@/i18n/server";
 import { addDays } from "@/lib/calendar";
 import { statementPeriodLabel, type StatementPeriod } from "@/lib/statement-period";
+import { investorListHref } from "@/lib/investor-window";
 import type { KontenRow } from "@/lib/konten-figures";
 import type { StatementFigures } from "@/lib/statements";
 import type { InvestorRow } from "@/server/queries/admin";
 import { EditableInvestorCode } from "./investor-code-editor";
 import { InvestorStatusButton } from "./investor-status-button";
-import type { PartnerTreeNode } from "@/lib/partner-network";
-import { InvestorPartners } from "./referral-directory";
 import { KontenMovements, StatementAmount, StatementClosingAmount, StatementMovements } from "./statement-cells";
 
 // When the table is wider than the screen it scrolls sideways; the actions stay pinned to the right edge so they are
@@ -24,25 +23,26 @@ const pinnedActions = "sticky right-0 w-px shadow-[-12px_0_12px_-12px_rgba(29,22
 
 type InvestorTableProps = {
   investors: InvestorRow[];
-  /** Each investor's partners (by account), with their own partners underneath. */
-  partnerTrees: ReadonlyMap<string, PartnerTreeNode[]>;
   /** The date range for the displayed statement figures. */
   period: StatementPeriod;
   /** Statement figures per account id. */
   statements: Record<string, StatementFigures>;
   /** Figures from the former Konten page for this month, per account id; they replace the booked figures in the row. */
   konten?: Record<string, KontenRow>;
+  /** The list's filters, kept when a row opens the investor window. */
+  listQuery: Record<string, string | undefined>;
 };
 
 /**
  * The investor list with the selected period’s figures, and view / edit / deactivate actions per row. A click on an
  * investor ID edits it in place; render it inside an `InvestorCodeEditor`.
  */
-export async function InvestorTable({ investors, partnerTrees, period, statements, konten = {} }: InvestorTableProps) {
+export async function InvestorTable({ investors, period, statements, konten = {}, listQuery }: InvestorTableProps) {
   const { messages, format } = await getI18n();
   const columns = messages.columns;
   const monthText = messages.admin.investorMonth;
   const actions = messages.admin.investorActions;
+  const partnerText = messages.investorOptions;
   const exportText = messages.admin.investorExport;
   const label = statementPeriodLabel(period, format);
   // The balance columns are named by their day: the month's first ("1. November") and the next month's first
@@ -73,11 +73,8 @@ export async function InvestorTable({ investors, partnerTrees, period, statement
           return (
             <InvestorDetailsRow
               key={investor.id}
-              id={investor.id}
-              investorCode={investor.investorCode}
               fullName={investor.fullName}
-              email={investor.email}
-              loginReady={investor.loginReady}
+              openHref={investorListHref(listQuery, { investorId: investor.id, tab: "zugang" })}
               inactive={investor.deactivatedAt !== null}
               codeEditor={
                 <EditableInvestorCode
@@ -120,21 +117,24 @@ export async function InvestorTable({ investors, partnerTrees, period, statement
               )}
               <TableCell className={`${pinnedActions} bg-surface`}>
                 <div className="flex items-start gap-2">
-                  <InvestorPartners
-                    investorName={investor.fullName}
-                    investorCode={investor.investorCode}
-                    tree={partnerTrees.get(investor.accountId) ?? []}
-                  />
-                  <Link prefetch={false}
-                    href={`/admin/investors/${investor.id}`}
+                  {/* Partner, view and edit open the investor window on their tab. */}
+                  <Link prefetch={false} scroll={false}
+                    href={investorListHref(listQuery, { investorId: investor.id, tab: "partner" })}
+                    aria-label={partnerText.partnersFor(`${investor.fullName} (${investor.investorCode})`)}
+                    className={buttonStyles({ variant: "secondary", size: "sm" })}
+                  >
+                    {partnerText.partners}
+                  </Link>
+                  <Link prefetch={false} scroll={false}
+                    href={investorListHref(listQuery, { investorId: investor.id, tab: "konto" })}
                     aria-label={actions.viewInvestor(investor.fullName)}
                     title={actions.view}
                     className={buttonStyles({ size: "iconSm" })}
                   >
                     <Icon name="eye" className="size-4" />
                   </Link>
-                  <Link prefetch={false}
-                    href={`/admin/investors/${investor.id}/edit`}
+                  <Link prefetch={false} scroll={false}
+                    href={investorListHref(listQuery, { investorId: investor.id, tab: "profil" })}
                     aria-label={actions.editInvestor(investor.fullName)}
                     title={actions.edit}
                     className={buttonStyles({ variant: "secondary", size: "iconSm" })}

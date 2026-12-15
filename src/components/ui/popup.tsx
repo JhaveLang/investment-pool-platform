@@ -17,7 +17,7 @@ const sizeStyles = {
 
 // Fades, scales and rises a little on opening, and reverses on closing (`@starting-style` plus discrete transitions of
 // display and the top layer); the dark backdrop fades with it. Without motion it simply appears.
-const motionStyles = cn(
+export const popupMotionStyles = cn(
   "translate-y-2 scale-[0.97] opacity-0 transition-[opacity,scale,translate,overlay,display] transition-discrete duration-200 ease-out",
   "open:translate-y-0 open:scale-100 open:opacity-100 starting:open:translate-y-2 starting:open:scale-[0.97] starting:open:opacity-0",
   "backdrop:bg-black/0 backdrop:transition-[background-color,overlay,display] backdrop:transition-discrete backdrop:duration-200",
@@ -133,7 +133,7 @@ export function Popup({
           sizeStyles[size],
           // A fixed-height window is a column, so its content can fill it and keep e.g. paging at the bottom.
           fixedHeight && "h-[min(56rem,calc(100dvh-2rem))] open:flex open:flex-col",
-          motionStyles,
+          popupMotionStyles,
         )}
       >
         {/* A tinted header band. The title and close button stay in view while long content scrolls beneath them;

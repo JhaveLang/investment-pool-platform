@@ -282,25 +282,68 @@ export function KontenMovementsWindow({ items, notes, otherCents, investorName, 
         <span className={cn("amount font-medium", signedTone(net ?? 0))}>{format.signedCurrency(net ?? 0)}</span>
       )}
     >
-      {() => (
-        <>
-          {/* The owner's complete note first, large: it is the original record the month's figures come from. */}
-          {notes ? (
-            <section className="mb-4 rounded-xl border border-accent-400/30 bg-raised p-4">
-              <h3 className="label-caps flex items-center gap-1.5 text-accent-400">
-                <Icon name="file" className="size-4" />
-                {text.kontenFullNote}
-              </h3>
-              <p className="mt-2 text-base leading-relaxed font-medium break-words whitespace-pre-line text-fg">{notes}</p>
-            </section>
-          ) : null}
-          {items.length > 0 ? (
-            <KontenItemsContent items={items} />
-          ) : (
-            <p className="text-sm text-muted">{text.kontenNoDatedEntries}</p>
-          )}
-        </>
-      )}
+      {() => <KontenNoteAndItems items={items} notes={notes} />}
     </Popup>
+  );
+}
+
+/** The owner's complete note first, large (the original record the month's figures come from), then the entries. */
+function KontenNoteAndItems({ items, notes }: { items: KontenNoteItem[]; notes: string }) {
+  const text = useMessages().admin.investorMonth;
+  return (
+    <>
+      {notes ? (
+        <section className="mb-4 rounded-xl border border-accent-400/30 bg-raised p-4">
+          <h3 className="label-caps flex items-center gap-1.5 text-accent-400">
+            <Icon name="file" className="size-4" />
+            {text.kontenFullNote}
+          </h3>
+          <p className="mt-2 text-base leading-relaxed font-medium break-words whitespace-pre-line text-fg">{notes}</p>
+        </section>
+      ) : null}
+      {items.length > 0 ? (
+        <KontenItemsContent items={items} />
+      ) : (
+        <p className="text-sm text-muted">{text.kontenNoDatedEntries}</p>
+      )}
+    </>
+  );
+}
+
+/** The month's "Sonstiges" from the Konten page shown in place (the investor window), with the change in balance. */
+export function KontenMovementsPanel({ items, notes, otherCents }: { items: KontenNoteItem[]; notes: string; otherCents: number | null }) {
+  const messages = useMessages();
+  const format = useFormatter();
+  const text = messages.admin.investorMonth;
+  const net = otherCents || null;
+  return (
+    <div className="flex flex-col gap-4">
+      {net !== null ? <div className="self-end text-right"><HeaderTotal label={text.kontenNetChange} amount={format.signedCurrency(net)} cents={net} /></div> : null}
+      <KontenNoteAndItems items={items} notes={notes} />
+    </div>
+  );
+}
+
+/** The month's movements shown in place (the investor window): the booked total, then all of them with their tabs. */
+export function StatementMovementsPanel({ movements, emptyText }: { movements: WindowMovement[]; emptyText: string }) {
+  const messages = useMessages();
+  const format = useFormatter();
+  const text = messages.admin.investorMonth;
+  if (movements.length === 0) return <p className="text-sm text-muted">{emptyText}</p>;
+  const sum = (list: WindowMovement[]) => list.reduce((total, movement) => total + movement.amountCents, 0);
+  const booked = movements.filter((movement) => movement.booked);
+  const open = movements.filter((movement) => movement.pending && !movement.booked);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="self-end text-right">
+        <HeaderTotal
+          label={text.bookedTotal}
+          amount={format.signedCurrency(sum(booked))}
+          cents={sum(booked)}
+          note={open.length > 0 ? `${text.pendingTotal}: ${format.signedCurrency(sum(open))}` : undefined}
+        />
+      </div>
+      <StatementMovementsContent movements={movements} />
+    </div>
   );
 }

@@ -989,6 +989,17 @@ export const en: Messages = {
       withdrawalsEmpty: "No withdrawals.",
       activityEmpty: "No entries.",
     },
+    investorModal: {
+      open: "Open investor",
+      close: "Close",
+      tabsLabel: "Investor sections",
+      tabs: { zugang: "Sign-in details", sonstiges: "Other movements", partner: "Partners", konto: "Account", profil: "Profile" },
+      balance: (amount: string) => `Balance ${amount}`,
+      monthTitle: (month: string) => `Month ${month}`,
+      monthNote: "The month chosen in the list; pick another month at the top of the list.",
+      noMovements: "No deposits, payouts or other movements in this month.",
+      fullPage: "Open as full page",
+    },
     investorDetail: {
       accessTitle: "Investor details",
       noEmail: "No email on file",
