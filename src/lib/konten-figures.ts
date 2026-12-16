@@ -1,4 +1,12 @@
-import { depositCreditCents, withdrawalDebitCents } from "./fees";
+import { depositCreditCents } from "./fees";
+
+/**
+ * A bank payout from the owner's Konten notes, as he booked it before the platform: payout ÷ 0,98 to the nearest cent
+ * (03LP02, mail of 15.12.2026: 235,00 : 0,98 = 239,80). Payouts on the platform round the fee down (`withdrawalFeeCents`).
+ */
+function kontenBankPayoutDebitCents(payoutCents: number): number {
+  return Math.round((payoutCents * 100) / 98);
+}
 import { parseAmountToCents } from "./money";
 
 /** One column pair of the former Konten page: the balance on `balanceDate` and the return earned in that month. */
@@ -52,7 +60,7 @@ export function bookedNoteItem(item: KontenNoteItem): KontenNoteItem {
   if (item.code !== "B" || /fix/i.test(item.label)) return item;
   return item.amountCents > 0
     ? { ...item, amountCents: depositCreditCents(item.amountCents, "bank_transfer") }
-    : { ...item, amountCents: -withdrawalDebitCents(-item.amountCents, "bank_transfer") };
+    : { ...item, amountCents: -kontenBankPayoutDebitCents(-item.amountCents) };
 }
 
 /**
