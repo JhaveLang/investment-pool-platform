@@ -230,6 +230,16 @@ describe("kontenMonthReturn (the owner's Konten page formula)", () => {
       expect(result.returnCents).toBe(6452 + 10406 + 14800);
     });
 
+    it("19WO02, November 2026: money arriving before the payout covers it and earns up to it, then joins the rest", () => {
+      // 3.585,15 for 16/31 (86,23) and 8.122 Fix-Pool from the 2nd for 14/31 (170,93); 10.000 requested on the 17th
+      // leaves 1.964,31 for 15/31 (44,29); 45.500 Fix-Pool from the 30th earns 1/31 (68,40).
+      const result = kontenMonthReturn(
+        [change("2026-11-01", 358515), change("2026-11-02", 812200), payout("2026-11-17", -1000000), change("2026-11-30", 4550000)],
+        NOVEMBER_START, NOVEMBER_END, 46_600,
+      );
+      expect(result.returnCents).toBe(8623 + 17093 + 4429 + 6840);
+    });
+
     it("adds deposits as before alongside a payout", () => {
       const withoutDeposit = kontenMonthReturn([change("2026-11-01", 3837205), payout("2026-11-11", -1000000)], NOVEMBER_START, NOVEMBER_END, 46_600);
       const withDeposit = kontenMonthReturn(

@@ -127,7 +127,8 @@ const dayOfMonth = (date: IsoDate) => Number(date.slice(8, 10));
  * - a payout requested on day d splits the month (the owner's rules and his 41MS03 calculation, 16 December 2026): the
  *   capital earns (d − 1) of 31 parts, that return joins the capital, the payout with its fee leaves it, and the rest
  *   earns the remaining parts. 38.372,05 with 10.000 requested on the 11th: 576,82 for 10/31, then 28.948,87 earns
- *   913,85 for 21/31;
+ *   913,85 for 21/31. New money that starts before the payout earns its own parts up to it and then joins the capital
+ *   that the payout leaves (19WO02, November: 8.122 from the 2nd covers 10.000 requested on the 17th);
  * - a transfer to another investor still earns this month (its change takes effect on the 1st of the next month, see
  *   `accrualStart`);
  * - every part is rounded to the cent on its own, as the page did.
@@ -148,6 +149,7 @@ export function kontenMonthReturn(
   let returnCents = ZERO;
   let capitalParts = ZERO; // capital × earning parts, over 31 × monthDays, for the average shown to admins
   const payoutsByParts = new Map<number, number>();
+  const newMoney: {start: number; amountCents: number; effectiveOn: IsoDate}[] = [];
   for (const change of changes) {
     if (change.effectiveOn > periodEnd || change.amountCents === 0) continue;
     const amount = BigInt(change.amountCents);
@@ -169,34 +171,45 @@ export function kontenMonthReturn(
       capitalParts -= amount * BigInt(missed) * BigInt(monthDays);
       continue;
     }
-    const days = Math.min(KONTEN_MONTH_DAYS - start, monthDays - start + 1)
-      - pausedDaysBetween(addDays(change.effectiveOn, 1), periodEnd, paused);
-    if (days <= 0) continue;
-    returnCents += divideRounded(amount * rate * BigInt(days), partDays * PPM_PER_UNIT);
-    capitalParts += amount * BigInt(days) * BigInt(monthDays);
+    newMoney.push({start, amountCents: change.amountCents, effectiveOn: change.effectiveOn});
   }
   if (payoutsByParts.size === 0) {
+    for (const money of newMoney) {
+      const days = Math.min(KONTEN_MONTH_DAYS - money.start, monthDays - money.start + 1)
+        - pausedDaysBetween(addDays(money.effectiveOn, 1), periodEnd, paused);
+      if (days <= 0) continue;
+      const amount = BigInt(money.amountCents);
+      returnCents += divideRounded(amount * rate * BigInt(days), partDays * PPM_PER_UNIT);
+      capitalParts += amount * BigInt(days) * BigInt(monthDays);
+    }
     const base = BigInt(baseCents);
     returnCents += divideRounded(base * rate * BigInt(activeDays), BigInt(monthDays) * PPM_PER_UNIT);
     capitalParts += base * BigInt(activeDays) * partDays;
   } else {
-    // The month in segments split by the payouts; each segment's return joins the capital of the next one. Paused days
-    // scale every segment alike (activeDays ÷ monthDays).
-    let capital = BigInt(baseCents);
-    let earnedParts = 0;
-    const segment = (parts: number) => {
-      const earning = capital > ZERO ? capital : ZERO;
-      const earned = divideRounded(earning * rate * BigInt(parts) * BigInt(activeDays), partDays * BigInt(monthDays) * PPM_PER_UNIT);
+    // The month in segments split by the payouts. Each piece of money (the month's capital, new money from its start
+    // part) earns its own parts, rounded on its own; at a payout the pieces already earning join one capital with their
+    // return, and the payout leaves it. Paused days scale every segment alike (activeDays ÷ monthDays).
+    const newMoneyEnd = Math.min(KONTEN_MONTH_DAYS, monthDays + 1);
+    let pieces = [{start: 0, end: KONTEN_MONTH_DAYS, cents: BigInt(baseCents)},
+      ...newMoney.map(money => ({start: money.start, end: newMoneyEnd, cents: BigInt(money.amountCents)}))];
+    const earn = (cents: bigint, parts: number) => {
+      if (parts <= 0) return ZERO;
+      const earning = cents > ZERO ? cents : ZERO;
       capitalParts += earning * BigInt(parts) * BigInt(activeDays);
+      const earned = divideRounded(earning * rate * BigInt(parts) * BigInt(activeDays), partDays * BigInt(monthDays) * PPM_PER_UNIT);
       returnCents += earned;
-      capital += earned;
+      return earned;
     };
     for (const [parts, amountCents] of [...payoutsByParts].sort(([first], [second]) => first - second)) {
-      segment(parts - earnedParts);
-      capital += BigInt(amountCents);
-      earnedParts = parts;
+      let capital = BigInt(amountCents);
+      const later = [];
+      for (const piece of pieces) {
+        if (piece.start < parts) capital += piece.cents + earn(piece.cents, Math.min(parts, piece.end) - piece.start);
+        else later.push(piece);
+      }
+      pieces = [{start: parts, end: KONTEN_MONTH_DAYS, cents: capital}, ...later];
     }
-    segment(KONTEN_MONTH_DAYS - earnedParts);
+    for (const piece of pieces) earn(piece.cents, piece.end - piece.start);
   }
   return {
     averageCapitalCents: Number(divideRounded(capitalParts, partDays * BigInt(monthDays))),
