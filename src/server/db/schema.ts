@@ -550,6 +550,12 @@ export const withdrawals = pgTable(
     status: withdrawalStatusEnum("status").notNull().default("pending"),
     /** Paid out by hand before or outside the platform and recorded by the admin afterwards; has no stored destination. */
     paidOutside: boolean("paid_outside").notNull().default(false),
+    /**
+     * Booked by a payout plan when a month closes (monthly rewards or a fixed amount). It earns the whole month it is
+     * paid in, like the owner's monthly return payouts dated the 2nd (03LP02, 03WH03, mails of 14/15 December 2026);
+     * any other payout stops earning on its request day.
+     */
+    scheduled: boolean("scheduled").notNull().default(false),
     /** When payout and fee were booked to the ledger: on approval (before 2026-11-23: on request). */
     debitedAt: timestamp("debited_at", { withTimezone: true }),
     idempotencyKey: uuid("idempotency_key").notNull(),

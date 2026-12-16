@@ -23,6 +23,8 @@ type RequestWithdrawalInput<Holder extends string | null = string> = {
   destination: PayoutDestination<Holder>;
   idempotencyKey: string;
   ipAddress: string | null;
+  /** Booked by a payout plan at the month's close; see `withdrawals.scheduled`. */
+  scheduled?: boolean;
 };
 
 /** Total taken from the balance: payout plus fee. */
@@ -71,6 +73,7 @@ export async function requestWithdrawalInTransaction(tx: DbTransaction, input: R
       // Each request keeps its own copy of the destination (IBAN or account number with BIC, or address and memo).
       ...destinationColumns(destination),
       idempotencyKey: input.idempotencyKey,
+      scheduled: input.scheduled ?? false,
       reference: generateReference("AZ"),
     })
     .returning();

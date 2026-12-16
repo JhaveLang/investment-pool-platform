@@ -52,7 +52,7 @@ export async function bookScheduledPayouts(tx: DbTransaction, period: typeof ret
     }
     try {
       const destination = destinationFromColumns(plan);
-      await requestWithdrawalInTransaction(tx, { userId, amountCents: amount, destination, idempotencyKey: randomUUID(), ipAddress: null });
+      await requestWithdrawalInTransaction(tx, { userId, amountCents: amount, destination, idempotencyKey: randomUUID(), ipAddress: null, scheduled: true });
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
       await recordAudit(tx, { actorUserId: period.createdByUserId, action: "payout.plan_skipped", entityType: "account",

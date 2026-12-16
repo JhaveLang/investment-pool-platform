@@ -1,0 +1,1 @@
+ALTER TABLE "withdrawals" ADD COLUMN "scheduled" boolean DEFAULT false NOT NULL;

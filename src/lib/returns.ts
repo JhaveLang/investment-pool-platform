@@ -96,10 +96,22 @@ export function sumCapitalDays(
  * A change of capital for the owner's month formula (`kontenMonthReturn`): it earns from `effectiveOn`. `carriedOver` marks
  * money that came in before the month but starts earning during it (a deposit whose 7 days run into the month).
  */
-export type KontenCapitalChange = CapitalChange & { carriedOver: boolean };
+export type KontenCapitalChange = CapitalChange & {
+  carriedOver: boolean;
+  /** A payout (with its fee or reversal) requested during the month: `effectiveOn` is its request day. */
+  payout?: boolean;
+};
 
 /** The owner's Konten page treats every month as 31 days for the part of a month that new money earns. */
 export const KONTEN_MONTH_DAYS = 31;
+
+/**
+ * Parts of 31 that the capital earns before a payout requested on `day`: no return from the request day on (the
+ * owner's rules of 16 December 2026: "if a withdrawal is requested on the 20th, returns are accrued for 19 days").
+ */
+export function kontenPartsBeforePayout(day: number): number {
+  return Math.min(KONTEN_MONTH_DAYS, Math.max(0, day - 1));
+}
 
 const dayOfMonth = (date: IsoDate) => Number(date.slice(8, 10));
 
@@ -112,8 +124,12 @@ const dayOfMonth = (date: IsoDate) => Number(date.slice(8, 10));
  *   starts on the 27th and earns 4/31 of the month;
  * - a deposit from the previous month whose 7 days run into this month is part of the month's capital but misses the
  *   days before its start: (start day − 1) of 31 parts;
- * - money going out during the month still earns this month (its change takes effect on the 1st of the next month,
- *   see `accrualStart`);
+ * - a payout requested on day d splits the month (the owner's rules and his 41MS03 calculation, 16 December 2026): the
+ *   capital earns (d − 1) of 31 parts, that return joins the capital, the payout with its fee leaves it, and the rest
+ *   earns the remaining parts. 38.372,05 with 10.000 requested on the 11th: 576,82 for 10/31, then 28.948,87 earns
+ *   913,85 for 21/31;
+ * - a transfer to another investor still earns this month (its change takes effect on the 1st of the next month, see
+ *   `accrualStart`);
  * - every part is rounded to the cent on its own, as the page did.
  * Paused days (a deactivated investor) earn nothing.
  */
@@ -131,6 +147,7 @@ export function kontenMonthReturn(
   let baseCents = 0;
   let returnCents = ZERO;
   let capitalParts = ZERO; // capital × earning parts, over 31 × monthDays, for the average shown to admins
+  const payoutsByParts = new Map<number, number>();
   for (const change of changes) {
     if (change.effectiveOn > periodEnd || change.amountCents === 0) continue;
     const amount = BigInt(change.amountCents);
@@ -139,6 +156,11 @@ export function kontenMonthReturn(
       continue;
     }
     const start = dayOfMonth(change.effectiveOn);
+    if (change.payout) {
+      const parts = kontenPartsBeforePayout(start);
+      payoutsByParts.set(parts, (payoutsByParts.get(parts) ?? 0) + change.amountCents);
+      continue;
+    }
     if (change.carriedOver) {
       // Part of the month's capital, but the days before its start earn nothing.
       baseCents += change.amountCents;
@@ -153,9 +175,29 @@ export function kontenMonthReturn(
     returnCents += divideRounded(amount * rate * BigInt(days), partDays * PPM_PER_UNIT);
     capitalParts += amount * BigInt(days) * BigInt(monthDays);
   }
-  const base = BigInt(baseCents);
-  returnCents += divideRounded(base * rate * BigInt(activeDays), BigInt(monthDays) * PPM_PER_UNIT);
-  capitalParts += base * BigInt(activeDays) * partDays;
+  if (payoutsByParts.size === 0) {
+    const base = BigInt(baseCents);
+    returnCents += divideRounded(base * rate * BigInt(activeDays), BigInt(monthDays) * PPM_PER_UNIT);
+    capitalParts += base * BigInt(activeDays) * partDays;
+  } else {
+    // The month in segments split by the payouts; each segment's return joins the capital of the next one. Paused days
+    // scale every segment alike (activeDays ÷ monthDays).
+    let capital = BigInt(baseCents);
+    let earnedParts = 0;
+    const segment = (parts: number) => {
+      const earning = capital > ZERO ? capital : ZERO;
+      const earned = divideRounded(earning * rate * BigInt(parts) * BigInt(activeDays), partDays * BigInt(monthDays) * PPM_PER_UNIT);
+      capitalParts += earning * BigInt(parts) * BigInt(activeDays);
+      returnCents += earned;
+      capital += earned;
+    };
+    for (const [parts, amountCents] of [...payoutsByParts].sort(([first], [second]) => first - second)) {
+      segment(parts - earnedParts);
+      capital += BigInt(amountCents);
+      earnedParts = parts;
+    }
+    segment(KONTEN_MONTH_DAYS - earnedParts);
+  }
   return {
     averageCapitalCents: Number(divideRounded(capitalParts, partDays * BigInt(monthDays))),
     returnCents: Number(returnCents),

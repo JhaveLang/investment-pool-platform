@@ -22,8 +22,10 @@ export const depositValueDate = sql<string>`coalesce(${deposits.receivedOn}, ${b
 /**
  * First day on which a ledger entry changes the earning capital, following the owner's Konten page (reverse-engineered
  * from his figures, December 2026; see `kontenMonthReturn`):
- * - money going out (payouts with their fee and refund, transfers to another investor) still earns the month it leaves
- *   in and leaves the capital on the 1st of the next month, so a payout never reduces that month's return;
+ * - a payout (with its fee and refund) leaves the capital on its request day, and `kontenMonthReturn` splits the month
+ *   there (the owner's rules of 16 December 2026); a payout plan's monthly payout earns the whole month it is paid in;
+ * - a transfer to another investor still earns the month it leaves in and leaves the capital on the 1st of the next
+ *   month;
  * - a deposit earns from 7 days after receipt; a Fixed Income maturity (principal and return) and an incoming transfer
  *   from their day; a deposit straight into a Fixed Income from its maturity;
  * - a month's return earns from the 1st of the following month (compounding), partner commission from the 1st of the
@@ -35,8 +37,18 @@ export const depositValueDate = sql<string>`coalesce(${deposits.receivedOn}, ${b
  * to zero. Needs the ledger joined with deposits, withdrawals, return periods, promo bookings and opening balances.
  */
 const nextMonthOf = (day: SQL<string>) => sql<string>`(date_trunc('month', ${day}::timestamp) + interval '1 month')::date`;
+
+/**
+ * A payout stops earning on its request day and `kontenMonthReturn` splits the month there (the owner's rules of
+ * 16 December 2026); a payout plan's monthly payout earns the whole month it is paid in and leaves on the 1st of the
+ * next one (`withdrawals.scheduled`).
+ */
+const isWithdrawalEntry = sql<boolean>`(${ledgerEntries.entryType} in ('withdrawal', 'withdrawal_fee', 'withdrawal_reversal'))`;
+const payoutStart = (requestDay: SQL<string>) =>
+  sql<string>`case when ${withdrawals.scheduled} then ${nextMonthOf(requestDay)} else ${requestDay} end`;
+
 const accrualStart = sql<string>`case
-  when ${ledgerEntries.entryType} in ('withdrawal', 'withdrawal_fee', 'withdrawal_reversal') then ${nextMonthOf(berlinDate(withdrawals.createdAt))}
+  when ${isWithdrawalEntry} then ${payoutStart(berlinDate(withdrawals.createdAt))}
   when ${ledgerEntries.entryType} = 'transfer_out' then ${nextMonthOf(berlinDate(ledgerEntries.createdAt))}
   when ${ledgerEntries.transferId} is not null then ${berlinDate(ledgerEntries.createdAt)}
   when ${ledgerEntries.openingBalanceId} is not null then ${openingBalances.balanceDate}
@@ -75,6 +87,7 @@ export async function loadCapitalChanges(
       accountId: ledgerEntries.accountId,
       effectiveOn: sql<string>`greatest(${accrualStart}, ${periodStart}::date)`.as("effective_on"),
       carriedOver: sql<boolean>`${carriedOverDeposit(periodStart)}`.as("carried_over"),
+      payout: sql<boolean>`(${isWithdrawalEntry} and not ${withdrawals.scheduled})`.as("payout"),
       amountCents: ledgerEntries.amountCents,
     })
     .from(ledgerEntries)
@@ -92,21 +105,23 @@ export async function loadCapitalChanges(
       accountId: entries.accountId,
       effectiveOn: sql<string>`to_char(${entries.effectiveOn}, 'YYYY-MM-DD')`,
       carriedOver: entries.carriedOver,
+      payout: entries.payout,
       amountCents: sql<number>`sum(${entries.amountCents})`.mapWith(Number),
     })
     .from(entries)
-    .groupBy(entries.accountId, entries.effectiveOn, entries.carriedOver);
+    .groupBy(entries.accountId, entries.effectiveOn, entries.carriedOver, entries.payout);
 
   const requestDay = berlinDate(withdrawals.createdAt);
   const pendingPayouts = await executor
     .select({
       accountId: withdrawals.accountId,
-      effectiveOn: sql<string>`to_char(greatest(${nextMonthOf(requestDay)}, ${periodStart}::date), 'YYYY-MM-DD')`,
+      effectiveOn: sql<string>`to_char(greatest(${payoutStart(requestDay)}, ${periodStart}::date), 'YYYY-MM-DD')`,
       carriedOver: sql<boolean>`false`,
+      payout: sql<boolean>`not ${withdrawals.scheduled}`,
       amountCents: sql<number>`-(${withdrawals.amountCents} + ${withdrawals.feeCents})`.mapWith(Number),
     })
     .from(withdrawals)
-    .where(and(undebitedPendingWithdrawal, sql`${nextMonthOf(requestDay)} <= ${periodEnd}::date`));
+    .where(and(undebitedPendingWithdrawal, sql`${payoutStart(requestDay)} <= ${periodEnd}::date`));
 
   return [...ledgerChanges, ...pendingPayouts];
 }

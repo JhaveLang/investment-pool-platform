@@ -9,6 +9,7 @@ import {
   sumCapitalDays,
   type CapitalChange,
   kontenMonthReturn,
+  kontenPartsBeforePayout,
 } from "./returns";
 
 const NOVEMBER_START = "2026-11-01";
@@ -191,6 +192,57 @@ describe("kontenMonthReturn (the owner's Konten page formula)", () => {
   it("ignores changes that take effect after the month, such as a payout during it", () => {
     const result = kontenMonthReturn([change("2026-12-01", 100000), change("2027-01-01", -50000)], "2026-12-01", "2026-12-31", 40_000);
     expect(result.returnCents).toBe(4000);
+  });
+
+  describe("payouts stop earning on their request day (the owner's rules of 16 December 2026)", () => {
+    const payout = (effectiveOn: string, amountCents: number) => ({ effectiveOn, amountCents, carriedOver: false, payout: true });
+
+    it("41MS03 Martin S., November 2026: 576,82 for 10 days, 10.000 requested on 11.11., then 913,85 on 28.948,87 for 21 days", () => {
+      const result = kontenMonthReturn([change("2026-11-01", 3837205), payout("2026-11-11", -1000000)], NOVEMBER_START, NOVEMBER_END, 46_600);
+      expect(result.returnCents).toBe(57682 + 91385);
+      // Guthaben 01.12.26 29.862,72, which is 297,47 below the full month on 38.372,05.
+      expect(3837205 + result.returnCents - 1000000).toBe(2986272);
+    });
+
+    it("earns up to the day before the request: requested on the 20th, 19 days", () => {
+      expect([1, 2, 11, 20, 31].map(kontenPartsBeforePayout)).toEqual([0, 1, 10, 19, 30]);
+    });
+
+    it("takes a payout requested on the 1st off the whole month, and earns one day on one requested on the 2nd", () => {
+      const withoutIt = kontenMonthReturn([change("2026-12-01", 100000 - 40000)], "2026-12-01", "2026-12-31", 40_000);
+      const onFirst = kontenMonthReturn([change("2026-12-01", 100000), payout("2026-12-01", -40000)], "2026-12-01", "2026-12-31", 40_000);
+      const onSecond = kontenMonthReturn([change("2026-12-01", 100000), payout("2026-12-02", -40000)], "2026-12-01", "2026-12-31", 40_000);
+      expect(onFirst.returnCents).toBe(withoutIt.returnCents);
+      expect(onSecond.returnCents).toBe(129 + 2328); // 1.000 € for 1/31, then 601,29 € for 30/31 at 4 %
+    });
+
+    it("stops earning on a request at the end of the month too: requested on the 30th, 29 days", () => {
+      const result = kontenMonthReturn([change("2026-11-01", 100000), payout("2026-11-30", -100000)], NOVEMBER_START, NOVEMBER_END, 40_000);
+      expect(result.returnCents).toBe(3742 + 10); // 1.000 € for 29/31, then the 37,42 € return for 2/31
+    });
+
+    it("chains several payouts, each segment's return earning in the next", () => {
+      // 10.000 €, 4 %: 5/31 → 64,52; 10.064,52 − 2.000 → 8.064,52 for 10/31 → 104,06; 8.168,58 − 1.000 → 7.168,58 for 16/31 → 148,00
+      const result = kontenMonthReturn(
+        [change("2026-12-01", 1000000), payout("2026-12-06", -200000), payout("2026-12-16", -100000)],
+        "2026-12-01", "2026-12-31", 40_000,
+      );
+      expect(result.returnCents).toBe(6452 + 10406 + 14800);
+    });
+
+    it("adds deposits as before alongside a payout", () => {
+      const withoutDeposit = kontenMonthReturn([change("2026-11-01", 3837205), payout("2026-11-11", -1000000)], NOVEMBER_START, NOVEMBER_END, 46_600);
+      const withDeposit = kontenMonthReturn(
+        [change("2026-11-01", 3837205), payout("2026-11-11", -1000000), change("2026-11-27", 98000)],
+        NOVEMBER_START, NOVEMBER_END, 46_600,
+      );
+      expect(withDeposit.returnCents - withoutDeposit.returnCents).toBe(589);
+    });
+
+    it("pays no return on a balance the payouts have emptied", () => {
+      const result = kontenMonthReturn([change("2026-12-01", 100000), payout("2026-12-11", -150000)], "2026-12-01", "2026-12-31", 40_000);
+      expect(result.returnCents).toBe(1290); // 1.000 € for 10/31 at 4 %, nothing afterwards
+    });
   });
 
   it("never counts past the end of a short month", () => {
