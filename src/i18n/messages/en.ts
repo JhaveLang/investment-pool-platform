@@ -743,7 +743,7 @@ export const en: Messages = {
       promoTransfer: "Transfer to Fixed Incomes",
       months: (count: number) => `${count} months`,
       termUntil: (month: string) => `until ${month}`,
-      newDepositNote: (days: number) => `Note: a booking into the Fix-Pool is only possible ${days} days after a new deposit.`,
+      newDepositNote: (days: number) => `Note: A booking into the Fix-Pool is only possible ${days} days after a new deposit.`,
       waitAfterDeposit: (date: string) => `After your latest deposit you can book from ${date}.`,
       displayOnlyNote: "The transfer from the standard pool is free. The full fixed income principal and fixed return are credited at maturity.",
       maturitiesTitle: "Matured fixed income returns",
