@@ -1,6 +1,6 @@
 import "server-only";
 import { investorSearchScope } from "@/lib/investor-search";
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { normalizeInvestorCodeQuery } from "@/lib/investor-code";
@@ -34,7 +34,7 @@ export async function getPoolOverview() {
   const [[poolTotals], investorCount, [pendingDeposits], [pendingWithdrawals]] = await Promise.all([
     db.select({ balanceCents: sql<number>`coalesce(sum(${accounts.balanceCents}), 0)`.mapWith(Number) }).from(accounts),
     db.$count(users, and(eq(users.role, "investor"), isNull(users.deactivatedAt))),
-    db.select(countAndSum(deposits.amountCents)).from(deposits).where(eq(deposits.status, "pending")),
+    db.select(countAndSum(deposits.amountCents)).from(deposits).where(and(eq(deposits.status, "pending"), isNotNull(deposits.paymentReportedAt))),
     db.select(countAndSum(withdrawals.amountCents)).from(withdrawals).where(eq(withdrawals.status, "pending")),
   ]);
 
@@ -119,7 +119,10 @@ export async function listDepositsForReview(
 ): Promise<PaginatedResult<DepositReviewRow>> {
   const db = getDb();
   const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE;
-  const filter = options.status === "all" ? undefined : eq(deposits.status, options.status);
+  // A booked deposit reaches the team only once the investor reports it sent ("Ich habe das Geld überwiesen"; owner,
+  // 18.12.2026); until then only the investor sees it.
+  const reported = or(ne(deposits.status, "pending"), isNotNull(deposits.paymentReportedAt));
+  const filter = options.status === "all" ? reported : and(eq(deposits.status, options.status), reported);
   const order = reviewOrder(options) === "oldestFirst" ? asc(deposits.createdAt) : desc(deposits.createdAt);
 
   const [rows, totalCount] = await Promise.all([
@@ -342,7 +345,7 @@ export async function getInvestorDetail(userId: string): Promise<InvestorDetail 
   if (!z.uuid().safeParse(userId).success) {
     return null;
   }
-  const pendingDeposits = sql`(select count(*) from ${deposits} where ${deposits.accountId} = ${accounts.id} and ${deposits.status} = 'pending')`;
+  const pendingDeposits = sql`(select count(*) from ${deposits} where ${deposits.accountId} = ${accounts.id} and ${deposits.status} = 'pending' and ${deposits.paymentReportedAt} is not null)`;
   const pendingWithdrawals = sql`(select count(*) from ${withdrawals} where ${withdrawals.accountId} = ${accounts.id} and ${withdrawals.status} = 'pending')`;
   const [row] = await getDb()
     .select({

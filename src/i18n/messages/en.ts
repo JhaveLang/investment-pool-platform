@@ -527,6 +527,7 @@ export const en: Messages = {
     reportSentPending: "Reporting …",
     reportSentHint: "Click once you have sent the transfer. We then check for the incoming payment.",
     paymentReportedBadge: "Transfer reported",
+    notSentBadge: "Not sent yet",
     successTitle: "Deposit successfully reported",
     successBody: (amount: string) =>
       `Thank you! Your transfer of ${amount} is reported. As soon as the money arrives, we credit it to your account and let you know.`,

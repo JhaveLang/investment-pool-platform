@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
 import { getDb } from "@/server/db/client";
@@ -103,7 +103,7 @@ export async function getAccountOverview(userId: string): Promise<AccountOvervie
         pendingCents: sql<number>`coalesce(sum(${deposits.amountCents} - ${deposits.feeCents}), 0)`.mapWith(Number),
       })
       .from(deposits)
-      .where(and(eq(deposits.accountId, account.accountId), eq(deposits.status, "pending"), isNull(deposits.creditedAt))),
+      .where(and(eq(deposits.accountId, account.accountId), eq(deposits.status, "pending"), isNotNull(deposits.paymentReportedAt), isNull(deposits.creditedAt))),
     withAvailability(account),
   ]);
 

@@ -1,5 +1,6 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { reportedOrDecided } from "./deposit-visibility";
+import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { accounts, depositAccounts, deposits, ledgerEntries, promoBookings, returnPeriods, transfers, users, withdrawals } from "@/server/db/schema";
 import { createdWithinRange, type DateRange } from "./filters";
@@ -55,7 +56,7 @@ export async function loadDepositExportRows(range: DateRange) {
     .innerJoin(accounts, eq(deposits.accountId, accounts.id))
     .innerJoin(users, eq(accounts.userId, users.id))
     .leftJoin(depositAccounts, eq(deposits.depositAccountId, depositAccounts.id))
-    .where(createdWithinRange(deposits.createdAt, range))
+    .where(and(createdWithinRange(deposits.createdAt, range), reportedOrDecided))
     .orderBy(asc(deposits.createdAt));
 }
 

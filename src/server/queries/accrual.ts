@@ -194,6 +194,8 @@ export async function countPendingDepositsEarningBy(executor: DbExecutor, date: 
     deposits,
     and(
       eq(deposits.status, "pending"),
+      // Only reported deposits: one booked and never reported sent must not hold up the month.
+      sql`${deposits.paymentReportedAt} is not null`,
       sql`(
         (${deposits.promoOfferId} is null and ${berlinDate(deposits.createdAt)} + ${sql.raw(String(ACCRUAL_DELAY_DAYS))} <= ${date}::date)
         or (${deposits.promoOfferId} is not null and ${deposits.promoTermMonths} is not null and (${berlinDate(deposits.createdAt)} + (${deposits.promoTermMonths} || ' months')::interval)::date + ${sql.raw(String(ACCRUAL_DELAY_DAYS))} <= ${date}::date)

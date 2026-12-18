@@ -1,4 +1,5 @@
 import "server-only";
+import { reportedOrDecided } from "./deposit-visibility";
 import type { BookedBalance } from "@/lib/konten-figures";
 import { and, between, eq, inArray, isNotNull, min, ne, or, sql } from "drizzle-orm";
 import type { IsoDate, IsoMonth } from "@/lib/calendar";
@@ -57,7 +58,7 @@ export function accountsWithStatementActivity({ from, to }: StatementPeriod) {
   // The statement displays a monthly return on the last day of its earning month.
   const postingDay = sql<string>`coalesce(${returnValueDate} - 1, ${fixedIncomeDay})`;
   return db.select({ accountId: deposits.accountId }).from(deposits)
-    .where(and(ne(deposits.status, "rejected"), between(depositValueDate, from, to)))
+    .where(and(ne(deposits.status, "rejected"), reportedOrDecided, between(depositValueDate, from, to)))
     .unionAll(db.select({ accountId: withdrawals.accountId }).from(withdrawals)
       .where(and(ne(withdrawals.status, "rejected"), between(withdrawalDay, from, to))))
     .unionAll(db.select({ accountId: ledgerEntries.accountId }).from(ledgerEntries)
@@ -120,6 +121,7 @@ export async function loadStatementData(
         and(
           inArray(deposits.accountId, accountIds),
           ne(deposits.status, "rejected"),
+          reportedOrDecided,
           sql`${depositValueDate} <= ${upTo}::date`,
         ),
       );

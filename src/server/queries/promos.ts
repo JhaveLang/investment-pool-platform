@@ -66,14 +66,14 @@ export async function listInvestorPromoBookings(userId: string) {
 }
 
 /**
- * First day the investor may book a Fix-Pool, when their latest deposit (pending or confirmed, by receipt day or else
+ * First day the investor may book a Fix-Pool, when their latest deposit (reported sent or confirmed, by receipt day or else
  * the day it was entered) is less than the pool's waiting days ago; null when they may book now (owner, 18.12.2026).
  */
 export async function fixPoolBookableFrom(executor: DbExecutor, accountId: string, waitDays: number, today: IsoDate): Promise<IsoDate | null> {
   if (waitDays <= 0) return null;
   const [latest] = await executor.select({
     day: sql<string | null>`to_char(max(coalesce(${deposits.receivedOn}, (${deposits.createdAt} at time zone ${APP_TIME_ZONE})::date)), 'YYYY-MM-DD')`,
-  }).from(deposits).where(and(eq(deposits.accountId, accountId), inArray(deposits.status, ["pending", "reconciled"])));
+  }).from(deposits).where(and(eq(deposits.accountId, accountId), sql`(${deposits.status} = 'reconciled' or (${deposits.status} = 'pending' and ${deposits.paymentReportedAt} is not null))`));
   if (!latest?.day) return null;
   const from = addDays(latest.day, waitDays);
   return from > today ? from : null;

@@ -537,6 +537,7 @@ export const de = {
     reportSentPending: "Wird gemeldet …",
     reportSentHint: "Klicken Sie, sobald Sie die Überweisung abgeschickt haben. Wir prüfen dann den Zahlungseingang.",
     paymentReportedBadge: "Überweisung gemeldet",
+    notSentBadge: "Noch nicht überwiesen",
     successTitle: "Einzahlung erfolgreich gemeldet",
     successBody: (amount: string) =>
       `Vielen Dank! Ihre Überweisung über ${amount} ist gemeldet. Sobald das Geld eingegangen ist, schreiben wir es Ihrem Konto gut und benachrichtigen Sie.`,

@@ -27,6 +27,11 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
   const { messages, format } = await getI18n();
   const columns = messages.columns;
   const text = messages.deposits;
+  // Booked but not yet reported sent: only the investor sees it, the team doesn't yet (owner, 18.12.2026).
+  const statusBadge = (deposit: RecentDeposit) =>
+    deposit.status === "pending" && !deposit.paymentReportedAt
+      ? <Badge tone="neutral">{text.notSentBadge}</Badge>
+      : <DepositStatusBadge status={deposit.status} />;
   const paymentDetails = (deposit: RecentDeposit) => {
     if (!depositAccounts || deposit.status !== "pending") return null;
     // The account chosen with the deposit; for older deposits, the only active account for its method and coin.
@@ -70,7 +75,7 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
                 </span>
               ) : null}
               <div className="mt-1 flex flex-col items-end gap-2">
-                <DepositStatusBadge status={deposit.status} />
+                {statusBadge(deposit)}
                 {paymentDetails(deposit)}
               </div>
             </div>
@@ -103,7 +108,7 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
                 <TableCell>
                   {/* Badge and the payment-details button side by side with room between them, stacked when narrow. */}
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <DepositStatusBadge status={deposit.status} />
+                    {statusBadge(deposit)}
                     {paymentDetails(deposit)}
                   </div>
                   {deposit.receivedOn ? (
