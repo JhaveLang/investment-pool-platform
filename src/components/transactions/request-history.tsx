@@ -38,7 +38,7 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
         <PendingDepositDetails depositId={deposit.id} reference={deposit.reference} reported={Boolean(deposit.paymentReportedAt)}
           account={account} amountCents={deposit.amountCents} title={messages.receiving.detailsTitle}
           description={messages.receiving.detailsDescription} triggerLabel={messages.receiving.showDetails}
-          triggerClassName={buttonStyles({ variant: "secondary", size: "sm", className: "mt-1.5 whitespace-nowrap" })} />
+          triggerClassName={buttonStyles({ variant: "secondary", size: "sm", className: "whitespace-nowrap" })} />
       </>
     );
   };
@@ -69,8 +69,10 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
                   {text.credited(format.currency(deposit.amountCents - deposit.feeCents))}
                 </span>
               ) : null}
-              <DepositStatusBadge status={deposit.status} />
-              {paymentDetails(deposit)}
+              <div className="mt-1 flex flex-col items-end gap-2">
+                <DepositStatusBadge status={deposit.status} />
+                {paymentDetails(deposit)}
+              </div>
             </div>
           </li>
         ))}
@@ -99,8 +101,11 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
                   ) : null}
                 </TableCell>
                 <TableCell>
-                  <DepositStatusBadge status={deposit.status} />
-                  {paymentDetails(deposit)}
+                  {/* Badge and the payment-details button side by side with room between them, stacked when narrow. */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <DepositStatusBadge status={deposit.status} />
+                    {paymentDetails(deposit)}
+                  </div>
                   {deposit.receivedOn ? (
                     <p className="mt-1 text-xs whitespace-nowrap text-subtle">
                       {text.receivedOn(format.calendarDate(deposit.receivedOn))}

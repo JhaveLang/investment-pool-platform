@@ -21,7 +21,8 @@ import { todayIsoDate } from "@/lib/calendar";
 import { estimatedPromoMaturityOn } from "@/lib/promo";
 import { CoinField } from "./coin-field";
 import { AmountField } from "./amount-field";
-import { FormField } from "@/components/ui/form-field";
+import { FormField, labelStyles } from "@/components/ui/form-field";
+import { Select } from "@/components/ui/select";
 import { Breakdown, ProjectedBalance } from "./breakdown";
 import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
 import { AccountLogo } from "./account-logo";
@@ -92,13 +93,13 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <ActionStateAlert state={state.status === "success" ? idleActionState : state} />
       {promos.length > 0 ? (
-        <label className="block space-y-1.5 text-sm font-medium text-fg">
-          <span>{text.promoChoice}</span>
-          <select name="promoOfferId" value={promoOfferId} onChange={(event) => setPromoOfferId(event.target.value)} className="w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-fg focus:border-accent-400 focus:outline-none focus:ring-2 focus:ring-accent-400/30">
+        <div>
+          <label htmlFor="field-promoOfferId" className={labelStyles}>{text.promoChoice}</label>
+          <Select id="field-promoOfferId" name="promoOfferId" value={promoOfferId} onChange={(event) => setPromoOfferId(event.target.value)}>
             <option value="">{text.standardDeposit}</option>
             {promos.map((promo) => <option key={promo.id} value={promo.id}>{promo.name} · {format.rate(promo.totalReturnBps * 100)} · {text.promoTermValue(format.month(estimatedPromoMaturityOn(todayIsoDate(), promo.termMonths, 0).slice(0, 7)))}</option>)}
-          </select>
-        </label>
+          </Select>
+        </div>
       ) : <input type="hidden" name="promoOfferId" value="" />}
       {selectedPromo ? <p className="rounded-lg bg-well px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">{text.promoTerms(format.currency(selectedPromo.minDepositCents), format.currency(selectedPromo.maxDepositCents), selectedPromo.termMonths, format.rate(selectedPromo.totalReturnBps * 100), selectedPromo.bookingUntil ? format.calendarDate(selectedPromo.bookingUntil) : "—")}</p> : null}
       <PaymentMethodPicker
@@ -110,6 +111,8 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
       />
       <p className="text-sm text-muted">{options.cap}</p>
       {method === "bank_transfer" ? <p className="text-sm text-muted">{existingInvestor ? options.existingSepa : options.newSepa}</p> : <CoinField deposit onOtherChange={setOtherCoin} onCoinChange={setCoin} value={values.asset} error={fieldErrors.asset} />}
+      <FormField name="payerName" label={method === "bank_transfer" ? text.payerNameBank : text.payerNameWallet} hint={text.payerNameHint}
+        maxLength={120} autoComplete="name" required defaultValue={values.payerName} error={fieldErrors.payerName} />
       <AmountField
         label={text.amount}
         value={amountText}
@@ -119,8 +122,6 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
         placeholder={text.amountPlaceholder}
         error={fieldErrors.amount ?? fieldErrors.idempotencyKey}
       />
-      <FormField name="payerName" label={method === "bank_transfer" ? text.payerNameBank : text.payerNameWallet} hint={text.payerNameHint}
-        maxLength={120} autoComplete="name" required defaultValue={values.payerName} error={fieldErrors.payerName} />
       {coinChosen && accountOptions.length > 1 ? (
         <fieldset className="min-w-0">
           <legend className="label-caps mb-2 block text-muted">{receivingText.chooseAccount}</legend>

@@ -31,7 +31,7 @@ export function CoinField({ deposit, value, error, onOtherChange, onCoinChange }
       {(deposit ? DEPOSIT_COINS : PAYOUT_COINS).map(coin => <option key={coin} value={coin}>{coinLabel(coin)}</option>)}
       {deposit && <option value="other">{text.otherChoice}</option>}
     </Select>
-    {error && <p className="text-sm text-loss">{error}</p>}
+    {error && <p className="mt-1.5 text-[13px] text-loss">{error}</p>}
     {deposit && coin === "other" && <a className="mt-2 block text-sm text-accent-400 underline" href={`mailto:${SITE.contactEmail}`}>{text.other}</a>}
   </div>;
 }
