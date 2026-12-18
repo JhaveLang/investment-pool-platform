@@ -65,7 +65,7 @@ export async function addPaymentMethodAction(_previousState: ActionState, formDa
       currentPassword: data.currentPassword,
       method: data.method === "bank_transfer"
         ? { method: data.method, accountHolder: data.accountHolder, iban: data.iban, accountNumber: data.accountNumber, bic: data.bic, bankName: data.bankName }
-        : { method: data.method, asset: data.asset, walletAddress: data.walletAddress, memo: data.memo },
+        : { method: data.method, accountHolder: data.accountHolder, asset: data.asset, walletAddress: data.walletAddress, memo: data.memo },
       ipAddress: await getClientIp(),
     });
     alertInvestor(user, change);

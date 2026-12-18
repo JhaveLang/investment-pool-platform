@@ -45,6 +45,7 @@ export async function depositAction(_previousState: ActionState, formData: FormD
     method: readFormText(formData, "method"),
     asset: readFormText(formData, "asset"),
     promoOfferId: readFormText(formData, "promoOfferId"),
+    payerName: readFormText(formData, "payerName"),
   };
   const parsed = getSchemas(locale).depositSchema.safeParse({
     ...values,
@@ -74,6 +75,7 @@ export async function depositAction(_previousState: ActionState, formData: FormD
       method: parsed.data.method,
       asset: parsed.data.asset,
       depositAccountId: readFormText(formData, "depositAccountId") || null,
+      payerName: parsed.data.payerName,
       idempotencyKey: parsed.data.idempotencyKey,
       ipAddress: await getClientIp(),
     });
@@ -132,7 +134,7 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
     const required = messages.domainErrors.PAYMENT_METHOD_REQUIRED;
     return errorState(required, { fieldErrors: { paymentMethodId: required }, values: { amount: amountText } });
   }
-  if (saved.method === "bank_transfer" && !saved.accountHolder) {
+  if (!saved.accountHolder) {
     const missing = messages.savedMethods.holderMissing;
     return errorState(missing, { fieldErrors: { paymentMethodId: missing }, values: { amount: amountText, paymentMethodId: saved.id } });
   }

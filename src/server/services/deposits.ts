@@ -24,6 +24,8 @@ type CreateDepositInput = {
   promoOfferId?: string | null;
   /** The pool account the investor chose to send the money to (see `depositAccounts`). */
   depositAccountId?: string | null;
+  /** Full name of the account or wallet holder who sends the money. */
+  payerName?: string | null;
   ipAddress: string | null;
 };
 
@@ -97,6 +99,7 @@ export async function createDeposit(input: CreateDepositInput): Promise<Deposit 
         method: input.method,
         feeCents: fee,
         asset: input.method === "bank_transfer" ? null : input.asset,
+        payerName: input.payerName ?? null,
         depositAccountId: target?.id ?? null,
         idempotencyKey: input.idempotencyKey,
         reference: generateReference("EZ"),

@@ -187,6 +187,32 @@ function createSchemas(locale: Locale) {
     return null;
   }
 
+  /** A full name: at least a first and a last name, at most 120 characters. */
+  function isFullName(name: string): boolean {
+    return name.length <= 120 && name.split(/\s+/).filter(part => part.length > 0).length >= 2;
+  }
+
+  /** A saved payout method needs the holder's full name, for a bank account and a wallet alike (owner's rule, 18.12.2026). */
+  function requireFullHolder<T extends { accountHolder?: string | null }>(value: T, context: z.RefinementCtx) {
+    const holder = (value.accountHolder ?? "").trim();
+    if (holder && !isFullName(holder)) {
+      context.addIssue({ code: "custom", path: ["accountHolder"], message: holder.length > 120 ? text.nameTooLong : text.fullNameRequired });
+      return z.NEVER;
+    }
+    return value;
+  }
+
+  /** A wallet or exchange payout: the holder's name and the optional memo or tag. */
+  function walletAccount<T extends { accountHolder?: string; memo?: string }>(value: T, context: z.RefinementCtx) {
+    const accountHolder = (value.accountHolder ?? "").trim();
+    if (!accountHolder || accountHolder.length > 120) {
+      context.addIssue({ code: "custom", path: ["accountHolder"], message: accountHolder ? text.nameTooLong : text.required });
+    }
+    const withMemo = walletMemo(value, context);
+    if (!accountHolder || accountHolder.length > 120) return z.NEVER;
+    return { ...withMemo, accountHolder };
+  }
+
   /** The optional memo or tag of a wallet or exchange payout. */
   function walletMemo<T extends { memo?: string }>(value: T, context: z.RefinementCtx) {
     const memo = (value.memo ?? "").trim();
@@ -417,6 +443,8 @@ function createSchemas(locale: Locale) {
       amount: amountSchema,
       method: paymentMethodSchema,
       asset: z.string().optional(),
+      /** Who sends the money: the full name of the bank account or wallet holder (owner's rule, 18.12.2026). */
+      payerName: z.string().trim().min(1, { error: text.required }).refine(isFullName, { error: text.fullNameRequired }),
       idempotencyKey: idempotencyKeySchema,
       promoOfferId: z.string().optional().transform((value) => value || undefined).pipe(z.uuid().optional()),
     }).refine(value => value.method === "bank_transfer" || DEPOSIT_COINS.some(coin => coin === value.asset), { path: ["asset"], error: text.invalidPaymentMethod }),
@@ -460,6 +488,7 @@ function createSchemas(locale: Locale) {
         }),
         z.object({
           method: z.literal(["crypto", "exchange"]),
+          accountHolder: z.string().optional(),
           asset: z.enum(PAYOUT_COINS, { error: text.invalidPaymentMethod }),
           walletAddress: walletAddressSchema,
           memo: z.string().optional(),
@@ -467,7 +496,8 @@ function createSchemas(locale: Locale) {
         }),
       ],
       { error: text.invalidPaymentMethod },
-    ).transform((value, context) => (value.method === "bank_transfer" ? bankAccount(value, context) : walletMemo(value, context))),
+    ).transform((value, context) => (value.method === "bank_transfer" ? bankAccount(value, context) : walletAccount(value, context)))
+      .transform((value, context) => requireFullHolder(value, context)),
 
     /** Bank payouts need an IBAN, crypto and exchange payouts a wallet address. */
     withdrawalSchema: z.discriminatedUnion(
@@ -482,6 +512,7 @@ function createSchemas(locale: Locale) {
         z.object({
           method: z.literal(["crypto", "exchange"]),
           amount: amountSchema,
+          accountHolder: z.string().optional(),
           walletAddress: walletAddressSchema,
           asset: z.enum(PAYOUT_COINS, { error: text.invalidPaymentMethod }),
           memo: z.string().optional(),
@@ -489,7 +520,7 @@ function createSchemas(locale: Locale) {
         }),
       ],
       { error: text.invalidPaymentMethod },
-    ).transform((value, context) => (value.method === "bank_transfer" ? bankAccount(value, context) : walletMemo(value, context))),
+    ).transform((value, context) => (value.method === "bank_transfer" ? bankAccount(value, context) : walletAccount(value, context))),
 
     transferSchema: z.object({ amount: amountSchema, recipient: investorCodeSchema }),
 

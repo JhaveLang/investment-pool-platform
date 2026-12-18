@@ -7,6 +7,7 @@ import {
 } from "@/actions/admin";
 import type { CSSProperties } from "react";
 import { Badge } from "@/components/ui/badge";
+import { HolderName } from "./holder-name";
 import { Icon } from "@/components/ui/icon";
 import { Popup } from "@/components/ui/popup";
 import { getI18n } from "@/i18n/server";
@@ -215,6 +216,8 @@ async function WithdrawalCard({ withdrawal, popIndex }: { withdrawal: Withdrawal
             {format.signedCurrency(-withdrawal.amountCents)}
           </span>
         </div>
+        <HolderName label={messages.admin.review.recipient} name={withdrawal.accountHolder} missing={messages.admin.review.recipientMissing}
+          hasDestination={Boolean(withdrawal.iban || withdrawal.accountNumber || withdrawal.walletAddress)} />
         <p className="reference break-all text-xs text-subtle">{formatPayoutDestination(withdrawal)}</p>
       </div>
       <ReviewActions
@@ -258,6 +261,7 @@ async function DepositCard({ deposit, popIndex }: { deposit: DepositReviewRow; p
         <div className="min-w-0">
           <p className="text-[13px] text-muted">{text.incomingPayment}</p>
           <p className="truncate text-xs text-subtle">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</p>
+          <HolderName label={messages.admin.review.payer} name={deposit.payerName} missing={messages.admin.review.payerMissing} />
           {deposit.depositAccountLabel ? <p className="truncate text-xs text-muted">{messages.receiving.toAccount(deposit.depositAccountLabel)}</p> : null}
         </div>
         <span className="amount font-display text-xl font-bold text-gain">

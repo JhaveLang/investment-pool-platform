@@ -54,6 +54,8 @@ export function AddPaymentMethodForm({ sepaFull, walletFull, onSaved }: { sepaFu
         {sepaFull ? <p className="mt-1 text-xs text-subtle">{text.sepaFull}</p> : null}
         {walletFull ? <p className="mt-1 text-xs text-subtle">{text.walletFull}</p> : null}
       </div>
+      <FormField key="holder" name="accountHolder" label={bank ? destination.accountHolder : destination.walletHolder} maxLength={120}
+        autoComplete="name" required hint={text.fullNameHint} defaultValue={values.accountHolder} error={fieldErrors.accountHolder} />
       {bank ? (
         <>
           <div>
@@ -64,8 +66,6 @@ export function AddPaymentMethodForm({ sepaFull, walletFull, onSaved }: { sepaFu
             </Select>
             <p className="mt-1 text-xs text-subtle">{text.cardHint}</p>
           </div>
-          <FormField key="holder" name="accountHolder" label={destination.accountHolder} maxLength={120} autoComplete="name" required
-            defaultValue={values.accountHolder} error={fieldErrors.accountHolder} />
           {bankFormat === "iban" ? (
             <FormField key="iban" name="iban" label={destination.iban} autoComplete="off" spellCheck={false} required
               placeholder={destination.ibanPlaceholder} defaultValue={values.iban} error={fieldErrors.iban} />

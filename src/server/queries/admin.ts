@@ -110,6 +110,8 @@ export type DepositReviewRow = {
   promoTermMonths: number | null;
   /** The pool account the investor chose to pay into, if any. */
   depositAccountLabel: string | null;
+  /** Full name of the account or wallet holder who sends the money (none for deposits before 18.12.2026). */
+  payerName: string | null;
 };
 
 export async function listDepositsForReview(
@@ -143,6 +145,7 @@ export async function listDepositsForReview(
         /** The pool account the investor chose to pay into, to look for the money there. */
         depositAccountLabel: depositAccounts.label,
         paymentReportedAt: deposits.paymentReportedAt,
+        payerName: deposits.payerName,
       })
       .from(deposits)
       .innerJoin(accounts, eq(deposits.accountId, accounts.id))
@@ -170,6 +173,7 @@ export type WithdrawalReviewRow = {
   iban: string | null;
   accountHolder: string | null;
   walletAddress: string | null;
+  accountNumber: string | null;
   status: WithdrawalStatus;
   investorName: string;
   investorCode: string | null;

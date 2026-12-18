@@ -21,6 +21,7 @@ import { todayIsoDate } from "@/lib/calendar";
 import { estimatedPromoMaturityOn } from "@/lib/promo";
 import { CoinField } from "./coin-field";
 import { AmountField } from "./amount-field";
+import { FormField } from "@/components/ui/form-field";
 import { Breakdown, ProjectedBalance } from "./breakdown";
 import { initialPaymentMethod, PaymentMethodPicker } from "./payment-method-picker";
 import { AccountLogo } from "./account-logo";
@@ -118,6 +119,8 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
         placeholder={text.amountPlaceholder}
         error={fieldErrors.amount ?? fieldErrors.idempotencyKey}
       />
+      <FormField name="payerName" label={method === "bank_transfer" ? text.payerNameBank : text.payerNameWallet} hint={text.payerNameHint}
+        maxLength={120} autoComplete="name" required defaultValue={values.payerName} error={fieldErrors.payerName} />
       {coinChosen && accountOptions.length > 1 ? (
         <fieldset className="min-w-0">
           <legend className="label-caps mb-2 block text-muted">{receivingText.chooseAccount}</legend>

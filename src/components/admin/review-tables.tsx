@@ -1,3 +1,4 @@
+import { HolderName } from "./holder-name";
 import { paymentLabel, payoutLabel } from "@/lib/payment-rails";
 import {
   approveWithdrawalAction,
@@ -93,6 +94,7 @@ export async function DepositReviewTable({ deposits }: { deposits: DepositReview
               <InvestorCell name={deposit.investorName} code={deposit.investorCode} email={deposit.investorEmail} />
               <TableCell className="whitespace-nowrap">
                 <p className="text-xs text-subtle">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</p>
+                <HolderName label={reviewText.payer} name={deposit.payerName} missing={reviewText.payerMissing} hasDestination={deposit.status === "pending"} />
                 {deposit.depositAccountLabel ? <p className="text-xs text-muted">{messages.receiving.toAccount(deposit.depositAccountLabel)}</p> : null}
                 {deposit.promoName && deposit.promoTermMonths ? <p className="mt-1 text-xs font-medium text-accent-400">{deposit.promoName} · {messages.admin.promos.months(deposit.promoTermMonths)}</p> : null}
               </TableCell>
@@ -176,6 +178,8 @@ export async function WithdrawalReviewTable({ withdrawals }: { withdrawals: With
               />
               <TableCell>
                 <p className="text-xs text-subtle">{payoutLabel(messages.paymentMethods, messages.savedMethods.internationalBank, withdrawal)}</p>
+                <HolderName label={reviewText.recipient} name={withdrawal.accountHolder} missing={reviewText.recipientMissing}
+                  hasDestination={Boolean(withdrawal.iban || withdrawal.accountNumber || withdrawal.walletAddress)} />
                 <p className={cn("reference max-w-56 text-xs", !withdrawal.iban && "break-all")}>
                   {formatPayoutDestination(withdrawal)}
                 </p>

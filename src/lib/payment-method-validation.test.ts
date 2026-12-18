@@ -19,7 +19,7 @@ describe("paymentMethodSchema", () => {
   });
 
   it("accepts a wallet with a supported payout coin", () => {
-    const parsed = paymentMethodSchema.parse({ method: "crypto", asset: "USDC Polygon", walletAddress: " 0x1234567890abcdef1234567890abcdef12345678 ", currentPassword: "x" });
+    const parsed = paymentMethodSchema.parse({ method: "crypto", accountHolder: "Max Muster", asset: "USDC Polygon", walletAddress: " 0x1234567890abcdef1234567890abcdef12345678 ", currentPassword: "x" });
     expect(parsed).toMatchObject({ method: "crypto", asset: "USDC Polygon", walletAddress: "0x1234567890abcdef1234567890abcdef12345678" });
   });
 
@@ -44,8 +44,18 @@ describe("paymentMethodSchema", () => {
     expect(badBic.success ? [] : badBic.error.issues.map((issue) => issue.path[0])).toEqual(["bic"]);
   });
 
+  it("requires the holder's full name for a wallet and a bank account", () => {
+    const wallet = { method: "crypto", asset: "BTC", walletAddress: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh", currentPassword: "x" };
+    expect(paymentMethodSchema.safeParse(wallet).success).toBe(false);
+    expect(paymentMethodSchema.safeParse({ ...wallet, accountHolder: "Max" }).success).toBe(false);
+    expect(paymentMethodSchema.safeParse({ ...wallet, accountHolder: "Max Muster" }).success).toBe(true);
+    const bank = { method: "bank_transfer", iban: "DE89370400440532013000", currentPassword: "x" };
+    expect(paymentMethodSchema.safeParse({ ...bank, accountHolder: "Max" }).success).toBe(false);
+    expect(paymentMethodSchema.safeParse({ ...bank, accountHolder: "Max Muster" }).success).toBe(true);
+  });
+
   it("keeps an optional memo or tag for a wallet and limits its length", () => {
-    const base = { method: "exchange", asset: "USDT BEP20", walletAddress: "0x1234567890abcdef1234567890abcdef12345678", currentPassword: "x" };
+    const base = { method: "exchange", accountHolder: "Max Muster", asset: "USDT BEP20", walletAddress: "0x1234567890abcdef1234567890abcdef12345678", currentPassword: "x" };
     expect(paymentMethodSchema.parse({ ...base, memo: " 104467 " })).toMatchObject({ memo: "104467" });
     expect(paymentMethodSchema.parse(base)).toMatchObject({ memo: null });
     expect(paymentMethodSchema.safeParse({ ...base, memo: "x".repeat(65) }).success).toBe(false);

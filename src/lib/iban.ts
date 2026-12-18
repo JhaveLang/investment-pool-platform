@@ -41,7 +41,7 @@ type DestinationText = {
 
 /**
  * Where a payout goes, in full for the admin who sends it: holder and IBAN in groups of four; holder, account number,
- * BIC and bank for an international account; otherwise the wallet address as entered, with its memo or tag.
+ * BIC and bank for an international account; otherwise the holder and the wallet address as entered, with its memo or tag.
  */
 export function formatPayoutDestination(destination: DestinationText): string {
   if (destination.iban) return [destination.accountHolder, formatIban(destination.iban), destination.bic ? `BIC ${destination.bic}` : null].filter(Boolean).join(" · ");
@@ -51,5 +51,5 @@ export function formatPayoutDestination(destination: DestinationText): string {
   }
   // A payout recorded by the admin after paying it by hand stores no destination.
   if (!destination.walletAddress) return "Außerhalb des Systems ausgezahlt";
-  return [destination.walletAddress, destination.memo ? `Memo ${destination.memo}` : null].filter(Boolean).join(" · ");
+  return [destination.accountHolder, destination.walletAddress, destination.memo ? `Memo ${destination.memo}` : null].filter(Boolean).join(" · ");
 }

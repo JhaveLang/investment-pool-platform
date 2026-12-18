@@ -43,7 +43,7 @@ export async function PaymentMethodsCard({ accountId }: { accountId: string }) {
                 <SavedMethodLine method={method} names={messages.paymentMethods} internationalName={text.internationalBank} />
                 <div className="flex flex-wrap items-center gap-2">
                   {plan && usesMethod(plan, method) ? <Badge>{text.inPlan}</Badge> : null}
-                  {method.method === "bank_transfer" && !method.accountHolder ? <Badge>{text.holderMissing}</Badge> : null}
+                  {!method.accountHolder ? <Badge>{text.holderMissing}</Badge> : null}
                   <RemovePaymentMethodForm id={method.id} label={payoutLabel(messages.paymentMethods, text.internationalBank, method)} />
                 </div>
               </li>

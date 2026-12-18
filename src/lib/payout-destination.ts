@@ -6,7 +6,7 @@ import type { PaymentMethod } from "./fees";
  */
 export type PayoutDestination<Holder extends string | null = string> =
   | { method: "bank_transfer"; accountHolder: Holder; iban: string | null; accountNumber: string | null; bic: string | null; bankName: string | null }
-  | { method: "crypto" | "exchange"; asset: string; walletAddress: string; memo: string | null };
+  | { method: "crypto" | "exchange"; accountHolder: Holder; asset: string; walletAddress: string; memo: string | null };
 
 /** The destination columns shared by saved methods, monthly instructions and withdrawals. */
 export type DestinationColumns = {
@@ -27,7 +27,7 @@ export function destinationColumns(destination: PayoutDestination<string | null>
     const { accountHolder, iban, accountNumber, bic, bankName } = destination;
     return { ...EMPTY, accountHolder, iban, accountNumber, bic, bankName };
   }
-  return { ...EMPTY, asset: destination.asset, walletAddress: destination.walletAddress, memo: destination.memo };
+  return { ...EMPTY, accountHolder: destination.accountHolder, asset: destination.asset, walletAddress: destination.walletAddress, memo: destination.memo };
 }
 
 /** Reads a stored row (saved method or monthly instruction) back into a destination. */
@@ -38,7 +38,7 @@ export function destinationFromColumns(row: Partial<DestinationColumns> & { meth
       accountNumber: row.accountNumber ?? null, bic: row.bic ?? null, bankName: row.bankName ?? null,
     };
   }
-  return { method: row.method, asset: row.asset ?? "", walletAddress: row.walletAddress ?? "", memo: row.memo ?? null };
+  return { method: row.method, accountHolder: row.accountHolder ?? null, asset: row.asset ?? "", walletAddress: row.walletAddress ?? "", memo: row.memo ?? null };
 }
 
 const FIELDS = Object.keys(EMPTY) as (keyof DestinationColumns)[];

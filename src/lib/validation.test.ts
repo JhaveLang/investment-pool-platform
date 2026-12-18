@@ -61,7 +61,7 @@ describe("loginSchema", () => {
 describe("depositSchema", () => {
   it("accepts every payment method", () => {
     for (const method of ["bank_transfer", "crypto", "exchange"]) {
-      expect(depositSchema.safeParse({ amount: "1.000,00", method, asset: method === "bank_transfer" ? undefined : "BTC", idempotencyKey: IDEMPOTENCY_KEY }).success).toBe(
+      expect(depositSchema.safeParse({ amount: "1.000,00", method, payerName: "Max Muster", asset: method === "bank_transfer" ? undefined : "BTC", idempotencyKey: IDEMPOTENCY_KEY }).success).toBe(
         true,
       );
     }
@@ -74,7 +74,7 @@ describe("depositSchema", () => {
 });
 
 describe("outer amount bounds", () => {
-  const deposit = (amount: string) => ({ method: "crypto", asset: "BTC", amount, idempotencyKey: IDEMPOTENCY_KEY });
+  const deposit = (amount: string) => ({ method: "crypto", asset: "BTC", amount, payerName: "Max Muster", idempotencyKey: IDEMPOTENCY_KEY });
 
   // The limits in force within them are pool settings, see pool-settings.test.ts.
   it("are 1,00 € and 1.000.000,00 €", () => {
@@ -119,6 +119,7 @@ describe("withdrawalSchema", () => {
       method,
       asset: "BTC",
       amount: "500",
+      accountHolder: " Max Muster ",
       walletAddress: ` ${WALLET} `,
       idempotencyKey: IDEMPOTENCY_KEY,
     });
@@ -126,6 +127,7 @@ describe("withdrawalSchema", () => {
       method,
       asset: "BTC",
       amount: 50_000,
+      accountHolder: "Max Muster",
       walletAddress: WALLET,
       memo: null,
       idempotencyKey: IDEMPOTENCY_KEY,
@@ -183,7 +185,7 @@ describe("reconcileSchema", () => {
 });
 
 describe("direction-specific payment rails", () => {
-  const payment = { method: "crypto", amount: "100", walletAddress: WALLET, idempotencyKey: IDEMPOTENCY_KEY };
+  const payment = { method: "crypto", amount: "100", accountHolder: "Max Muster", payerName: "Max Muster", walletAddress: WALLET, idempotencyKey: IDEMPOTENCY_KEY };
   it.each([
     ["BTC", true, true], ["LTC", true, true], ["ETH", true, false], ["XMR", true, false],
     ["USDT BEP20", true, true], ["USDT ERC20", true, true], ["USDC BEP20", true, true],

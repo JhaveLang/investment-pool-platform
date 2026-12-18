@@ -477,6 +477,8 @@ export const deposits = pgTable(
     amountCents: cents("amount_cents").notNull(),
     method: paymentMethodEnum("method").notNull(),
     asset: varchar("asset", { length: 24 }),
+    /** Full name of the person whose bank account or wallet sends the money (required from 18.12.2026; none before). */
+    payerName: varchar("payer_name", { length: 120 }),
     /** The pool account the investor chose to send this deposit to (none for older deposits). */
     /** When the investor said they sent the money ("Ich habe das Geld überwiesen"); the deposit stays pending until the admin confirms receipt. */
     paymentReportedAt: timestamp("payment_reported_at", { withTimezone: true }),
