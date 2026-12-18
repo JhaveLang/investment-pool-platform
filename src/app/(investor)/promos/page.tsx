@@ -9,14 +9,14 @@ import { todayIsoDate } from "@/lib/calendar";
 import { PromoBookingLink } from "@/components/promos/promo-booking-link";
 import { estimatedPromoMaturityOn, getPromoBookingStatus } from "@/lib/promo";
 import { requireInvestor } from "@/server/auth/guards";
-import { listInvestorPromoBookings, listPromoOffers } from "@/server/queries/promos";
+import { getFixPoolWait, listInvestorPromoBookings, listPromoOffers } from "@/server/queries/promos";
 
 export const generateMetadata = pageMetadata((messages) => messages.admin.promos.investorTitle);
 
 export default async function InvestorPromosPage({ searchParams }: PageProps<"/promos">) {
   const user = await requireInvestor();
-  const [{ messages, format }, offers, bookings, params] = await Promise.all([
-    getI18n(), listPromoOffers(), listInvestorPromoBookings(user.id), searchParams,
+  const [{ messages, format }, offers, bookings, params, wait] = await Promise.all([
+    getI18n(), listPromoOffers(), listInvestorPromoBookings(user.id), searchParams, getFixPoolWait(user.id),
   ]);
   const requested = bookings.find((booking) => booking.reference === params.requested);
   const text = messages.admin.promos;
@@ -25,7 +25,12 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
   const visibleOffers = offers.filter((offer) => offer.visible);
   return <>
     <PageHeader title={text.investorTitle} description={text.investorSubtitle} />
-    <p role="note" className="mb-4 rounded-lg bg-well px-3.5 py-2.5 text-sm text-muted">{text.newDepositNote}</p>
+    {wait.waitDays > 0 ? (
+      <p role="note" className="mb-4 rounded-lg bg-well px-3.5 py-2.5 text-sm text-muted">
+        {text.newDepositNote(wait.waitDays)}
+        {wait.bookableFrom ? <span className="mt-1 block font-medium text-fg">{text.waitAfterDeposit(format.calendarDate(wait.bookableFrom))}</span> : null}
+      </p>
+    ) : null}
     {requested && <FlashToast param="requested">{text.bookingRequested(requested.reference)}</FlashToast>}
     {visibleOffers.length === 0 ? <Card><EmptyState title={text.noOffers} /></Card> : (
       <div className="grid gap-4 lg:grid-cols-2">

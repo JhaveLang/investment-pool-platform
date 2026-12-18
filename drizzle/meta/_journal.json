@@ -372,6 +372,13 @@
       "when": 1797576280740,
       "tag": "0052_deposit_payer_name",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797576952445,
+      "tag": "0053_fix_pool_wait_days",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,8 @@ export const MAX_POOL_NOTICE_LENGTH = 500;
 // Withdrawals can't be blocked through their limits: the minimum stays low and the maximum stays usable.
 export const HIGHEST_WITHDRAWAL_MIN_CENTS = 10_000; // 100,00 €
 export const LOWEST_WITHDRAWAL_MAX_CENTS = 100_000; // 1.000,00 €
+/** Longest wait the admin can set between a deposit and a Fix-Pool booking. */
+export const MAX_FIX_POOL_WAIT_DAYS = 60;
 
 /** What the admin sets on the pool page. */
 export type PoolSettings = {
@@ -17,6 +19,8 @@ export type PoolSettings = {
   depositMaxCents: number;
   withdrawalMinCents: number;
   withdrawalMaxCents: number;
+  /** Days after an investor's latest deposit before a Fix-Pool can be booked (0 = no wait). */
+  fixPoolWaitDays: number;
   noticeDe: string | null;
   noticeEn: string | null;
 };

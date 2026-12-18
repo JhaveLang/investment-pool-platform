@@ -165,6 +165,14 @@ describe("deactivated investors (paused days)", () => {
 });
 
 describe("kontenMonthReturn (the owner's Konten page formula)", () => {
+  it("lets a transfer earn for nobody on its day (sender to the day before, receiver from the day after)", () => {
+    // 10.000 € transferred on 15 December at 4,66 %: the sender keeps 14/31, the receiver gets 15/31 (owner, 18.12.2026).
+    const sender = kontenMonthReturn([change("2026-12-01", 1_000_000), change("2026-12-14", -1_000_000)], "2026-12-01", "2026-12-31", 46_600);
+    const receiver = kontenMonthReturn([change("2026-12-16", 1_000_000)], "2026-12-01", "2026-12-31", 46_600);
+    expect(sender.returnCents).toBe(21_045); // 466,00 × 14/31
+    expect(receiver.returnCents).toBe(22_548); // 466,00 × 15/31
+  });
+
   const change = (effectiveOn: string, amountCents: number, carriedOver = false) => ({ effectiveOn, amountCents, carriedOver });
 
   it("Pia K., November 2026: 2.851,72 × 4,66 % plus 980 € from the 27th for 4/31 of the month (132,89 + 5,89)", () => {

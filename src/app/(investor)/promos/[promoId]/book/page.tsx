@@ -9,19 +9,19 @@ import { todayIsoDate } from "@/lib/calendar";
 import { estimatedPromoMaturityOn, isPromoBookable, maxPromoBookingCents, MIN_STANDARD_POOL_BALANCE_CENTS } from "@/lib/promo";
 import { requireInvestor } from "@/server/auth/guards";
 import { getAccountOverview } from "@/server/queries/investor";
-import { getPromoOffer } from "@/server/queries/promos";
+import { getFixPoolWait, getPromoOffer } from "@/server/queries/promos";
 
 export default async function BookPromoPage({ params }: PageProps<"/promos/[promoId]/book">) {
   const user = await requireInvestor();
   const { promoId } = await params;
-  const [offer, overview, { messages, format }] = await Promise.all([getPromoOffer(promoId), getAccountOverview(user.id), getI18n()]);
+  const [offer, overview, { messages, format }, wait] = await Promise.all([getPromoOffer(promoId), getAccountOverview(user.id), getI18n(), getFixPoolWait(user.id)]);
   if (!offer) notFound();
   if (!isPromoBookable(offer, todayIsoDate())) redirect("/promos");
   const reservedCents = overview.reservedCents + overview.pendingPromoCents;
   const bookableCents = maxPromoBookingCents(offer, overview);
   const text = messages.admin.promos;
   return <>
-    <PageHeader title={offer.name} description={`${text.bookingTerms} ${text.newDepositNote}`} actions={<Link className="text-sm text-accent-700 underline" href="/promos">{text.backToPromos}</Link>} />
+    <PageHeader title={offer.name} description={wait.waitDays > 0 ? `${text.bookingTerms} ${text.newDepositNote(wait.waitDays)}` : text.bookingTerms} actions={<Link className="text-sm text-accent-700 underline" href="/promos">{text.backToPromos}</Link>} />
     <Card className="max-w-2xl"><CardHeader title={text.requestBooking} icon="percent" />
       <CardContent className="space-y-5">
         <dl className="grid grid-cols-2 gap-3 text-sm">
@@ -54,7 +54,9 @@ export default async function BookPromoPage({ params }: PageProps<"/promos/[prom
             <dd className="amount">{format.currency(bookableCents)}</dd>
           </div>
         </dl>
-        {bookableCents === 0 ? (
+        {wait.bookableFrom ? (
+          <p role="status" className="rounded-lg bg-well p-3 text-sm font-medium text-fg">{text.waitAfterDeposit(format.calendarDate(wait.bookableFrom))}</p>
+        ) : bookableCents === 0 ? (
           <p role="status" className="rounded-lg bg-well p-3 text-sm text-muted">
             {text.notEnoughTransferable(format.currency(offer.minDepositCents + MIN_STANDARD_POOL_BALANCE_CENTS), format.currency(MIN_STANDARD_POOL_BALANCE_CENTS))}
           </p>

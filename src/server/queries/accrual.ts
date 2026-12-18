@@ -22,10 +22,13 @@ export const depositValueDate = sql<string>`coalesce(${deposits.receivedOn}, ${b
 /**
  * First day on which a ledger entry changes the earning capital, following the owner's Konten page (reverse-engineered
  * from his figures, December 2026; see `kontenMonthReturn`):
- * - money going out (payouts with their fee and refund, transfers to another investor) still earns the month it leaves
- *   in and leaves the capital on the 1st of the next month, so a payout never reduces that month's return;
+ * - a payout (with its fee and refund) still earns the month it leaves in and leaves the capital on the 1st of the next
+ *   month, so a payout never reduces that month's return;
+ * - a transfer between investors earns for nobody on its day: the sender earns up to the day before, the receiver from
+ *   the day after (owner's rule, 18 Dec 2026: transferred on the 15th, the sender earns to the 14th, the receiver from
+ *   the 16th). Before, the sender kept the whole month, so the money earned twice;
  * - a deposit earns from 7 days after receipt; a Fixed Income maturity (principal and return) and a deposit straight into
- *   a Fixed Income from 7 days after maturity (owner's rule, 18 Dec 2026); an incoming transfer from its day;
+ *   a Fixed Income from 7 days after maturity (owner's rule, 18 Dec 2026);
  * - a month's return earns from the 1st of the following month (compounding), partner commission from the 1st of the
  *   month it is paid in (November's, booked in early December, from 1 December), as is a correction of it;
  * - an opening balance carried over from the Konten page earns from its balance date, a Fix-Pool run outside the
@@ -37,8 +40,8 @@ export const depositValueDate = sql<string>`coalesce(${deposits.receivedOn}, ${b
 const nextMonthOf = (day: SQL<string>) => sql<string>`(date_trunc('month', ${day}::timestamp) + interval '1 month')::date`;
 const accrualStart = sql<string>`case
   when ${ledgerEntries.entryType} in ('withdrawal', 'withdrawal_fee', 'withdrawal_reversal') then ${nextMonthOf(berlinDate(withdrawals.createdAt))}
-  when ${ledgerEntries.entryType} = 'transfer_out' then ${nextMonthOf(berlinDate(ledgerEntries.createdAt))}
-  when ${ledgerEntries.transferId} is not null then ${berlinDate(ledgerEntries.createdAt)}
+  when ${ledgerEntries.entryType} = 'transfer_out' then ${berlinDate(ledgerEntries.createdAt)} - 1
+  when ${ledgerEntries.transferId} is not null then ${berlinDate(ledgerEntries.createdAt)} + 1
   when ${ledgerEntries.openingBalanceId} is not null then ${openingBalances.balanceDate}
   when ${ledgerEntries.fixPoolMaturityId} is not null then ${fixPoolMaturities.maturedOn} + ${sql.raw(String(ACCRUAL_DELAY_DAYS))}
   when ${ledgerEntries.entryType} in ('partner_commission', 'commission_correction') then date_trunc('month', ${berlinDate(ledgerEntries.createdAt)}::timestamp)

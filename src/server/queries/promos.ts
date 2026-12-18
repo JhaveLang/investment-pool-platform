@@ -1,8 +1,10 @@
 import "server-only";
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { addCalendarMonths, type IsoDate } from "@/lib/calendar";
-import { getDb } from "@/server/db/client";
+import { addCalendarMonths, addDays, todayIsoDate, type IsoDate } from "@/lib/calendar";
+import { APP_TIME_ZONE } from "@/lib/format";
+import { getDb, type DbExecutor } from "@/server/db/client";
+import { getPoolSettings } from "./pool-settings";
 import { accounts, deposits, ledgerEntries, promoBookings, promoOffers, users } from "@/server/db/schema";
 
 export async function listPromoOffers() {
@@ -61,4 +63,29 @@ export async function listPromoBookings(status?: "pending" | "booked") {
 export async function listInvestorPromoBookings(userId: string) {
   return getDb().select({ id: promoBookings.id, promoName: promoBookings.promoName, amountCents: promoBookings.amountCents, termMonths: promoBookings.termMonths, totalReturnBps: promoBookings.totalReturnBps, reference: promoBookings.reference, status: promoBookings.status, requestedAt: promoBookings.requestedAt, maturityOn: promoBookings.maturityOn, confirmationSentAt: promoBookings.confirmationSentAt })
     .from(promoBookings).innerJoin(accounts, eq(promoBookings.accountId, accounts.id)).where(eq(accounts.userId, userId)).orderBy(asc(promoBookings.requestedAt));
+}
+
+/**
+ * First day the investor may book a Fix-Pool, when their latest deposit (pending or confirmed, by receipt day or else
+ * the day it was entered) is less than the pool's waiting days ago; null when they may book now (owner, 18.12.2026).
+ */
+export async function fixPoolBookableFrom(executor: DbExecutor, accountId: string, waitDays: number, today: IsoDate): Promise<IsoDate | null> {
+  if (waitDays <= 0) return null;
+  const [latest] = await executor.select({
+    day: sql<string | null>`to_char(max(coalesce(${deposits.receivedOn}, (${deposits.createdAt} at time zone ${APP_TIME_ZONE})::date)), 'YYYY-MM-DD')`,
+  }).from(deposits).where(and(eq(deposits.accountId, accountId), inArray(deposits.status, ["pending", "reconciled"])));
+  if (!latest?.day) return null;
+  const from = addDays(latest.day, waitDays);
+  return from > today ? from : null;
+}
+
+/** The pool's waiting days and, for this investor, the first day they may book a Fix-Pool (null: now). */
+export async function getFixPoolWait(userId: string): Promise<{ waitDays: number; bookableFrom: IsoDate | null }> {
+  const db = getDb();
+  const [settings, [account]] = await Promise.all([
+    getPoolSettings(db),
+    db.select({ id: accounts.id }).from(accounts).where(eq(accounts.userId, userId)).limit(1),
+  ]);
+  const bookableFrom = account ? await fixPoolBookableFrom(db, account.id, settings.fixPoolWaitDays, todayIsoDate()) : null;
+  return { waitDays: settings.fixPoolWaitDays, bookableFrom };
 }

@@ -109,6 +109,9 @@ function describePoolSettings(changes: unknown, { messages, format }: Pick<I18n,
     if (typeof value === "boolean") {
       return value ? text.states.open : text.states.closed;
     }
+    if (typeof value === "number" && field === "fixPoolWaitDays") {
+      return String(value);
+    }
     if (typeof value === "number") {
       return format.currency(value);
     }

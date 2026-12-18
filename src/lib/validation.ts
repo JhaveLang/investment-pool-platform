@@ -20,7 +20,7 @@ import { MAX_PROMO_DETAILS_LENGTH } from "@/lib/promo";
 import { MAX_TRANSACTION_CENTS, MIN_TRANSACTION_CENTS, parseAmountToCents, parsePercentToPpm } from "@/lib/money";
 import {
   HIGHEST_WITHDRAWAL_MIN_CENTS,
-  LOWEST_WITHDRAWAL_MAX_CENTS,
+  LOWEST_WITHDRAWAL_MAX_CENTS, MAX_FIX_POOL_WAIT_DAYS,
   MAX_POOL_NOTICE_LENGTH,
 } from "@/lib/pool-settings";
 import { MAX_RATE_PPM, MIN_RATE_PPM_EXCLUSIVE } from "@/lib/returns";
@@ -424,6 +424,8 @@ function createSchemas(locale: Locale) {
         withdrawalMax: amountSchema.refine((amountCents) => amountCents >= LOWEST_WITHDRAWAL_MAX_CENTS, {
           error: text.withdrawalMaxTooLow(format.currency(LOWEST_WITHDRAWAL_MAX_CENTS)),
         }),
+        fixPoolWaitDays: z.string().trim().regex(/^\d{1,2}$/, { error: text.fixPoolWaitDays(MAX_FIX_POOL_WAIT_DAYS) })
+          .transform(Number).refine((days) => days <= MAX_FIX_POOL_WAIT_DAYS, { error: text.fixPoolWaitDays(MAX_FIX_POOL_WAIT_DAYS) }),
         noticeDe: optionalNoticeSchema,
         noticeEn: optionalNoticeSchema,
       })

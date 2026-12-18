@@ -89,6 +89,17 @@ export function PoolSettingsForm({ settings }: { settings: PoolSettings }) {
         {amountField("withdrawalMin", text.minimum, settings.withdrawalMinCents)}
         {amountField("withdrawalMax", text.maximum, settings.withdrawalMaxCents)}
       </Section>
+      <Section title={text.fixPoolWaitTitle} hint={text.fixPoolWaitHint}>
+        <FormField
+          name="fixPoolWaitDays"
+          label={text.fixPoolWaitLabel}
+          inputMode="numeric"
+          autoComplete="off"
+          required
+          defaultValue={failed ? submitted.fixPoolWaitDays : String(settings.fixPoolWaitDays)}
+          error={fieldErrors.fixPoolWaitDays}
+        />
+      </Section>
       <Section title={text.notices} hint={text.noticesHint}>
         {noticeField("noticeDe", text.noticeDe)}
         {noticeField("noticeEn", text.noticeEn)}

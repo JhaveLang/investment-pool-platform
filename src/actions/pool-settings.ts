@@ -19,6 +19,7 @@ export async function updatePoolSettingsAction(_previousState: ActionState, form
     depositMax: readFormText(formData, "depositMax"),
     withdrawalMin: readFormText(formData, "withdrawalMin"),
     withdrawalMax: readFormText(formData, "withdrawalMax"),
+    fixPoolWaitDays: readFormText(formData, "fixPoolWaitDays"),
     noticeDe: readFormText(formData, "noticeDe"),
     noticeEn: readFormText(formData, "noticeEn"),
   };

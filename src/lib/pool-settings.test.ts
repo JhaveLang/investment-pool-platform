@@ -52,6 +52,7 @@ describe("poolSettingsSchema", () => {
     depositMax: "10.000,00",
     withdrawalMin: "1,00",
     withdrawalMax: "10.000,00",
+    fixPoolWaitDays: "5",
     noticeDe: "",
     noticeEn: "",
   };
@@ -67,9 +68,18 @@ describe("poolSettingsSchema", () => {
       depositMaxCents: 1_000_000,
       withdrawalMinCents: 100,
       withdrawalMaxCents: 1_000_000,
+      fixPoolWaitDays: 5,
       noticeDe: "Wartung",
       noticeEn: null,
     });
+  });
+
+  it("takes a Fix-Pool waiting time of 0 to 60 whole days", () => {
+    expect(failedFields({ fixPoolWaitDays: "0" })).toEqual([]);
+    expect(failedFields({ fixPoolWaitDays: "60" })).toEqual([]);
+    expect(failedFields({ fixPoolWaitDays: "61" })).toEqual(["fixPoolWaitDays"]);
+    expect(failedFields({ fixPoolWaitDays: "2,5" })).toEqual(["fixPoolWaitDays"]);
+    expect(failedFields({ fixPoolWaitDays: "" })).toEqual(["fixPoolWaitDays"]);
   });
 
   it("refuses a minimum above its maximum, on the maximum", () => {

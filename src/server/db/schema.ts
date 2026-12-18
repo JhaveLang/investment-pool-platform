@@ -856,12 +856,15 @@ export const poolSettings = pgTable(
     depositMaxCents: cents("deposit_max_cents").notNull(),
     withdrawalMinCents: cents("withdrawal_min_cents").notNull(),
     withdrawalMaxCents: cents("withdrawal_max_cents").notNull(),
+    /** Days after an investor's latest deposit before they can book a Fix-Pool (Festzinsanlage); 0 = no wait. */
+    fixPoolWaitDays: integer("fix_pool_wait_days").notNull().default(5),
     noticeDe: text("notice_de"),
     noticeEn: text("notice_en"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     check("pool_settings_single_row", sql`${table.id} = 1`),
+    check("pool_settings_fix_pool_wait_days", sql`${table.fixPoolWaitDays} between 0 and 60`),
     check("pool_settings_deposit_dates", sql`${table.depositsFrom} <= ${table.depositsUntil}`),
     check(
       "pool_settings_deposit_limits",

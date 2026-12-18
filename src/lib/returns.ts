@@ -108,12 +108,12 @@ const dayOfMonth = (date: IsoDate) => Number(date.slice(8, 10));
  * December 2026; tests and docs/superpowers/specs/2026-12-14-konten-return-method.md):
  * - capital earning from the 1st gets the full monthly rate;
  * - new money that starts earning during the month (a deposit or a Fixed Income maturity 7 days after it arrives, an incoming
- *   transfer) earns (31 − start day) of 31 parts, at most to the month's end: a deposit received on the 20th of November
+ *   transfer from the day after it is made) earns (31 − start day) of 31 parts, at most to the month's end: a deposit received on the 20th of November
  *   starts on the 27th and earns 4/31 of the month;
  * - a deposit from the previous month whose 7 days run into this month is part of the month's capital but misses the
  *   days before its start: (start day − 1) of 31 parts;
- * - money going out during the month still earns this month (its change takes effect on the 1st of the next month,
- *   see `accrualStart`);
+ * - a payout during the month still earns this month (its change takes effect on the 1st of the next month, see
+ *   `accrualStart`); a transfer to another investor leaves on the day before it is made, so the sender earns up to then;
  * - every part is rounded to the cent on its own, as the page did.
  * Paused days (a deactivated investor) earn nothing.
  */

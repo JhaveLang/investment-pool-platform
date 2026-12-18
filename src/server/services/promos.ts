@@ -1,6 +1,8 @@
 import "server-only";
 import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
 import { addCalendarMonths, todayIsoDate, type IsoDate } from "@/lib/calendar";
+import { getPoolSettings } from "@/server/queries/pool-settings";
+import { fixPoolBookableFrom } from "@/server/queries/promos";
 import { getDb } from "@/server/db/client";
 import { accounts, deposits, ledgerEntries, promoBookings, promoOffers } from "@/server/db/schema";
 import { recordAudit } from "./audit";
@@ -62,6 +64,8 @@ export async function requestPromoBooking(input: { userId: string; promoId: stri
     const [offer] = await tx.select().from(promoOffers).where(eq(promoOffers.id, input.promoId)).limit(1);
     if (!offer || !isPromoBookable(offer, todayIsoDate())) throw new DomainError("PROMO_NOT_BOOKABLE");
     if (input.amountCents < offer.minDepositCents || input.amountCents > offer.maxDepositCents || input.amountCents % 100 !== 0) throw new DomainError("PROMO_AMOUNT_INVALID");
+    const settings = await getPoolSettings(tx);
+    if (await fixPoolBookableFrom(tx, account.id, settings.fixPoolWaitDays, todayIsoDate())) throw new DomainError("PROMO_WAIT_AFTER_DEPOSIT");
     const locked = await loadLockedCapital(tx, account.id, todayIsoDate());
     const reservedWithdrawals = await loadReservedPayoutCents(tx, account.id);
     const reservedPromos = await loadReservedPromoBookingCents(tx, account.id);
