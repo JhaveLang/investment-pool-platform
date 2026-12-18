@@ -1447,7 +1447,6 @@ export const en: Messages = {
     rangeLabel: (range: string) => `For deposits ${range}`,
     rangeUpTo: "up to",
     rangeFrom: "from",
-    enterAmountFirst: "Enter the amount first to see the matching receiving account.",
     noAccountForAmount: "No receiving account is enabled for this amount. Please choose a different amount.",
     logo: "Bank logo (optional)",
     logoHint: "PNG, JPG or WebP, max. 64 KB. Shown to investors next to the account.",

@@ -62,8 +62,9 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
   const coinChosen = method === "bank_transfer" || (Boolean(coin) && coin !== "other");
   const forMethod = coinChosen ? accountsFor(accounts, method, coin) : [];
   const accountOptions = coinChosen ? preferredAccounts(accountsFor(accounts, method, coin, amountCents)) : [];
-  const accountHint = forMethod.length > 0 && accountOptions.length === 0
-    ? (amountCents === null ? receivingText.enterAmountFirst : receivingText.noAccountForAmount)
+  // Nothing to say before an amount is entered; only an amount no account takes gets a note.
+  const accountHint = forMethod.length > 0 && accountOptions.length === 0 && amountCents !== null
+    ? receivingText.noAccountForAmount
     : null;
   const rangeOf = (option: (typeof accounts)[number]) => {
     const range = amountRangeLabel(option, { upTo: receivingText.rangeUpTo, from: receivingText.rangeFrom });

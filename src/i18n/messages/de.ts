@@ -1462,7 +1462,6 @@ export const de = {
     rangeLabel: (range: string) => `Für Einzahlungen ${range}`,
     rangeUpTo: "bis",
     rangeFrom: "ab",
-    enterAmountFirst: "Geben Sie zuerst den Betrag ein, dann sehen Sie das passende Empfangskonto.",
     noAccountForAmount: "Für diesen Betrag ist kein Empfangskonto freigegeben. Bitte wählen Sie einen anderen Betrag.",
     logo: "Logo der Bank (optional)",
     logoHint: "PNG, JPG oder WebP, max. 64 KB. Wird Anlegern neben dem Konto angezeigt.",
