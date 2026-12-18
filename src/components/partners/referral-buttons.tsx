@@ -41,7 +41,8 @@ export function ReferralShareButton({ code, link, label, className }: { code: st
   const share = async () => {
     if (typeof navigator.share === "function") {
       try {
-        await navigator.share({ title: text.shareTitle, text: text.shareText(code), url: link });
+        // The link goes into the text too: some apps keep only the text and drop the separate url.
+        await navigator.share({ title: text.shareTitle, text: `${text.shareText(code)}\n${link}` });
       } catch {
         // Closed without sharing.
       }
