@@ -37,6 +37,19 @@ export function maxPromoBookingCents(
   return wholeEuroCents >= offer.minDepositCents ? wholeEuroCents : 0;
 }
 
+/**
+ * Day a Fixed Income requested today would mature: the transfer is processed 7 days after the request and runs for its
+ * term from then. Shown to investors as a month ("bis Juli 2027") instead of the bare number of months.
+ */
+export function estimatedPromoMaturityOn(today: string, termMonths: number, processingDays = PROMO_TRANSFER_PROCESSING_DAYS): string {
+  const [year, month, day] = today.split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1, day + processingDays));
+  const target = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + termMonths, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(start.getUTCDate(), lastDay));
+  return target.toISOString().slice(0, 10);
+}
+
 export function promoMaturityPayoutCents(principalCents: number, totalReturnBps: number): number {
   const returnCents = Math.floor((principalCents * totalReturnBps) / 10_000);
   return principalCents + returnCents;

@@ -107,7 +107,7 @@ const dayOfMonth = (date: IsoDate) => Number(date.slice(8, 10));
  * The month's return the way the owner's Konten page computed it (reverse-engineered from his own figures in
  * December 2026; tests and docs/superpowers/specs/2026-12-14-konten-return-method.md):
  * - capital earning from the 1st gets the full monthly rate;
- * - new money that starts earning during the month (a deposit 7 days after receipt, a Fixed Income maturity, an incoming
+ * - new money that starts earning during the month (a deposit or a Fixed Income maturity 7 days after it arrives, an incoming
  *   transfer) earns (31 − start day) of 31 parts, at most to the month's end: a deposit received on the 20th of November
  *   starts on the 27th and earns 4/31 of the month;
  * - a deposit from the previous month whose 7 days run into this month is part of the month's capital but misses the

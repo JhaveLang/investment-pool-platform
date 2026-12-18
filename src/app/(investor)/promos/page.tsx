@@ -7,7 +7,7 @@ import { paymentLabel } from "@/lib/payment-rails";
 import { getI18n, pageMetadata } from "@/i18n/server";
 import { todayIsoDate } from "@/lib/calendar";
 import { PromoBookingLink } from "@/components/promos/promo-booking-link";
-import { getPromoBookingStatus } from "@/lib/promo";
+import { estimatedPromoMaturityOn, getPromoBookingStatus } from "@/lib/promo";
 import { requireInvestor } from "@/server/auth/guards";
 import { listInvestorPromoBookings, listPromoOffers } from "@/server/queries/promos";
 
@@ -25,6 +25,7 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
   const visibleOffers = offers.filter((offer) => offer.visible);
   return <>
     <PageHeader title={text.investorTitle} description={text.investorSubtitle} />
+    <p role="note" className="mb-4 rounded-lg bg-well px-3.5 py-2.5 text-sm text-muted">{text.newDepositNote}</p>
     {requested && <FlashToast param="requested">{text.bookingRequested(requested.reference)}</FlashToast>}
     {visibleOffers.length === 0 ? <Card><EmptyState title={text.noOffers} /></Card> : (
       <div className="grid gap-4 lg:grid-cols-2">
@@ -39,7 +40,7 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
               <dl className="grid grid-cols-2 gap-x-5 gap-y-4">
                 {offer.bookingFrom && <div><dt className="label-caps text-subtle">{text.bookingFrom}</dt><dd>{format.calendarDate(offer.bookingFrom)}</dd></div>}
                 <div><dt className="label-caps text-subtle">{text.bookingLabel}</dt><dd className="mt-1 font-medium text-fg">{offer.bookingUntil ? format.calendarDate(offer.bookingUntil) : text.noDeadline}</dd></div>
-                <div><dt className="label-caps text-subtle">{text.term}</dt><dd className="mt-1 font-medium text-fg">{text.months(offer.termMonths)}</dd></div>
+                <div><dt className="label-caps text-subtle">{text.term}</dt><dd className="mt-1 font-medium text-fg">{text.termUntil(format.month(estimatedPromoMaturityOn(today, offer.termMonths).slice(0, 7)))}</dd></div>
                 <div><dt className="label-caps text-subtle">{text.minimum}</dt><dd className="mt-1 font-medium text-fg">{format.currency(offer.minDepositCents)}</dd></div>
                 <div><dt className="label-caps text-subtle">{text.maximum}</dt><dd className="mt-1 font-medium text-fg">{format.currency(offer.maxDepositCents)}</dd></div>
                 <div className="col-span-2 border-t border-line pt-4"><dt className="label-caps text-subtle">{text.totalReturnLabel}</dt><dd className="mt-1 font-display text-2xl font-semibold text-fg">{format.rate(offer.totalReturnBps * 100)}</dd></div>

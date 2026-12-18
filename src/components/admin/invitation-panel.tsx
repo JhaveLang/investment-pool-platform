@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { matchesInvestorSearch } from "@/lib/investor-search";
 import { createCredentialsAction, sendInvitationToAction, sendNextInvitationsAction } from "@/actions/invitations";
 import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
@@ -174,7 +175,7 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
 
   const query = filter.trim().toLowerCase();
   const shown = query
-    ? rows.filter((row) => [row.investorCode, row.fullName, row.email ?? ""].some((value) => value.toLowerCase().includes(query)))
+    ? rows.filter((row) => matchesInvestorSearch(row, query))
     : rows;
 
   return (

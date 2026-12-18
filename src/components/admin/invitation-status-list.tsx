@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { matchesInvestorSearch } from "@/lib/investor-search";
 import { Card } from "@/components/ui/card";
 import { inputStyles } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
@@ -156,7 +157,7 @@ function StatusRows<Row extends ListedInvestor>({ rows, tone, text, detail, acti
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const shown = needle
-    ? rows.filter((row) => [row.investorCode, row.fullName, row.email ?? ""].some((value) => value.toLowerCase().includes(needle)))
+    ? rows.filter((row) => matchesInvestorSearch(row, needle))
     : rows;
 
   if (rows.length === 0) {

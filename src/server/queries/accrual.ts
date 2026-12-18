@@ -24,12 +24,12 @@ export const depositValueDate = sql<string>`coalesce(${deposits.receivedOn}, ${b
  * from his figures, December 2026; see `kontenMonthReturn`):
  * - money going out (payouts with their fee and refund, transfers to another investor) still earns the month it leaves
  *   in and leaves the capital on the 1st of the next month, so a payout never reduces that month's return;
- * - a deposit earns from 7 days after receipt; a Fixed Income maturity (principal and return) and an incoming transfer
- *   from their day; a deposit straight into a Fixed Income from its maturity;
+ * - a deposit earns from 7 days after receipt; a Fixed Income maturity (principal and return) and a deposit straight into
+ *   a Fixed Income from 7 days after maturity (owner's rule, 18 Dec 2026); an incoming transfer from its day;
  * - a month's return earns from the 1st of the following month (compounding), partner commission from the 1st of the
  *   month it is paid in (November's, booked in early December, from 1 December), as is a correction of it;
  * - an opening balance carried over from the Konten page earns from its balance date, a Fix-Pool run outside the
- *   platform ("Ablauf Fix-Pool") from its maturity day;
+ *   platform ("Ablauf Fix-Pool") from 7 days after its maturity day;
  * - a move into a Fixed Income leaves the capital on the day it is processed (the page shows no such case).
  * Fees and reversals share the day of their deposit or withdrawal, so a cancelled deposit or rejected withdrawal nets
  * to zero. Needs the ledger joined with deposits, withdrawals, return periods, promo bookings and opening balances.
@@ -40,19 +40,33 @@ const accrualStart = sql<string>`case
   when ${ledgerEntries.entryType} = 'transfer_out' then ${nextMonthOf(berlinDate(ledgerEntries.createdAt))}
   when ${ledgerEntries.transferId} is not null then ${berlinDate(ledgerEntries.createdAt)}
   when ${ledgerEntries.openingBalanceId} is not null then ${openingBalances.balanceDate}
-  when ${ledgerEntries.fixPoolMaturityId} is not null then ${fixPoolMaturities.maturedOn}
+  when ${ledgerEntries.fixPoolMaturityId} is not null then ${fixPoolMaturities.maturedOn} + ${sql.raw(String(ACCRUAL_DELAY_DAYS))}
   when ${ledgerEntries.entryType} in ('partner_commission', 'commission_correction') then date_trunc('month', ${berlinDate(ledgerEntries.createdAt)}::timestamp)
-  when ${ledgerEntries.entryType} in ('promo_return', 'promo_principal_return') then ${berlinDate(ledgerEntries.createdAt)}
+  when ${ledgerEntries.entryType} in ('promo_return', 'promo_principal_return') then ${berlinDate(ledgerEntries.createdAt)} + ${sql.raw(String(ACCRUAL_DELAY_DAYS))}
   when ${ledgerEntries.entryType} = 'promo_transfer' then ${berlinDate(promoBookings.processedAt)}
   when ${ledgerEntries.returnPeriodId} is not null then (${returnPeriods.periodStart} + interval '1 month')::date
-  when ${deposits.promoTermMonths} is not null then (${depositValueDate} + (${deposits.promoTermMonths} || ' months')::interval)::date
+  when ${deposits.promoTermMonths} is not null then (${depositValueDate} + (${deposits.promoTermMonths} || ' months')::interval)::date + ${sql.raw(String(ACCRUAL_DELAY_DAYS))}
   when ${ledgerEntries.depositId} is not null then ${depositValueDate} + ${sql.raw(String(ACCRUAL_DELAY_DAYS))}
   else ${berlinDate(withdrawals.createdAt)}
 end`;
 
-/** A deposit received before the month whose 7 days run into it: it misses the month's first days (`kontenMonthReturn`). */
-const carriedOverDeposit = (periodStart: IsoDate) => sql<boolean>`(${ledgerEntries.depositId} is not null and ${deposits.promoTermMonths} is null
-  and ${depositValueDate} < ${periodStart}::date and ${accrualStart} > ${periodStart}::date)`;
+/**
+ * Day the money arrived, for entries that wait 7 days before they earn (a deposit, or a Fixed Income / Fix-Pool that
+ * matured); null for every other entry.
+ */
+const delayedArrival = sql<string>`case
+  when ${ledgerEntries.fixPoolMaturityId} is not null then ${fixPoolMaturities.maturedOn}
+  when ${ledgerEntries.entryType} in ('promo_return', 'promo_principal_return') then ${berlinDate(ledgerEntries.createdAt)}
+  when ${deposits.promoTermMonths} is not null then (${depositValueDate} + (${deposits.promoTermMonths} || ' months')::interval)::date
+  when ${ledgerEntries.depositId} is not null then ${depositValueDate}
+end`;
+
+/**
+ * Money that arrived before the month but whose 7 days run into it (a deposit or a matured Fix-Pool): it is part of the
+ * month's capital but misses the month's first days (`kontenMonthReturn`).
+ */
+const carriedOverDeposit = (periodStart: IsoDate) => sql<boolean>`coalesce(${delayedArrival} < ${periodStart}::date
+  and ${accrualStart} > ${periodStart}::date, false)`;
 
 /** Requested but not yet approved, under the approval rule (older requests were debited when they were made). */
 const undebitedPendingWithdrawal = and(eq(withdrawals.status, "pending"), isNull(withdrawals.debitedAt));

@@ -17,6 +17,8 @@ import { coinLabel } from "@/lib/payment-rails";
 import { cn } from "@/lib/cn";
 import type { PromoOffer } from "@/server/db/schema";
 import { ACCRUAL_DELAY_DAYS, MINIMUM_TERM_DAYS } from "@/lib/returns";
+import { todayIsoDate } from "@/lib/calendar";
+import { estimatedPromoMaturityOn } from "@/lib/promo";
 import { CoinField } from "./coin-field";
 import { AmountField } from "./amount-field";
 import { Breakdown, ProjectedBalance } from "./breakdown";
@@ -93,7 +95,7 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
           <span>{text.promoChoice}</span>
           <select name="promoOfferId" value={promoOfferId} onChange={(event) => setPromoOfferId(event.target.value)} className="w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-fg focus:border-accent-400 focus:outline-none focus:ring-2 focus:ring-accent-400/30">
             <option value="">{text.standardDeposit}</option>
-            {promos.map((promo) => <option key={promo.id} value={promo.id}>{promo.name} · {format.rate(promo.totalReturnBps * 100)} / {promo.termMonths} {text.months}</option>)}
+            {promos.map((promo) => <option key={promo.id} value={promo.id}>{promo.name} · {format.rate(promo.totalReturnBps * 100)} · {text.promoTermValue(format.month(estimatedPromoMaturityOn(todayIsoDate(), promo.termMonths, 0).slice(0, 7)))}</option>)}
           </select>
         </label>
       ) : <input type="hidden" name="promoOfferId" value="" />}
@@ -163,7 +165,7 @@ export function DepositForm({ idempotencyKey, balanceCents, existingInvestor, li
             ? { label: text.accrualLabel, value: text.promoMaturityReturn(format.rate(selectedPromo.totalReturnBps * 100)) }
             : { label: text.accrualLabel, value: text.accrualValue(ACCRUAL_DELAY_DAYS) },
           selectedPromo
-            ? { label: text.termLabel, value: text.promoTermValue(selectedPromo.termMonths) }
+            ? { label: text.termLabel, value: text.promoTermValue(format.month(estimatedPromoMaturityOn(todayIsoDate(), selectedPromo.termMonths, 0).slice(0, 7))) }
             : { label: text.termLabel, value: text.termValue(MINIMUM_TERM_DAYS) },
         ]}
       />

@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { getI18n } from "@/i18n/server";
 import { todayIsoDate } from "@/lib/calendar";
-import { isPromoBookable, maxPromoBookingCents, MIN_STANDARD_POOL_BALANCE_CENTS } from "@/lib/promo";
+import { estimatedPromoMaturityOn, isPromoBookable, maxPromoBookingCents, MIN_STANDARD_POOL_BALANCE_CENTS } from "@/lib/promo";
 import { requireInvestor } from "@/server/auth/guards";
 import { getAccountOverview } from "@/server/queries/investor";
 import { getPromoOffer } from "@/server/queries/promos";
@@ -21,13 +21,13 @@ export default async function BookPromoPage({ params }: PageProps<"/promos/[prom
   const bookableCents = maxPromoBookingCents(offer, overview);
   const text = messages.admin.promos;
   return <>
-    <PageHeader title={offer.name} description={text.bookingTerms} actions={<Link className="text-sm text-accent-700 underline" href="/promos">{text.backToPromos}</Link>} />
+    <PageHeader title={offer.name} description={`${text.bookingTerms} ${text.newDepositNote}`} actions={<Link className="text-sm text-accent-700 underline" href="/promos">{text.backToPromos}</Link>} />
     <Card className="max-w-2xl"><CardHeader title={text.requestBooking} icon="percent" />
       <CardContent className="space-y-5">
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div><dt className="text-subtle">{text.minimum}</dt><dd className="font-medium">{format.currency(offer.minDepositCents)}</dd></div>
           <div><dt className="text-subtle">{text.maximum}</dt><dd className="font-medium">{format.currency(offer.maxDepositCents)}</dd></div>
-          <div><dt className="text-subtle">{text.term}</dt><dd className="font-medium">{text.months(offer.termMonths)}</dd></div>
+          <div><dt className="text-subtle">{text.term}</dt><dd className="font-medium">{text.termUntil(format.month(estimatedPromoMaturityOn(todayIsoDate(), offer.termMonths).slice(0, 7)))}</dd></div>
           <div><dt className="text-subtle">{text.totalReturnLabel}</dt><dd className="font-medium">{format.rate(offer.totalReturnBps * 100)}</dd></div>
         </dl>
         <dl className="space-y-2 border-t border-line pt-4 text-sm">

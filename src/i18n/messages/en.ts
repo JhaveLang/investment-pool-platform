@@ -471,7 +471,7 @@ export const en: Messages = {
     partnerRemoved: "The partner was removed.",
     fixPool: {
       title: "Book a Fix-Pool maturity",
-      description: "When a Fix-Pool run outside the system ends, credit its payout here: no fee, earning from the maturity day. The investor gets no email.",
+      description: "When a Fix-Pool run outside the system ends, credit its payout here: no fee, earning from 7 days after the maturity day. The investor gets no email.",
       date: "Maturity date",
       amount: "Amount (€)",
       amountHint: "The amount credited to the account.",
@@ -514,8 +514,8 @@ export const en: Messages = {
     promoTerms: (minimum: string, maximum: string, term: number, rate: string, deadline: string) =>
       `Fixed income offer: ${minimum} to ${maximum}, ${term} months. The total return ${rate} is calculated on the amount credited after fees and paid at maturity. Bookable through ${deadline}.`,
     promoMaturityReturn: (rate: string) => `${rate} total return at maturity`,
-    promoTermValue: (months: number) => `${months} months from receipt`,
-    promoDepositInfo: "Only the fixed total return applies during the fixed income term; fixed income deposits do not earn the pool's monthly return then. The fixed income return is calculated on the amount credited after fees and is credited to the account by the administrator at maturity. The remaining balance follows the standard pool rules afterwards.",
+    promoTermValue: (month: string) => `until ${month} (from receipt)`,
+    promoDepositInfo: "Only the fixed total return applies during the fixed income term; fixed income deposits do not earn the pool's monthly return then. The fixed income return is calculated on the amount credited after fees and is credited to the account by the administrator at maturity. The remaining balance follows the standard pool rules afterwards; the credited amount earns the pool return from 7 days after maturity.",
     creditShare: (share: string) => `${share} credited`,
     submit: "Book deposit",
     pending: "Booking …",
@@ -735,6 +735,8 @@ export const en: Messages = {
       principalReturn: "Fixed income principal returned",
       promoTransfer: "Transfer to Fixed Incomes",
       months: (count: number) => `${count} months`,
+      termUntil: (month: string) => `until ${month}`,
+      newDepositNote: "Note: a booking into the Fix-Pool is only possible 5 days after a new deposit.",
       displayOnlyNote: "The transfer from the standard pool is free. The full fixed income principal and fixed return are credited at maturity.",
       maturitiesTitle: "Matured fixed income returns",
       maturitiesSubtitle: "Post credits for fixed income terms that have reached maturity.",

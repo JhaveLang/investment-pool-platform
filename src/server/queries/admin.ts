@@ -1,4 +1,5 @@
 import "server-only";
+import { investorSearchScope } from "@/lib/investor-search";
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
@@ -271,15 +272,22 @@ function investorListFilter({ status, search, period }: InvestorListFilter): SQL
     eq(users.role, "investor"),
     status === "all" ? undefined : investorStatusFilters[status],
     period ? inArray(accounts.id, accountsWithStatementActivity(period)) : undefined,
-    searchPattern
-      ? or(
-          ilike(users.fullName, searchPattern),
-          ilike(users.email, searchPattern),
-          ilike(users.sharedEmail, searchPattern),
-          ilike(users.investorCode, toContainsPattern(normalizeInvestorCodeQuery(search ?? ""))),
-        )
-      : undefined,
+    searchPattern ? investorSearchCondition(searchTerm!, searchPattern) : undefined,
   );
+}
+
+/** Search condition for the investor list; see `investorSearchScope` for which fields a term looks in. */
+function investorSearchCondition(searchTerm: string, searchPattern: string): SQL | undefined {
+  const byCode = ilike(users.investorCode, toContainsPattern(normalizeInvestorCodeQuery(searchTerm)));
+  const byEmail = or(ilike(users.email, searchPattern), ilike(users.sharedEmail, searchPattern));
+  switch (investorSearchScope(searchTerm)) {
+    case "code":
+      return byCode;
+    case "email":
+      return byEmail;
+    default:
+      return or(ilike(users.fullName, searchPattern), byEmail, byCode);
+  }
 }
 
 export async function listInvestors(
