@@ -82,6 +82,25 @@ export async function removePaymentMethod(input: { userId: string; currentPasswo
   });
 }
 
+/**
+ * The investor adds the holder's name to a saved method that has none (saved before names were required, 18.12.2026).
+ * A monthly instruction to the same account or address gets the name too. A name already there is not changed here.
+ */
+export async function addPaymentMethodHolder(input: { userId: string; id: string; accountHolder: string; ipAddress: string | null }): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    const account = await lockAccountForUser(tx, input.userId);
+    const method = await findPaymentMethodForUser(input.userId, input.id, tx);
+    if (!method || method.accountId !== account.id || method.accountHolder) throw new DomainError("NOT_FOUND");
+    await tx.update(paymentMethods).set({ accountHolder: input.accountHolder }).where(eq(paymentMethods.id, method.id));
+    const [plan] = await tx.select().from(payoutPlans).where(eq(payoutPlans.accountId, account.id)).limit(1);
+    if (plan && !plan.accountHolder && usesMethod(plan, method)) {
+      await tx.update(payoutPlans).set({ accountHolder: input.accountHolder }).where(eq(payoutPlans.accountId, account.id));
+    }
+    await recordAudit(tx, { actorUserId: input.userId, action: "payment_method.holder_added", entityType: "account", entityId: account.id,
+      metadata: { ...auditMetadata(method), accountHolder: input.accountHolder }, ipAddress: input.ipAddress });
+  });
+}
+
 /** Whether a monthly instruction pays out to this saved method. */
 type DestinationKey = Pick<SavedPaymentMethod, "method" | "asset" | "iban" | "walletAddress" | "accountNumber" | "bic">;
 

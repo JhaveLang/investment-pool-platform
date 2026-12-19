@@ -93,6 +93,7 @@ export type AuditAction =
   | "payout.plan_changed"
   | "payment_method.added"
   | "payment_method.removed"
+  | "payment_method.holder_added"
   | "opening_balance.booked"
   | "fix_pool_maturity.booked"
   | "pool.receiving_updated"

@@ -4,7 +4,7 @@ import { useActionState, useEffect, useMemo, useState } from "react";
 import { withSuccessToast } from "@/components/ui/action-state-alert";
 import { Popup } from "@/components/ui/popup";
 import { Icon } from "@/components/ui/icon";
-import { addPaymentMethodAction, removePaymentMethodAction } from "@/actions/payment-methods";
+import { addPaymentMethodAction, addPaymentMethodHolderAction, removePaymentMethodAction } from "@/actions/payment-methods";
 import { CoinField } from "@/components/transactions/coin-field";
 import { ActionStateAlert } from "@/components/ui/alert";
 import { buttonStyles } from "@/components/ui/button";
@@ -127,6 +127,24 @@ export function RemovePaymentMethodForm({ id, label }: { id: string; label: stri
           {text.cancel}
         </button>
       </div>
+    </form>
+  );
+}
+
+/** For a saved method without the holder's name: a note and the name field, saved in place (no remove and re-add). */
+export function AddHolderForm({ id }: { id: string }) {
+  const text = useMessages().savedMethods;
+  const holderAction = useMemo(() => withSuccessToast(addPaymentMethodHolderAction.bind(null, id)), [id]);
+  const [state, formAction] = useActionState(holderAction, idleActionState);
+  const fieldErrors = fieldErrorsOf(state);
+  const submitted = submittedValuesOf(state);
+  return (
+    <form action={formAction} noValidate className="w-full space-y-3 rounded-lg bg-well p-3">
+      <p className="text-sm font-semibold text-fg">{text.holderMissing}</p>
+      <ActionStateAlert state={state} />
+      <FormField name="accountHolder" id={`field-accountHolder-${id}`} label={text.holderLabel} hint={text.fullNameHint}
+        maxLength={120} autoComplete="name" required defaultValue={submitted.accountHolder} error={fieldErrors.accountHolder} />
+      <SubmitButton size="sm" pendingLabel={text.holderSaving}>{text.holderSave}</SubmitButton>
     </form>
   );
 }

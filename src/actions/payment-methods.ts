@@ -13,7 +13,7 @@ import type { SessionUser } from "@/server/auth/session";
 import { consumeRateLimits, rateLimitRules } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
 import { sendPaymentMethodMail } from "@/server/request-mail";
-import { addPaymentMethod, removePaymentMethod, type PaymentMethodChange } from "@/server/services/payment-methods";
+import { addPaymentMethod, addPaymentMethodHolder, removePaymentMethod, type PaymentMethodChange } from "@/server/services/payment-methods";
 
 /** Limits password guessing through these forms (each change re-checks the current password). */
 async function paymentMethodRateLimit(userId: string) {
@@ -103,4 +103,27 @@ export async function removePaymentMethodAction(id: string, _previousState: Acti
   }
   refreshPaymentPages();
   return successState(messages.savedMethods.removed);
+}
+
+/** Investor adds the holder's name to a saved method that has none; nothing else about the method changes. */
+export async function addPaymentMethodHolderAction(id: string, _previousState: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireInvestor();
+  const { locale, messages } = await getI18n();
+  const values = { accountHolder: readFormText(formData, "accountHolder") };
+  const parsed = getSchemas(locale).paymentMethodHolderSchema.safeParse(values);
+  if (!parsed.success) {
+    return validationErrorState(parsed.error, messages.errors.validation, values);
+  }
+  const rateLimit = await paymentMethodRateLimit(user.id);
+  if (!rateLimit.allowed) {
+    return rateLimitedState(rateLimit, messages);
+  }
+  try {
+    await addPaymentMethodHolder({ userId: user.id, id, accountHolder: parsed.data.accountHolder, ipAddress: await getClientIp() });
+  } catch (error) {
+    const failure = toErrorState(error, messages);
+    return failure.status === "error" ? { ...failure, values } : failure;
+  }
+  refreshPaymentPages();
+  return successState(messages.savedMethods.holderSaved);
 }

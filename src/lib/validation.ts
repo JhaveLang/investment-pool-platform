@@ -413,6 +413,10 @@ function createSchemas(locale: Locale) {
       })),
 
     /** The pool page; withdrawals can't be blocked through their limits (see `src/lib/pool-settings.ts`). */
+    paymentMethodHolderSchema: z.object({
+      accountHolder: z.string().trim().min(1, { error: text.required }).max(120, { error: text.nameTooLong })
+        .refine(isFullName, { error: text.fullNameRequired }),
+    }),
     poolSettingsSchema: z
       .object({
         depositsOpen: z.boolean(),

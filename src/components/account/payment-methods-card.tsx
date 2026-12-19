@@ -6,7 +6,7 @@ import { payoutLabel } from "@/lib/payment-rails";
 import { PAYMENT_METHOD_LIMITS, paymentMethodKind } from "@/lib/saved-payment-methods";
 import { getPayoutPlan } from "@/server/queries/investor-options";
 import { listPaymentMethods, usesMethod, type SavedPaymentMethod } from "@/server/services/payment-methods";
-import { AddPaymentMethodButton, AddPaymentMethodForm, RemovePaymentMethodForm } from "./payment-method-forms";
+import { AddHolderForm, AddPaymentMethodButton, AddPaymentMethodForm, RemovePaymentMethodForm } from "./payment-method-forms";
 
 /** One saved method as a line: route and coin, then holder and IBAN or the full address. */
 export function SavedMethodLine({ method, names, internationalName }: { method: SavedPaymentMethod; names: Record<"bank_transfer" | "crypto" | "exchange" | "internal", string>; internationalName: string }) {
@@ -43,9 +43,9 @@ export async function PaymentMethodsCard({ accountId }: { accountId: string }) {
                 <SavedMethodLine method={method} names={messages.paymentMethods} internationalName={text.internationalBank} />
                 <div className="flex flex-wrap items-center gap-2">
                   {plan && usesMethod(plan, method) ? <Badge>{text.inPlan}</Badge> : null}
-                  {!method.accountHolder ? <Badge>{text.holderMissing}</Badge> : null}
                   <RemovePaymentMethodForm id={method.id} label={payoutLabel(messages.paymentMethods, text.internationalBank, method)} />
                 </div>
+                {!method.accountHolder ? <AddHolderForm id={method.id} /> : null}
               </li>
             ))}
           </ul>

@@ -135,7 +135,7 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
     return errorState(required, { fieldErrors: { paymentMethodId: required }, values: { amount: amountText } });
   }
   if (!saved.accountHolder) {
-    const missing = messages.savedMethods.holderMissing;
+    const missing = messages.savedMethods.holderMissingPayout;
     return errorState(missing, { fieldErrors: { paymentMethodId: missing }, values: { amount: amountText, paymentMethodId: saved.id } });
   }
   const values = {
