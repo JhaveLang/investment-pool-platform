@@ -71,6 +71,7 @@ end, 'YYYY-MM-DD')`;
  *   (commission moved to another partner) aren't listed, and a correction that moved commission in from another
  *   partner stands as that partner's commission line.
  * - 1 December balance: all its lines (the balance and its later corrections) show as one line, the first one.
+ * - A paid payout's fee and its later refunds (e.g. a payout booked as bank but sent as crypto) show as one fee line.
  * `shown` is what an entry lists, and `delta` (shown − booked) shifts "Saldo danach", so every listed line still adds
  * up. The ledger itself is unchanged; the CSV exports keep every booking.
  */
@@ -95,15 +96,26 @@ const foldedEntries = sql.raw(`(
     select o.id, o.account_id, o.amount_cents,
       case when o.id = min(o.id) over (partition by o.opening_balance_id) then sum(o.amount_cents) over (partition by o.opening_balance_id) else 0 end as shown
       from ledger_entries o where o.opening_balance_id is not null
+  ), payout as (
+    select f.id, f.account_id, f.amount_cents,
+      case when f.id = min(f.id) over (partition by f.withdrawal_id) then sum(f.amount_cents) over (partition by f.withdrawal_id) else 0 end as shown
+      from ledger_entries f join withdrawals w on w.id = f.withdrawal_id
+      where f.entry_type in ('withdrawal_fee', 'withdrawal_reversal') and w.status = 'approved'
   )
   select id, account_id, shown, shown - amount_cents as delta from commission
   union all
   select id, account_id, shown, shown - amount_cents as delta from opening
+  union all
+  select id, account_id, shown, shown - amount_cents as delta from payout
 )`);
-const isFolded = or(inArray(ledgerEntries.entryType, ["partner_commission", "commission_correction"]), isNotNull(ledgerEntries.openingBalanceId));
+const isFolded = or(
+  inArray(ledgerEntries.entryType, ["partner_commission", "commission_correction", "withdrawal_fee", "withdrawal_reversal"]),
+  isNotNull(ledgerEntries.openingBalanceId),
+);
 /** The amount a ledger line lists (`foldedEntries`). */
 const listedAmount = sql<number>`case when ${isFolded}
-  then (select s.shown from ${foldedEntries} s where s.id = ${ledgerEntries.id}) else ${ledgerEntries.amountCents} end`.mapWith(Number);
+  then coalesce((select s.shown from ${foldedEntries} s where s.id = ${ledgerEntries.id}), ${ledgerEntries.amountCents})
+  else ${ledgerEntries.amountCents} end`.mapWith(Number);
 /** "Saldo danach" with the folded corrections (`foldedEntries`). */
 const listedBalanceAfter = sql<number>`${ledgerEntries.balanceAfterCents} + coalesce((select sum(s.delta) from ${foldedEntries} s
   where s.account_id = ${ledgerEntries.accountId} and s.id <= ${ledgerEntries.id}), 0)`.mapWith(Number);
