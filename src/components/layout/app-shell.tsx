@@ -37,7 +37,7 @@ export async function AppShell({ user, navItems, homeHref, topBarActions, childr
     <form action={logoutAction}>
       <button
         type="submit"
-        className={buttonStyles({ variant: "ghost", className: "w-full justify-start gap-3" })}
+        className={buttonStyles({ variant: "reject", className: "w-full justify-start gap-3" })}
       >
         <Icon name="logOut" className="size-5" />
         {messages.nav.logout}
@@ -47,22 +47,24 @@ export async function AppShell({ user, navItems, homeHref, topBarActions, childr
 
   return (
     <div className="flex min-h-full flex-1">
-      <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col justify-between overflow-y-auto bg-sidebar p-6 lg:flex">
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <Brand href={homeHref} />
-            <span className="flex w-fit items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 text-muted">
-              <span aria-hidden className="size-1.5 rounded-full bg-accent-400 motion-safe:animate-pulse" />
-              <span className="label-caps">{isAdmin ? messages.nav.consoleAdmin : messages.nav.consoleInvestor}</span>
-            </span>
+      <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col bg-sidebar lg:flex">
+        <div className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto p-6">
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <Brand href={homeHref} />
+              <span className="flex w-fit items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 text-muted">
+                <span aria-hidden className="size-1.5 rounded-full bg-accent-400 motion-safe:animate-pulse" />
+                <span className="label-caps">{isAdmin ? messages.nav.consoleAdmin : messages.nav.consoleInvestor}</span>
+              </span>
+            </div>
+            <NavLinks items={navItems} />
           </div>
-          <NavLinks items={navItems} />
+          <div className="flex flex-col gap-2 pt-6">
+            {!isAdmin && user.investorCode ? <ReferralCard code={user.investorCode} /> : null}
+            <RulesCard role={user.role} />
+          </div>
         </div>
-        <div className="flex flex-col gap-2 pt-6">
-          {!isAdmin && user.investorCode ? <ReferralCard code={user.investorCode} /> : null}
-          <RulesCard role={user.role} />
-          {logoutButton}
-        </div>
+        <div className="shrink-0 border-t border-line px-6 py-4">{logoutButton}</div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
