@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { CoinLogo, hasCoinLogo } from "@/components/ui/coin-logo";
 import { buttonStyles } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { formatPayoutDestination } from "@/lib/iban";
 import { payoutLabel } from "@/lib/payment-rails";
 import { maskAccountNumber, maskIban, maskWalletAddress } from "@/lib/saved-payment-methods";
 import type { SavedPaymentMethod } from "@/server/services/payment-methods";
+import { HolderNameDialog } from "./holder-name-dialog";
 
 const methodIcons: Record<PaymentMethod, IconName> = { bank_transfer: "bank", crypto: "wallet", exchange: "swap" };
 
@@ -31,6 +33,17 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
   const messages = useMessages();
   const text = messages.savedMethods;
   const selected = methods.find(method => method.id === value);
+  // A method saved before names were required asks for the account name in a window, right when it is picked.
+  const [askNameFor, setAskNameFor] = useState<string | null>(null);
+  const choose = (id: string) => {
+    onChange(id);
+    if (methods.some(method => method.id === id && !method.accountHolder)) setAskNameFor(id);
+  };
+  // A payout refused for the missing name opens the window too, once per refusal.
+  const [dismissedErrors, setDismissedErrors] = useState<FieldErrors | null>(null);
+  const refusedForName = errors.paymentMethodId && selected && !selected.accountHolder && dismissedErrors !== errors ? selected.id : null;
+  const askedMethod = methods.find(method => method.id === (askNameFor ?? refusedForName) && !method.accountHolder);
+  const closeNameWindow = () => { setAskNameFor(null); setDismissedErrors(errors); };
 
   if (methods.length === 0) {
     return (
@@ -59,7 +72,7 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
                 "flex cursor-pointer items-center gap-3 rounded-lg p-3 ring-1 transition-colors ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-400",
                 isSelected ? "bg-accent-400 text-accent-ink ring-accent-400" : "bg-raised text-fg ring-transparent hover:bg-overlay",
               )}>
-                <input type="radio" name="paymentMethodId" value={method.id} checked={isSelected} onChange={() => onChange(method.id)} className="sr-only" />
+                <input type="radio" name="paymentMethodId" value={method.id} checked={isSelected} onChange={() => choose(method.id)} className="sr-only" />
                 <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", isSelected ? "bg-white/15" : "bg-overlay text-muted")}>
                   {method.method !== "bank_transfer" && hasCoinLogo(method.asset)
                     ? <CoinLogo asset={method.asset} className="size-8" />
@@ -70,6 +83,13 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
                   <span className={cn("block truncate text-xs", !isSelected && "text-subtle")}>{shortDestinationOf(method)}</span>
                   <span className={cn("block text-xs", !isSelected && "text-subtle")}>{describe(method.method)}</span>
                 </span>
+                {method.accountHolder ? null : (
+                  <button type="button" onClick={(event) => { event.preventDefault(); choose(method.id); }}
+                    className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset",
+                      isSelected ? "bg-white/15 text-accent-ink ring-white/30 hover:bg-white/25" : "bg-warn/10 text-warn ring-warn/30 hover:bg-warn/20")}>
+                    {text.holderAddShort}
+                  </button>
+                )}
               </label>
             );
           })}
@@ -77,6 +97,10 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
         {errors.paymentMethodId ? <p id="field-payment-method-error" role="alert" className="mt-2 text-sm text-loss">{errors.paymentMethodId}</p> : null}
         <Link href="/profile#payment-methods" className="mt-2 inline-block text-sm text-accent-400 underline">{text.manage}</Link>
       </fieldset>
+      <HolderNameDialog
+        method={askedMethod ? { id: askedMethod.id, label: payoutLabel(messages.paymentMethods, text.internationalBank, askedMethod), destination: destinationOf(askedMethod) } : null}
+        onClose={closeNameWindow}
+      />
       {selected && payout ? (
         <div className="rounded-lg bg-well p-3 text-sm">
           <p className="font-semibold">{payout}</p>
