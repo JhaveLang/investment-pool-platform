@@ -46,3 +46,6 @@ next-env.d.ts
 /.amplify/
 /.secrets/
 /amplify.local.json
+
+# one-off local scripts
+scripts/.tmp-book/
