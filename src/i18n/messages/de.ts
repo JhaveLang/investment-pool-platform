@@ -1029,7 +1029,7 @@ export const de = {
     investorDetail: {
       accessTitle: "Anlegerdetails",
       noEmail: "Keine E-Mail-Adresse hinterlegt",
-      savedPasswordHint: "Kein gespeichertes Passwort verfügbar. Das aktuelle Passwort bleibt bestehen, bis Sie eine Änderung bestätigen.",
+      savedPasswordHint: "Der Anleger hat ein eigenes Passwort gewählt – das kennt nur er. Hat er es vergessen, klicken Sie auf „Neues Passwort erstellen“: Das neue Passwort erscheint dann hier, und Sie können es ihm geben. Er wird dabei auf allen Geräten abgemeldet.",
       checkingPassword: "Zugangsdaten werden geprüft …",
       starterHint: "Verfügbar, bis der Anleger sein Passwort selbst ändert.",
       starterUnavailable: "Dieses Passwort ist nicht mehr verfügbar. Öffnen Sie die Anlegerdetails erneut.",

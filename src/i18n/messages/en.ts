@@ -1018,7 +1018,7 @@ export const en: Messages = {
     investorDetail: {
       accessTitle: "Investor details",
       noEmail: "No email on file",
-      savedPasswordHint: "No stored password is available. The current password stays unchanged unless you confirm a reset.",
+      savedPasswordHint: "The investor chose their own password – only they know it. If they have forgotten it, click “Create new password”: the new password then appears here and you can give it to them. They are signed out on all devices.",
       checkingPassword: "Checking sign-in details…",
       starterHint: "Available until the investor changes their password themselves.",
       starterUnavailable: "This password is no longer available. Reopen the investor row to check again.",
