@@ -9,9 +9,8 @@ import { poolNotice } from "@/lib/pool-settings";
 import { requireInvestor } from "@/server/auth/guards";
 import { getAvailableBalance, listRecentWithdrawals } from "@/server/queries/investor";
 import { listPaymentMethods } from "@/server/services/payment-methods";
-import { getPayoutPlan } from "@/server/queries/investor-options";
-import { paymentLabel } from "@/lib/payment-rails";
-import { formatPayoutDestination } from "@/lib/iban";
+import { listPayoutPlans } from "@/server/queries/investor-options";
+import { PayoutPlanList } from "@/components/transactions/payout-plan-list";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 
 export const generateMetadata = pageMetadata((messages) => messages.withdrawals.title);
@@ -25,8 +24,7 @@ export default async function WithdrawPage() {
     listRecentWithdrawals(user.id),
     getPoolSettings(),
   ]);
-  const [plan, paymentMethods] = await Promise.all([getPayoutPlan(overview.accountId), listPaymentMethods(overview.accountId)]);
-  const options = messages.investorOptions;
+  const [plans, paymentMethods] = await Promise.all([listPayoutPlans(overview.accountId), listPaymentMethods(overview.accountId)]);
   const notice = poolNotice(settings, locale);
 
   return (
@@ -42,8 +40,8 @@ export default async function WithdrawPage() {
                 {text.locked(format.currency(overview.lockedCents), format.calendarDate(overview.nextUnlockOn))}
               </Alert>
             ) : null}
-            <p className="text-sm text-muted">{options.current} · {plan ? <>{options[plan.mode]} {plan.amountCents ? format.currency(plan.amountCents) : ""} · {paymentLabel(messages.paymentMethods, plan.method, plan.asset)} · {formatPayoutDestination(plan)} · {options.start} {format.calendarDate(plan.startsOn)}</> : options.none}</p>
-            {plan?.method === "bank_transfer" && !plan.accountHolder && <Alert tone="info">{text.legacyHolderHint}</Alert>}
+            <PayoutPlanList plans={plans} />
+            {plans.some(plan => plan.method === "bank_transfer" && !plan.accountHolder) && <Alert tone="info">{text.legacyHolderHint}</Alert>}
             <WithdrawalForm
               paymentMethods={paymentMethods}
               idempotencyKey={randomUUID()}

@@ -16,6 +16,7 @@ export const PAYOUT_COINS = ["BTC", "LTC", "USDT BEP20", "USDT ERC20", "USDC BEP
 export const INVESTMENT_CAP = 8_000_000;
 export const WEEKLY_PAYOUT_CAP = 1_000_000;
 export const MIN_PAYOUT = 10_000;
+/** Bank payouts per bank account (IBAN or account number) and calendar month; several accounts may each get it. */
 export const MONTHLY_SEPA_CAP = 99_000;
 
 export function coinLabel(asset: string) {

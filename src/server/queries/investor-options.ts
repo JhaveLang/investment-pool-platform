@@ -40,8 +40,10 @@ export async function listReferredClients(partnerAccountId: string) {
 
 export type ReferredClient = Awaited<ReturnType<typeof listReferredClients>>[number];
 
-export async function getPayoutPlan(accountId: string) {
-  const [row] = await getDb().select().from(payoutPlans).where(eq(payoutPlans.accountId, accountId));
-  return row ?? null;
+/** The investor's monthly payout instructions: one "rewards" row, or one fixed amount per payout account. */
+export async function listPayoutPlans(accountId: string) {
+  return getDb().select().from(payoutPlans).where(eq(payoutPlans.accountId, accountId)).orderBy(asc(payoutPlans.method), asc(payoutPlans.iban), asc(payoutPlans.walletAddress));
 }
+
+export type PayoutPlan = Awaited<ReturnType<typeof listPayoutPlans>>[number];
 

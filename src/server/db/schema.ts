@@ -647,8 +647,13 @@ export const transfers = pgTable("client_transfers", {
   check("transfer_valid", sql`${table.senderId} <> ${table.recipientId} and ${table.amountCents} > 0`),
 ]);
 
+/**
+ * Monthly payout instructions. "rewards" stands alone; "fixed" may be split, one row per payout account (e.g. 990 €
+ * to each of three bank accounts, as bank payouts are limited per account and month).
+ */
 export const payoutPlans = pgTable("payout_plans", {
-  accountId: uuid("account_id").primaryKey().references(() => accounts.id),
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id").notNull().references(() => accounts.id),
   mode: varchar("mode", {length: 12}).$type<"fixed" | "rewards">().notNull(),
   amountCents: cents("amount_cents"),
   method: paymentMethodEnum("method").notNull(),
@@ -664,6 +669,7 @@ export const payoutPlans = pgTable("payout_plans", {
   memo: varchar("memo", { length: 64 }),
   startsOn: date("starts_on", { mode: "string" }).notNull(),
 }, (table) => [
+  index("payout_plans_account_idx").on(table.accountId),
   check("plan_amount", sql`(${table.mode} = 'fixed' and ${table.amountCents} is not null and ${table.amountCents} >= 10000 and ${table.amountCents} % 100 = 0) or (${table.mode} = 'rewards' and ${table.amountCents} is null)`),
   check("plan_destination", sql`num_nonnulls(${table.iban}, ${table.accountNumber}, ${table.walletAddress}) = 1 and (${table.method} = 'bank_transfer') = (${table.walletAddress} is null) and (${table.accountNumber} is null or (${table.bic} is not null and ${table.bankName} is not null)) and (${table.memo} is null or ${table.walletAddress} is not null)`),
 ]);

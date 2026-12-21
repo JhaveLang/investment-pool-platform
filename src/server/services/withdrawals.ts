@@ -56,7 +56,7 @@ export async function requestWithdrawalInTransaction(tx: DbTransaction, input: R
   if (destination.method !== "bank_transfer" && !PAYOUT_COINS.some(coin => coin === destination.asset)) throw new DomainError("ASSET_REQUIRED");
   const settings = await getPoolSettings(tx);
   if (input.amountCents > settings.withdrawalMaxCents) throw new DomainError("POOL_LIMIT");
-  await assertPayoutLimits(tx, account.id, input.amountCents, destination.method === "bank_transfer");
+  await assertPayoutLimits(tx, account.id, input.amountCents, destination.method === "bank_transfer" ? destination.iban ?? destination.accountNumber : null);
   const feeCents = withdrawalFeeCents(input.amountCents, destination.method);
   const totalDebitCents = input.amountCents + feeCents;
   await assertAvailable(tx, account, totalDebitCents);

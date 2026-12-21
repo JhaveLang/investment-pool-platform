@@ -57,7 +57,7 @@ export function WithdrawalForm({ idempotencyKey, balanceCents, availableCents, s
         {(["once", "fixed", "rewards", "reinvest"] as const).map(key => <option key={key} value={key}>{options[key]}</option>)}
       </Select></label>
       <p className="text-sm text-muted">{options.limitHint}</p>
-      {(mode === "fixed" || mode === "rewards") && <p className="text-sm text-muted">{options.monthlyHint}</p>}
+      {(mode === "fixed" || mode === "rewards") && <p className="text-sm text-muted">{options.monthlyHint} {mode === "fixed" ? options.splitHint : options.rewardsReplaces}</p>}
       {mode !== "rewards" && mode !== "reinvest" && !needsMethod && <AmountField
         label={text.amount}
         value={amountText}

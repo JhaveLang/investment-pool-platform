@@ -38,8 +38,11 @@ export async function isExistingInvestor(db: DbExecutor, accountId: string) {
     || (await db.$count(openingBalances, eq(openingBalances.accountId, accountId))) > 0;
 }
 
-/** Pending and approved requests share calendar limits, across destinations. */
-export async function assertPayoutLimits(db: DbExecutor, accountId: string, amount: number, sepa: boolean) {
+/**
+ * Pending and approved requests share calendar limits: the weekly cap across destinations, the bank cap per bank
+ * account (`bankAccount`: its IBAN or account number; null for crypto and transfers) and calendar month.
+ */
+export async function assertPayoutLimits(db: DbExecutor, accountId: string, amount: number, bankAccount: string | null) {
   if (amount < MIN_PAYOUT) throw new DomainError("PAYOUT_MIN");
   const today = todayIsoDate();
   const week = sql`date_trunc('week', ${today}::timestamp)::date`;
@@ -47,10 +50,11 @@ export async function assertPayoutLimits(db: DbExecutor, accountId: string, amou
   const day = berlinDate(withdrawals.createdAt);
   const [totals] = await db.select({
     weekly: sql<number>`coalesce(sum(${withdrawals.amountCents}) filter (where ${day} >= ${week}),0)`.mapWith(Number),
-    sepa: sql<number>`coalesce(sum(${withdrawals.amountCents}) filter (where ${day} >= ${month} and ${withdrawals.method} = 'bank_transfer'),0)`.mapWith(Number),
+    sepa: sql<number>`coalesce(sum(${withdrawals.amountCents}) filter (where ${day} >= ${month} and ${withdrawals.method} = 'bank_transfer'
+      and coalesce(${withdrawals.iban}, ${withdrawals.accountNumber}) = ${bankAccount}),0)`.mapWith(Number),
   }).from(withdrawals).where(and(eq(withdrawals.accountId, accountId), ne(withdrawals.status, "rejected"), sql`${day} >= least(${week}, ${month})`));
   const [internal] = await db.select({ cents: sql<number>`coalesce(sum(${transfers.amountCents}),0)`.mapWith(Number) }).from(transfers)
     .where(and(eq(transfers.senderId, accountId), sql`${berlinDate(transfers.createdAt)} >= ${week}`));
   if (totals.weekly + internal.cents + amount > WEEKLY_PAYOUT_CAP) throw new DomainError("PAYOUT_WEEK");
-  if (sepa && totals.sepa + amount > MONTHLY_SEPA_CAP) throw new DomainError("PAYOUT_SEPA");
+  if (bankAccount !== null && totals.sepa + amount > MONTHLY_SEPA_CAP) throw new DomainError("PAYOUT_SEPA");
 }

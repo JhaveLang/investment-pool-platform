@@ -1,7 +1,7 @@
 import "server-only";
 import { destinationColumns, destinationFromColumns } from "@/lib/payout-destination";
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { addMonths, firstDayOfMonth, monthOf, todayIsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
 import { maxWithdrawalPayoutCents } from "@/lib/fees";
@@ -12,10 +12,17 @@ import { berlinDate } from "@/server/queries/accrual";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 import { recordAudit } from "./audit";
 import { lockAccountForUser } from "./ledger";
+import { usesMethod } from "./payment-methods";
+import { maskedDestination } from "@/lib/saved-payment-methods";
 import { requestWithdrawalInTransaction, type PayoutDestination } from "./withdrawals";
 
 type Plan = { mode: "fixed" | "rewards"; amountCents: number | null; destination: PayoutDestination<string | null> };
 
+/**
+ * Saves a monthly instruction. `null` means reinvest only and removes every instruction. "rewards" replaces them all
+ * with one. A fixed amount is kept per payout account: saving one for an account that already has one changes its
+ * amount, a new account is added beside the others (e.g. 990 € to each of three bank accounts).
+ */
 export async function setPayoutPlan(userId: string, plan: Plan | null, ipAddress: string | null) {
   return getDb().transaction(async tx => {
     const account = await lockAccountForUser(tx, userId);
@@ -27,10 +34,26 @@ export async function setPayoutPlan(userId: string, plan: Plan | null, ipAddress
         if (!plan.amountCents || plan.amountCents % 100 || plan.amountCents < MIN_PAYOUT || plan.amountCents > max) throw new DomainError("PLAN_AMOUNT");
       }
       const values = { mode: plan.mode, amountCents: plan.amountCents, method: dest.method, startsOn, ...destinationColumns(dest) };
-      await tx.insert(payoutPlans).values({accountId: account.id, ...values}).onConflictDoUpdate({target: payoutPlans.accountId, set: values});
+      const existing = await tx.select().from(payoutPlans).where(eq(payoutPlans.accountId, account.id));
+      const same = plan.mode === "fixed" ? existing.find(row => row.mode === "fixed" && usesMethod(row, values)) : undefined;
+      const replaced = existing.filter(row => row !== same && (plan.mode === "rewards" || row.mode === "rewards"));
+      if (replaced.length) await tx.delete(payoutPlans).where(inArray(payoutPlans.id, replaced.map(row => row.id)));
+      if (same) await tx.update(payoutPlans).set(values).where(eq(payoutPlans.id, same.id));
+      else await tx.insert(payoutPlans).values({ accountId: account.id, ...values });
     } else await tx.delete(payoutPlans).where(eq(payoutPlans.accountId, account.id));
     await recordAudit(tx, { actorUserId: userId, action: "payout.plan_changed", entityType: "account", entityId: account.id,
-      metadata: { mode: plan?.mode ?? "reinvest", startsOn, amountCents: plan?.amountCents }, ipAddress });
+      metadata: { mode: plan?.mode ?? "reinvest", startsOn, amountCents: plan?.amountCents, ...(plan ? { destination: maskedDestination({ method: plan.destination.method, ...destinationColumns(plan.destination) }) } : {}) }, ipAddress });
+  });
+}
+
+/** Removes one monthly instruction of the investor's own (one of a split payout); the others stay. */
+export async function removePayoutPlan(userId: string, planId: string, ipAddress: string | null) {
+  return getDb().transaction(async tx => {
+    const account = await lockAccountForUser(tx, userId);
+    const [removed] = await tx.delete(payoutPlans).where(and(eq(payoutPlans.id, planId), eq(payoutPlans.accountId, account.id))).returning();
+    if (!removed) throw new DomainError("NOT_FOUND");
+    await recordAudit(tx, { actorUserId: userId, action: "payout.plan_changed", entityType: "account", entityId: account.id,
+      metadata: { mode: "removed", amountCents: removed.amountCents, destination: maskedDestination(removed) }, ipAddress });
   });
 }
 

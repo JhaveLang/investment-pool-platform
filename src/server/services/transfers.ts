@@ -39,7 +39,7 @@ async function inspectTransfer(tx: DbTransaction, userId: string, recipientCode:
   // The sender's own limits come first: an unknown ID is reported only to someone who could actually send the
   // amount, so an investor without funds can't probe which investor IDs exist.
   if (amountCents > (await getPoolSettings(tx)).withdrawalMaxCents) throw new DomainError("POOL_LIMIT");
-  await assertPayoutLimits(tx, account.id, amountCents, false);
+  await assertPayoutLimits(tx, account.id, amountCents, null);
   const availableCents = await assertAvailable(tx, account, amountCents);
   if (!recipient) throw new DomainError("INVALID_RECIPIENT");
   await assertPrincipalRoom(tx, recipient.accountId, amountCents);

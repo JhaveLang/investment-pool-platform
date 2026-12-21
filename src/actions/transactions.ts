@@ -16,7 +16,7 @@ import { findPaymentMethodForUser } from "@/server/services/payment-methods";
 import { getAccountOverview } from "@/server/queries/investor";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 import { createDeposit, reportDepositPayment } from "@/server/services/deposits";
-import { setPayoutPlan } from "@/server/services/payout-plans";
+import { removePayoutPlan, setPayoutPlan } from "@/server/services/payout-plans";
 import { requestWithdrawal } from "@/server/services/withdrawals";
 
 /** The error for an amount outside the pool's limits, or null when it is within them. */
@@ -107,6 +107,21 @@ export async function reportDepositSentAction(depositId: string): Promise<Action
   }
 }
 
+/** Removes one monthly payout instruction (one account of a split payout); the others stay. */
+export async function removePayoutPlanAction(planId: string): Promise<ActionState> {
+  const user = await requireInvestor();
+  const { messages } = await getI18n();
+  if (!/^[0-9a-f-]{36}$/i.test(planId)) return errorState(messages.errors.validation);
+  try {
+    await removePayoutPlan(user.id, planId, await getClientIp());
+    revalidatePath("/withdraw");
+    revalidatePath("/profile");
+    return successState(messages.investorOptions.planRemoved);
+  } catch (error) {
+    return toErrorState(error, messages);
+  }
+}
+
 export async function withdrawalAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireInvestor();
   const { locale, messages, format } = await getI18n();
@@ -122,6 +137,7 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
     try {
       await setPayoutPlan(user.id, null, ipAddress);
       revalidatePath("/withdraw");
+      revalidatePath("/profile");
       return successState(option.saved);
     } catch (error) { return toErrorState(error, messages); }
   }
@@ -172,6 +188,7 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
     try {
       await setPayoutPlan(user.id, { mode, amountCents: mode === "fixed" ? data.amount : null, destination }, ipAddress);
       revalidatePath("/withdraw");
+      revalidatePath("/profile");
       return successState(option.saved);
     } catch (error) { return toErrorState(error, messages); }
   }

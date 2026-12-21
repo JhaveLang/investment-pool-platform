@@ -66,15 +66,15 @@ export async function addPaymentMethod(input: { userId: string; currentPassword:
   });
 }
 
-/** Removes a saved account after re-checking the password, unless the monthly payout instruction uses it. */
+/** Removes a saved account after re-checking the password, unless a monthly payout instruction uses it. */
 export async function removePaymentMethod(input: { userId: string; currentPassword: string; id: string; ipAddress: string | null }): Promise<PaymentMethodChange> {
   return getDb().transaction(async (tx) => {
     const account = await lockAccountForUser(tx, input.userId);
     await assertCurrentPassword(tx, input.userId, input.currentPassword);
     const method = await findPaymentMethodForUser(input.userId, input.id, tx);
     if (!method || method.accountId !== account.id) throw new DomainError("NOT_FOUND");
-    const [plan] = await tx.select().from(payoutPlans).where(eq(payoutPlans.accountId, account.id)).limit(1);
-    if (plan && usesMethod(plan, method)) throw new DomainError("PAYMENT_METHOD_IN_USE");
+    const plans = await tx.select().from(payoutPlans).where(eq(payoutPlans.accountId, account.id));
+    if (plans.some(plan => usesMethod(plan, method))) throw new DomainError("PAYMENT_METHOD_IN_USE");
     await tx.delete(paymentMethods).where(eq(paymentMethods.id, method.id));
     await recordAudit(tx, { actorUserId: input.userId, action: "payment_method.removed", entityType: "account", entityId: account.id,
       metadata: auditMetadata(method), ipAddress: input.ipAddress });
@@ -92,9 +92,9 @@ export async function addPaymentMethodHolder(input: { userId: string; id: string
     const method = await findPaymentMethodForUser(input.userId, input.id, tx);
     if (!method || method.accountId !== account.id || method.accountHolder) throw new DomainError("NOT_FOUND");
     await tx.update(paymentMethods).set({ accountHolder: input.accountHolder }).where(eq(paymentMethods.id, method.id));
-    const [plan] = await tx.select().from(payoutPlans).where(eq(payoutPlans.accountId, account.id)).limit(1);
-    if (plan && !plan.accountHolder && usesMethod(plan, method)) {
-      await tx.update(payoutPlans).set({ accountHolder: input.accountHolder }).where(eq(payoutPlans.accountId, account.id));
+    const plans = await tx.select().from(payoutPlans).where(eq(payoutPlans.accountId, account.id));
+    for (const plan of plans.filter(row => !row.accountHolder && usesMethod(row, method))) {
+      await tx.update(payoutPlans).set({ accountHolder: input.accountHolder }).where(eq(payoutPlans.id, plan.id));
     }
     await recordAudit(tx, { actorUserId: input.userId, action: "payment_method.holder_added", entityType: "account", entityId: account.id,
       metadata: { ...auditMetadata(method), accountHolder: input.accountHolder }, ipAddress: input.ipAddress });

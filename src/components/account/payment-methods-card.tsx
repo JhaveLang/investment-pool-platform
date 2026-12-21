@@ -4,7 +4,7 @@ import { getI18n } from "@/i18n/server";
 import { formatPayoutDestination } from "@/lib/iban";
 import { payoutLabel } from "@/lib/payment-rails";
 import { PAYMENT_METHOD_LIMITS, paymentMethodKind } from "@/lib/saved-payment-methods";
-import { getPayoutPlan } from "@/server/queries/investor-options";
+import { listPayoutPlans } from "@/server/queries/investor-options";
 import { listPaymentMethods, usesMethod, type SavedPaymentMethod } from "@/server/services/payment-methods";
 import { AddHolderForm, AddPaymentMethodButton, AddPaymentMethodForm, RemovePaymentMethodForm } from "./payment-method-forms";
 
@@ -22,7 +22,7 @@ export function SavedMethodLine({ method, names, internationalName }: { method: 
 
 /** The investor's payout accounts on the profile: list, remove, add (3 SEPA, 5 wallet or exchange addresses). */
 export async function PaymentMethodsCard({ accountId }: { accountId: string }) {
-  const [{ messages }, methods, plan] = await Promise.all([getI18n(), listPaymentMethods(accountId), getPayoutPlan(accountId)]);
+  const [{ messages }, methods, plans] = await Promise.all([getI18n(), listPaymentMethods(accountId), listPayoutPlans(accountId)]);
   const text = messages.savedMethods;
   const sepa = methods.filter(method => paymentMethodKind(method.method) === "sepa").length;
   const wallets = methods.length - sepa;
@@ -42,7 +42,7 @@ export async function PaymentMethodsCard({ accountId }: { accountId: string }) {
               <li key={method.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
                 <SavedMethodLine method={method} names={messages.paymentMethods} internationalName={text.internationalBank} />
                 <div className="flex flex-wrap items-center gap-2">
-                  {plan && usesMethod(plan, method) ? <Badge>{text.inPlan}</Badge> : null}
+                  {plans.some(plan => usesMethod(plan, method)) ? <Badge>{text.inPlan}</Badge> : null}
                   <RemovePaymentMethodForm id={method.id} label={payoutLabel(messages.paymentMethods, text.internationalBank, method)} />
                 </div>
                 {!method.accountHolder ? <AddHolderForm id={method.id} /> : null}
