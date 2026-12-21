@@ -47,7 +47,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       getChangeSinceLastSignIn(user.id, overview.accountId),
     ]);
   // The welcome popup after signing up: only while no deposit has been started, so it never shows twice by mistake.
-  const showWelcome = firstParam((await searchParams)[WELCOME_PARAM]) === "1" && recentDeposits.length === 0;
+  // Never over an account with money in it (e.g. a balance brought over from the old site), even via the link.
+  const showWelcome = firstParam((await searchParams)[WELCOME_PARAM]) === "1" && recentDeposits.length === 0 && history.length === 0 && overview.balanceCents === 0;
   const renderedAt = new Date();
   const today = todayIsoDate();
 

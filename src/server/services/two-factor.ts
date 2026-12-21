@@ -94,7 +94,7 @@ export async function startTwoFactorChallenge(userId: string): Promise<void> {
 }
 
 export type ChallengeResult =
-  | { status: "ok"; user: SessionUser }
+  | { status: "ok"; user: SessionUser; firstSignIn: boolean }
   | { status: "expired" }
   | { status: "invalid" };
 
@@ -125,7 +125,7 @@ export async function completeTwoFactorChallenge(input: { code: string; ipAddres
     await tx.delete(twoFactorChallenges).where(eq(twoFactorChallenges.id, id));
     await tx.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
     await recordAudit(tx, { actorUserId: user.id, action: "auth.login", entityType: "user", entityId: user.id, ipAddress: input.ipAddress });
-    return { status: "ok", user: { id: user.id, email: user.email, fullName: user.fullName, investorCode: user.investorCode, role: user.role } };
+    return { status: "ok", firstSignIn: user.lastLoginAt === null, user: { id: user.id, email: user.email, fullName: user.fullName, investorCode: user.investorCode, role: user.role } };
   });
   if (result.status !== "invalid") cookieStore.delete(TWO_FACTOR_COOKIE_NAME);
   return result;

@@ -9,8 +9,10 @@ import { getSchemas } from "@/lib/validation";
 import { rateLimitedState, toErrorState } from "@/server/action-errors";
 import { homePathForRole } from "@/server/auth/guards";
 import { createSession, deleteCurrentSession, getCurrentUser, type SessionUser } from "@/server/auth/session";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
-import { hasDeposit } from "@/server/queries/investor";
+import { users } from "@/server/db/schema";
+import { hasAccountActivity } from "@/server/queries/investor";
 import { consumeRateLimits, rateLimitRules, resetRateLimit } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
 import { sendRegistrationMail } from "@/server/request-mail";
@@ -41,7 +43,7 @@ export async function loginAction(_previousState: ActionState, formData: FormDat
     return rateLimitedState(rateLimit, messages);
   }
 
-  let user: SessionUser | null;
+  let user: (SessionUser & { firstSignIn?: boolean }) | null;
   try {
     const result = await authenticate({ ...parsed.data, ipAddress });
     if (result?.registrationEventId !== undefined) {
@@ -66,8 +68,9 @@ export async function loginAction(_previousState: ActionState, formData: FormDat
   if (!user) {
     return errorState(messages.auth.invalidCredentials, { values });
   }
-  // Until their first deposit, investors land on the welcome popup with the way to it.
-  if (user.role === "investor" && !(await hasDeposit(user.id))) {
+  // The welcome popup with the way to the first deposit: only at the very first sign-in, and only for an empty account
+  // (investors brought over from the old site with a balance never see it).
+  if (user.role === "investor" && user.firstSignIn && !(await hasAccountActivity(user.id))) {
     redirect(WELCOME_PATH);
   }
   redirect(homePathForRole(user.role));
@@ -84,7 +87,7 @@ export async function twoFactorLoginAction(_previousState: ActionState, formData
   if (result.status === "invalid") return errorState(messages.auth.twoFactorInvalid, { fieldErrors: { code: messages.auth.twoFactorInvalid } });
   await createSession(result.user.id);
   await resetRateLimit(`login:account:user:${result.user.id}`);
-  if (result.user.role === "investor" && !(await hasDeposit(result.user.id))) redirect(WELCOME_PATH);
+  if (result.user.role === "investor" && result.firstSignIn && !(await hasAccountActivity(result.user.id))) redirect(WELCOME_PATH);
   redirect(homePathForRole(result.user.role));
 }
 
@@ -118,6 +121,8 @@ export async function registerAction(_previousState: ActionState, formData: Form
     const user = await createInvestor({ ...parsed.data, ipAddress });
     after(() => sendRegistrationMail(user.eventId));
     await createSession(user.id);
+    // Signed in right away: this counts as the first sign-in, so the welcome popup doesn't come back at the next one.
+    await getDb().update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
   } catch (error) {
     const failure = toErrorState(error, messages);
     return failure.status === "error" ? { ...failure, values } : failure;

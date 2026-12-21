@@ -120,15 +120,20 @@ export async function getAccountOverview(userId: string): Promise<AccountOvervie
 const RECENT_REQUESTS_LIMIT = 10;
 
 /** The investor's deposits, newest first (10 for the investor's own pages unless asked otherwise). */
-/** Whether the investor has ever started a deposit (in any status). */
-export async function hasDeposit(userId: string): Promise<boolean> {
+/**
+ * Whether the account has money or a deposit in it: any booking (an imported balance from the old site counts) or a
+ * started deposit. Only an account with neither gets the welcome popup.
+ */
+export async function hasAccountActivity(userId: string): Promise<boolean> {
   const [row] = await getDb()
-    .select({ id: deposits.id })
-    .from(deposits)
-    .innerJoin(accounts, eq(deposits.accountId, accounts.id))
+    .select({
+      active: sql<boolean>`exists (select 1 from ${deposits} where ${deposits.accountId} = ${accounts.id})
+        or exists (select 1 from ${ledgerEntries} where ${ledgerEntries.accountId} = ${accounts.id})`,
+    })
+    .from(accounts)
     .where(eq(accounts.userId, userId))
     .limit(1);
-  return row !== undefined;
+  return row?.active ?? false;
 }
 
 export async function listRecentDeposits(userId: string, limit = RECENT_REQUESTS_LIMIT) {

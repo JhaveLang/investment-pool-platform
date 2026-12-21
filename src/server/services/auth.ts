@@ -177,7 +177,8 @@ export async function loginAccountKey(login: AuthenticateInput["login"]): Promis
 }
 
 /** `twoFactorRequired`: the password was right but the user has two-factor on; the sign-in finishes with the code. */
-export async function authenticate(input: AuthenticateInput): Promise<(SessionUser & { registrationEventId?: number; twoFactorRequired?: boolean }) | null> {
+/** `firstSignIn`: the user had never signed in before (the welcome popup is only for that sign-in). */
+export async function authenticate(input: AuthenticateInput): Promise<(SessionUser & { registrationEventId?: number; twoFactorRequired?: boolean; firstSignIn?: boolean }) | null> {
   const db = getDb();
   const { login } = input;
   const findUser = () => db.select().from(users)
@@ -211,7 +212,8 @@ export async function authenticate(input: AuthenticateInput): Promise<(SessionUs
     throw new DomainError("ACCOUNT_DEACTIVATED");
   }
 
-  const sessionUser = { id: user.id, email: user.email, fullName: user.fullName, investorCode: user.investorCode, role: user.role, registrationEventId };
+  const sessionUser = { id: user.id, email: user.email, fullName: user.fullName, investorCode: user.investorCode, role: user.role, registrationEventId,
+    firstSignIn: user.lastLoginAt === null };
   if (user.totpSecret) return { ...sessionUser, twoFactorRequired: true };
 
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
