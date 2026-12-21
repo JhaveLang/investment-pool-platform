@@ -11,6 +11,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { useMessages } from "@/i18n/client";
 import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-state";
 import { suggestedPassword } from "@/lib/suggested-password";
+import { withInitials } from "@/lib/investor-initials";
 
 /**
  * Admin form for a new investor; on success the action opens the investor's detail page. The password fields start
@@ -25,6 +26,7 @@ export function CreateInvestorForm() {
   const values = submittedValuesOf(state);
 
   const [investorCode, setInvestorCode] = useState(values.investorCode ?? "");
+  const [fullName, setFullName] = useState(values.fullName ?? "");
   const [suggestion, setSuggestion] = useState<{ investorCode: string; runningNumber: number } | null>(null);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -43,8 +45,10 @@ export function CreateInvestorForm() {
   }, []);
   useEffect(() => { suggest(); }, [suggest]);
 
-  // The suggestion uses the typed ID, or the one the account gets automatically when the field stays empty.
-  const suggested = suggestion ? suggestedPassword(investorCode.trim() || suggestion.investorCode, suggestion.runningNumber) : "";
+  // The ID the account gets when the field stays empty: the next in the sequence with the typed name's initials.
+  const automaticCode = suggestion ? withInitials(suggestion.investorCode, fullName) : undefined;
+  // The suggestion uses the typed ID, or the automatic one.
+  const suggested = suggestion && automaticCode ? suggestedPassword(investorCode.trim() || automaticCode, suggestion.runningNumber) : "";
   const shownPassword = ownPassword ? password : suggested;
   const shownConfirmation = ownPassword ? confirmation : suggested;
   // The first keystroke in either field takes over the suggestion as the admin's own text.
@@ -61,7 +65,8 @@ export function CreateInvestorForm() {
         label={messages.admin.investorDetail.fullName}
         autoComplete="off"
         required
-        defaultValue={values.fullName}
+        value={fullName}
+        onChange={(event) => setFullName(event.target.value)}
         error={fieldErrors.fullName}
       />
       <FormField
@@ -83,7 +88,7 @@ export function CreateInvestorForm() {
           maxLength={20}
           value={investorCode}
           onChange={(event) => setInvestorCode(event.target.value)}
-          placeholder={suggestion?.investorCode}
+          placeholder={automaticCode}
           hint={text.investorCodeHint}
           error={fieldErrors.investorCode}
         />

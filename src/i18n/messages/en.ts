@@ -1126,7 +1126,7 @@ export const en: Messages = {
       title: "New investor",
       subtitle:
         "Creates an investor account with a zero balance. Without an entry, the investor ID is assigned automatically.",
-      investorCodeHint: "Optional, 6–20 characters, e.g. INV-0042. Leave empty to assign one automatically.",
+      investorCodeHint: "Optional, 6–20 characters. Leave empty for the next ID with the name's initials, e.g. 96MK03.",
       referralCodeHint: "Enter the existing client’s ID to list this investor as their partner. Leave blank for a client who joined directly.",
       formTitle: "Sign-in details",
       password: "Password",

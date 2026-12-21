@@ -21,14 +21,15 @@ export function generateInvestorCode(randomIndex: (exclusiveMax: number) => numb
 
 /**
  * IDs of new accounts, as the owner set it (11 December 2026): 950001, 950002, 950003, 950004, then 960001 … 960004,
- * 970001 and so on: the number before "00" counts up from 95, the last two digits run from 01 to 04.
+ * 970001 and so on: the leading number counts up from 95, the last two digits run from 01 to 04. Since 22 December
+ * 2026 the "00" in the middle is the investor's initials (96MK03, see `withInitials`); this returns the "00" form.
  */
 export const FIRST_SEQUENTIAL_CODE = "950001";
-const SEQUENTIAL_CODE = /^(\d{2,})00(0[1-4])$/;
-/** The same shape for the database query that finds the IDs issued so far. */
-export const SEQUENTIAL_CODE_SQL_PATTERN = "^[0-9]{2,}00(0[1-4])$";
+const SEQUENTIAL_CODE = /^(\d{2,})(?:00|[A-Z]{2})(0[1-4])$/;
+/** The same shape for the database query that finds the IDs issued so far (older IDs stay below 95, see below). */
+export const SEQUENTIAL_CODE_SQL_PATTERN = "^[0-9]{2,}(00|[A-Z]{2})(0[1-4])$";
 
-/** The ID after the highest one issued in the sequence (older IDs like "01GR01" don't count). */
+/** The position after the highest ID issued in the sequence (older IDs like "01GR01", all below 95, don't count). */
 export function nextInvestorCode(existing: readonly (string | null)[]): string {
   let highest: { prefix: number; suffix: number } | null = null;
   for (const code of existing) {

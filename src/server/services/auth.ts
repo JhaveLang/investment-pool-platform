@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { DomainError } from "@/lib/errors";
 import { nextInvestorCode, SEQUENTIAL_CODE_SQL_PATTERN } from "@/lib/investor-code";
+import { withInitials } from "@/lib/investor-initials";
 import { getDummyPasswordHash, hashPassword, verifyPassword } from "@/server/auth/password";
 import type { SessionUser } from "@/server/auth/session";
 import { getDb, type DbTransaction } from "@/server/db/client";
@@ -49,14 +50,17 @@ type InvestorIdentity = Pick<CreateInvestorInput, "fullName" | "email" | "invest
  * The next ID in the owner's sequence (950001 … 950004, 960001 …). The lock lets one new account at a time take its
  * number, so two registrations at the same moment never get the same ID.
  */
-async function nextSequentialCode(tx: DbTransaction): Promise<string> {
+async function nextSequentialCode(tx: DbTransaction, fullName: string): Promise<string> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('investor_code_sequence'))`);
   const issued = await tx.select({ code: users.investorCode }).from(users)
     .where(sql`${users.investorCode} ~ ${SEQUENTIAL_CODE_SQL_PATTERN}`);
-  return nextInvestorCode(issued.map((row) => row.code));
+  return withInitials(nextInvestorCode(issued.map((row) => row.code)), fullName);
 }
 
-/** The ID the next new account would get, without reserving it (for the "Neuer Anleger" form's password suggestion). */
+/**
+ * The next ID in the sequence with "00" for the initials, without reserving it: the "Neuer Anleger" form puts in the
+ * initials of the name typed there (`withInitials`).
+ */
 export async function peekNextInvestorCode(): Promise<string> {
   const issued = await getDb().select({ code: users.investorCode }).from(users)
     .where(sql`${users.investorCode} ~ ${SEQUENTIAL_CODE_SQL_PATTERN}`);
@@ -66,7 +70,7 @@ export async function peekNextInvestorCode(): Promise<string> {
 /** `generateCode` replaces the sequence in tests. */
 async function insertInvestor(tx: DbTransaction, input: InvestorIdentity, generateCode?: () => string): Promise<SessionUser> {
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
-    const investorCode = input.investorCode ?? (generateCode ? generateCode() : await nextSequentialCode(tx));
+    const investorCode = input.investorCode ?? (generateCode ? generateCode() : await nextSequentialCode(tx, input.fullName));
     let user;
     try {
       [user] = await tx.insert(users)

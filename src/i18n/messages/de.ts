@@ -1139,7 +1139,7 @@ export const de = {
     investorCreate: {
       title: "Neuer Anleger",
       subtitle: "Legt ein Anlegerkonto mit Kontostand 0 an. Ohne Eingabe wird die Anleger-ID automatisch vergeben.",
-      investorCodeHint: "Optional, 6–20 Zeichen, z. B. INV-0042. Leer lassen, um sie automatisch zu vergeben.",
+      investorCodeHint: "Optional, 6–20 Zeichen. Leer lassen: die nächste ID mit den Initialen des Namens, z. B. 96MK03.",
       referralCodeHint: "Geben Sie die ID des werbenden Kunden ein, um diesen Anleger als dessen Partner zu führen. Bei Direktkunden bleibt das Feld leer.",
       formTitle: "Zugangsdaten",
       password: "Passwort",

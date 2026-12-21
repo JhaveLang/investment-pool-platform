@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { investorInitials, withInitials } from "./investor-initials";
 import {
   generateInvestorCode,
   INVESTOR_CODE_LETTERS,
@@ -59,8 +60,30 @@ describe("nextInvestorCode", () => {
     expect(nextInvestorCode(["990004"])).toBe("1000001");
   });
 
+  it("counts IDs with initials in the middle as part of the sequence", () => {
+    expect(nextInvestorCode(["950004", "960001", "960002", "96MK03"])).toBe("960004");
+    expect(nextInvestorCode(["96RG04", "950001"])).toBe("970001");
+    expect(nextInvestorCode(["94JM01", "98RQ66", "960002"])).toBe("960003");
+  });
+
   it("ignores older IDs and anything outside the sequence", () => {
     expect(nextInvestorCode(["01GR01", "74AZ61", null, "120004", "950005"])).toBe("950001");
     expect(nextInvestorCode(["01GR01", "950002"])).toBe("950003");
+  });
+});
+
+describe("investorInitials / withInitials", () => {
+  it("takes the first letters of the first and last name", () => {
+    expect(investorInitials("Rüdiger & Gabriele G.")).toBe("RG");
+    expect(investorInitials("Marvin Frank Kempf")).toBe("MK");
+    expect(investorInitials("Özlem Çelik")).toBe("OC");
+    expect(investorInitials("Madonna")).toBe("MA");
+    expect(investorInitials("  ")).toBe("XX");
+  });
+
+  it("puts them in place of the 00", () => {
+    expect(withInitials("960003", "Marvin Frank Kempf")).toBe("96MK03");
+    expect(withInitials("1000001", "Julia Klein")).toBe("100JK01");
+    expect(withInitials("01GR01", "Julia Klein")).toBe("01GR01");
   });
 });
