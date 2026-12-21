@@ -4,6 +4,7 @@ import { FixPoolMaturityForm } from "@/components/admin/fix-pool-form";
 import { InvestorPasswordForm } from "@/components/admin/investor-password-form";
 import { InvestorProfileForm } from "@/components/admin/investor-profile-form";
 import { InvestorStatusForm } from "@/components/admin/investor-status-form";
+import { AdminTwoFactorReset } from "@/components/account/two-factor-card";
 import { ReferralForm } from "@/components/admin/referral-form";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -73,6 +74,7 @@ export async function InvestorProfileSections({ investor, showReferral = true }:
           <CardHeader title={text.passwordTitle} description={text.passwordDescription} icon="lock" />
           <CardContent>
             <InvestorPasswordForm action={setInvestorPasswordAction.bind(null, investor.id)} />
+            {investor.twoFactorEnabled ? <AdminTwoFactorReset userId={investor.id} /> : null}
           </CardContent>
         </Card>
         <Card>

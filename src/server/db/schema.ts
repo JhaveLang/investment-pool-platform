@@ -104,6 +104,9 @@ export type AuditAction =
   | "payout.plan_skipped"
   | "report.exported"
   | "auth.password_changed"
+  | "auth.two_factor_enabled"
+  | "auth.two_factor_disabled"
+  | "auth.two_factor_failed"
   | "auth.password_change_failed"
   | "user.updated"
   | "user.starter_accessed"
@@ -158,6 +161,12 @@ export const users = pgTable(
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     /** Set while an admin has deactivated the investor: no sign-in, no sessions. Their money is untouched. */
     deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
+    /** Two-factor sign-in (authenticator app), switched on by the user; null secret = off. Base32 TOTP secret. */
+    totpSecret: varchar("totp_secret", { length: 64 }),
+    /** A secret shown during set-up, kept until the user confirms it with a code. */
+    totpPendingSecret: varchar("totp_pending_secret", { length: 64 }),
+    /** The last 30-second step a code was accepted for; an older or equal step is refused (no reuse). */
+    totpLastStep: bigint("totp_last_step", { mode: "number" }),
   },
   (table) => [
     // Same rule as INVESTOR_CODE_PATTERN in src/lib/investor-code.ts.
@@ -223,6 +232,18 @@ export type EmailTemplate = typeof emailTemplates.$inferSelect;
 
 /** The running number in first passwords (investor ID + 000, 001, 002 …); never reused, even after a rollback. */
 export const accessPasswordNumbers = pgSequence("access_password_numbers", { startWith: 0, minValue: 0, increment: 1 });
+
+/**
+ * The second sign-in step for a user with two-factor on: the password was right, the code is still due. Only the hash
+ * of the cookie token is stored; it lasts a few minutes and allows a few attempts.
+ */
+export const twoFactorChallenges = pgTable("two_factor_challenges", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  createdAt: createdAt(),
+}, (table) => [index("two_factor_challenges_user_idx").on(table.userId)]);
 
 export const sessions = pgTable(
   "sessions",
@@ -415,6 +436,8 @@ export const promoBookings = pgTable(
     idempotencyKey: uuid("idempotency_key").notNull(),
     status: promoBookingStatusEnum("status").notNull().default("pending"),
     requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    /** The start the investor chose instead of "after the 7-day processing" (null): processed on or after this day. */
+    startOn: date("start_on", { mode: "string" }),
     processedAt: timestamp("processed_at", { withTimezone: true }),
     maturityOn: date("maturity_on", { mode: "string" }),
     confirmationSentAt: timestamp("confirmation_sent_at", { withTimezone: true }),

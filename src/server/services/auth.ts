@@ -172,7 +172,8 @@ export async function loginAccountKey(login: AuthenticateInput["login"]): Promis
   return "email" in login ? `email:${login.email}` : `id:${login.investorCode}`;
 }
 
-export async function authenticate(input: AuthenticateInput): Promise<(SessionUser & { registrationEventId?: number }) | null> {
+/** `twoFactorRequired`: the password was right but the user has two-factor on; the sign-in finishes with the code. */
+export async function authenticate(input: AuthenticateInput): Promise<(SessionUser & { registrationEventId?: number; twoFactorRequired?: boolean }) | null> {
   const db = getDb();
   const { login } = input;
   const findUser = () => db.select().from(users)
@@ -206,6 +207,9 @@ export async function authenticate(input: AuthenticateInput): Promise<(SessionUs
     throw new DomainError("ACCOUNT_DEACTIVATED");
   }
 
+  const sessionUser = { id: user.id, email: user.email, fullName: user.fullName, investorCode: user.investorCode, role: user.role, registrationEventId };
+  if (user.totpSecret) return { ...sessionUser, twoFactorRequired: true };
+
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
   await recordAudit(db, {
     actorUserId: user.id,
@@ -215,5 +219,5 @@ export async function authenticate(input: AuthenticateInput): Promise<(SessionUs
     ipAddress: input.ipAddress,
   });
 
-  return { id: user.id, email: user.email, fullName: user.fullName, investorCode: user.investorCode, role: user.role, registrationEventId };
+  return sessionUser;
 }

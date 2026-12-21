@@ -386,7 +386,10 @@ function createSchemas(locale: Locale) {
       promoId: z.uuid({ error: text.invalidRequest }),
       amount: wholeEuroAmountSchema,
       idempotencyKey: idempotencyKeySchema,
-    }).transform(({ promoId, amount, idempotencyKey }) => ({ promoId, amountCents: amount, idempotencyKey })),
+      start: z.enum(["processing", "date"]).default("processing"),
+      startOn: z.iso.date({ error: text.invalidDate }).or(z.literal("")).default(""),
+    }).refine(({ start, startOn }) => start === "processing" || startOn !== "", { error: text.invalidDate, path: ["startOn"] })
+      .transform(({ promoId, amount, idempotencyKey, start, startOn }) => ({ promoId, amountCents: amount, idempotencyKey, startOn: start === "date" ? startOn : null })),
 
     promoOfferSchema: z
       .object({

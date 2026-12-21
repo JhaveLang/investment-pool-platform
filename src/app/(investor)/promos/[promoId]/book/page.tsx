@@ -5,8 +5,8 @@ import { PromoBookingForm } from "@/components/promos/promo-booking-form";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { getI18n } from "@/i18n/server";
-import { todayIsoDate } from "@/lib/calendar";
-import { estimatedPromoMaturityOn, isPromoBookable, maxPromoBookingCents, MIN_STANDARD_POOL_BALANCE_CENTS } from "@/lib/promo";
+import { addDays, todayIsoDate } from "@/lib/calendar";
+import { estimatedPromoMaturityOn, isPromoBookable, maxPromoBookingCents, MIN_STANDARD_POOL_BALANCE_CENTS, PROMO_PROCESSING_DAYS, PROMO_START_MAX_DAYS } from "@/lib/promo";
 import { requireInvestor } from "@/server/auth/guards";
 import { getAccountOverview } from "@/server/queries/investor";
 import { getFixPoolWait, getPromoOffer } from "@/server/queries/promos";
@@ -61,7 +61,8 @@ export default async function BookPromoPage({ params }: PageProps<"/promos/[prom
             {text.notEnoughTransferable(format.currency(offer.minDepositCents + MIN_STANDARD_POOL_BALANCE_CENTS), format.currency(MIN_STANDARD_POOL_BALANCE_CENTS))}
           </p>
         ) : (
-          <PromoBookingForm promoId={offer.id} idempotencyKey={randomUUID()} minCents={offer.minDepositCents} maxCents={bookableCents} />
+          <PromoBookingForm promoId={offer.id} idempotencyKey={randomUUID()} minCents={offer.minDepositCents} maxCents={bookableCents}
+            earliestStart={addDays(todayIsoDate(), PROMO_PROCESSING_DAYS)} latestStart={addDays(todayIsoDate(), PROMO_START_MAX_DAYS)} />
         )}
       </CardContent>
     </Card>

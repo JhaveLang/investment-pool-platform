@@ -1,6 +1,6 @@
 import "server-only";
-import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
-import { addCalendarMonths, todayIsoDate, type IsoDate } from "@/lib/calendar";
+import { and, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { addCalendarMonths, addDays, todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 import { fixPoolBookableFrom } from "@/server/queries/promos";
 import { getDb } from "@/server/db/client";
@@ -9,7 +9,7 @@ import { recordAudit } from "./audit";
 import { generateReference, lockAccountForUser, postLedgerEntries } from "./ledger";
 import { loadLockedCapital, loadReservedPayoutCents, loadReservedPromoBookingCents } from "@/server/queries/accrual";
 import { DomainError } from "@/lib/errors";
-import { isPromoBookable } from "@/lib/promo";
+import { isPromoBookable, PROMO_PROCESSING_DAYS, PROMO_START_MAX_DAYS } from "@/lib/promo";
 
 type PromoFields = {
   name: string;
@@ -56,7 +56,8 @@ export async function updatePromoOffer(input: { promoId: string } & Partial<Prom
   });
 }
 
-export async function requestPromoBooking(input: { userId: string; promoId: string; amountCents: number; idempotencyKey: string; ipAddress: string | null }) {
+/** `startOn`: the investor's chosen start (at least the 7-day processing ahead, at most ~3 months); null = after processing. */
+export async function requestPromoBooking(input: { userId: string; promoId: string; amountCents: number; idempotencyKey: string; startOn?: IsoDate | null; ipAddress: string | null }) {
   return getDb().transaction(async (tx) => {
     const account = await lockAccountForUser(tx, input.userId);
     const [existing] = await tx.select().from(promoBookings).where(and(eq(promoBookings.accountId, account.id), eq(promoBookings.idempotencyKey, input.idempotencyKey)));
@@ -64,6 +65,8 @@ export async function requestPromoBooking(input: { userId: string; promoId: stri
     const [offer] = await tx.select().from(promoOffers).where(eq(promoOffers.id, input.promoId)).limit(1);
     if (!offer || !isPromoBookable(offer, todayIsoDate())) throw new DomainError("PROMO_NOT_BOOKABLE");
     if (input.amountCents < offer.minDepositCents || input.amountCents > offer.maxDepositCents || input.amountCents % 100 !== 0) throw new DomainError("PROMO_AMOUNT_INVALID");
+    const today = todayIsoDate();
+    if (input.startOn && (input.startOn < addDays(today, PROMO_PROCESSING_DAYS) || input.startOn > addDays(today, PROMO_START_MAX_DAYS))) throw new DomainError("PROMO_START_DATE");
     const settings = await getPoolSettings(tx);
     if (await fixPoolBookableFrom(tx, account.id, settings.fixPoolWaitDays, todayIsoDate())) throw new DomainError("PROMO_WAIT_AFTER_DEPOSIT");
     const locked = await loadLockedCapital(tx, account.id, todayIsoDate());
@@ -74,8 +77,9 @@ export async function requestPromoBooking(input: { userId: string; promoId: stri
     const [booking] = await tx.insert(promoBookings).values({
       accountId: account.id, promoOfferId: offer.id, promoName: offer.name, amountCents: input.amountCents,
       termMonths: offer.termMonths, totalReturnBps: offer.totalReturnBps, reference: generateReference("AZ"), idempotencyKey: input.idempotencyKey,
+      startOn: input.startOn ?? null,
     }).returning();
-    await recordAudit(tx, { actorUserId: input.userId, action: "promo_booking.requested", entityType: "promo_booking", entityId: booking.id, metadata: { reference: booking.reference, amountCents: booking.amountCents, promoName: booking.promoName }, ipAddress: input.ipAddress });
+    await recordAudit(tx, { actorUserId: input.userId, action: "promo_booking.requested", entityType: "promo_booking", entityId: booking.id, metadata: { reference: booking.reference, amountCents: booking.amountCents, promoName: booking.promoName, startOn: booking.startOn }, ipAddress: input.ipAddress });
     return booking;
   });
 }
@@ -83,8 +87,9 @@ export async function requestPromoBooking(input: { userId: string; promoId: stri
 export async function processReadyPromoBookings(input: Actor & { today: IsoDate }) {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('promo_booking_process'))`);
-    const cutoff = new Date(Date.now() - 7 * 86_400_000);
-    const ready = await tx.select().from(promoBookings).where(and(eq(promoBookings.status, "pending"), lte(promoBookings.requestedAt, cutoff))).for("update");
+    const cutoff = new Date(Date.now() - PROMO_PROCESSING_DAYS * 86_400_000);
+    const ready = await tx.select().from(promoBookings).where(and(eq(promoBookings.status, "pending"), lte(promoBookings.requestedAt, cutoff),
+      or(isNull(promoBookings.startOn), lte(promoBookings.startOn, input.today)))).for("update");
     let count = 0;
     for (const booking of ready) {
       const [account] = await tx.select().from(accounts).where(eq(accounts.id, booking.accountId)).for("update");

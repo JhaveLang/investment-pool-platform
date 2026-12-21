@@ -62,7 +62,7 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
         {bookings.length === 0 ? <p className="text-sm text-subtle">{text.noMyBookings}</p> : bookings.map((booking) => {
           const status = booking.status === "pending" ? text.statusPending : booking.status === "booked" ? text.statusBooked : booking.status === "rejected" ? text.statusRejected : text.statusMatured;
           const payoutCents = booking.amountCents + Math.floor(booking.amountCents * booking.totalReturnBps / 10_000);
-          return <div key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-well px-3.5 py-2.5 text-sm"><span className="font-medium">{booking.promoName} · {booking.reference} · {internalWallet}</span><span className="text-muted">{status} · {format.currency(booking.amountCents)}{booking.maturityOn ? ` → ${format.currency(payoutCents)} · ${format.calendarDate(booking.maturityOn)}` : ""}</span></div>;
+          return <div key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-well px-3.5 py-2.5 text-sm"><span className="font-medium">{booking.promoName} · {booking.reference} · {internalWallet}</span><span className="text-muted">{status}{booking.status === "pending" && booking.startOn ? ` · ${text.startOnLabel(format.calendarDate(booking.startOn))}` : ""} · {format.currency(booking.amountCents)}{booking.maturityOn ? ` → ${format.currency(payoutCents)} · ${format.calendarDate(booking.maturityOn)}` : ""}</span></div>;
         })}
       </CardContent>
     </Card>

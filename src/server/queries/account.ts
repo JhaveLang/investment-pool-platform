@@ -5,6 +5,7 @@ import { accounts, users, type UserRole } from "@/server/db/schema";
 
 export type Profile = {
   accountId: string | null;
+  userId: string;
   fullName: string;
   email: string | null;
   /** An address shared with another account (emails go there; sign-in with the investor ID). */
@@ -18,6 +19,7 @@ export async function getProfile(userId: string): Promise<Profile | null> {
   const [profile] = await getDb()
     .select({
       accountId: accounts.id,
+      userId: users.id,
       fullName: users.fullName,
       email: users.email,
       sharedEmail: users.sharedEmail,

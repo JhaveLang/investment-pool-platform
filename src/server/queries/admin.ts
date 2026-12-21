@@ -245,6 +245,8 @@ export type InvestorRow = {
   lastLoginAt: Date | null;
   /** `null` while the investor is active. */
   deactivatedAt: Date | null;
+  /** Signs in with a code from an authenticator app as well. */
+  twoFactorEnabled: boolean;
 };
 
 const investorRowColumns = {
@@ -259,6 +261,7 @@ const investorRowColumns = {
   createdAt: users.createdAt,
   lastLoginAt: users.lastLoginAt,
   deactivatedAt: users.deactivatedAt,
+  twoFactorEnabled: sql<boolean>`${users.totpSecret} is not null`,
 };
 
 const investorStatusFilters: Record<InvestorStatus, SQL> = {

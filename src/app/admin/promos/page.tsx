@@ -47,7 +47,7 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
       <Card>
         <CardHeader title={text.pendingBookingsTitle} description={text.processingDelay} icon="clock" />
         <CardContent className="space-y-4">
-          {pendingBookings.length === 0 ? <p className="text-sm text-subtle">{text.noPendingBookings}</p> : <div className="space-y-2">{pendingBookings.map((row) => <div key={row.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-well px-3.5 py-2.5 text-sm"><span className="font-medium">{row.investorName} · {row.promoName} · {row.reference} · {internalWallet}</span><span className="text-muted">{format.currency(row.amountCents)} · {format.calendarDate(formatIsoDate(row.requestedAt))}</span></div>)}</div>}
+          {pendingBookings.length === 0 ? <p className="text-sm text-subtle">{text.noPendingBookings}</p> : <div className="space-y-2">{pendingBookings.map((row) => <div key={row.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-well px-3.5 py-2.5 text-sm"><span className="font-medium">{row.investorName} · {row.promoName} · {row.reference} · {internalWallet}</span><span className="text-muted">{format.currency(row.amountCents)} · {format.calendarDate(formatIsoDate(row.requestedAt))}{row.startOn ? ` · ${text.startOnLabel(format.calendarDate(row.startOn))}` : ""}</span></div>)}</div>}
           <ProcessPromoBookings />
         </CardContent>
       </Card>

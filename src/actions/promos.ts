@@ -125,7 +125,8 @@ export async function checkPromoBookingAction(promoId: string) {
 export async function bookPromoAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireInvestor();
   const { locale, messages } = await getI18n();
-  const values = { promoId: readFormText(formData, "promoId"), amount: readFormText(formData, "amount") };
+  const values = { promoId: readFormText(formData, "promoId"), amount: readFormText(formData, "amount"),
+    start: readFormText(formData, "start") || "processing", startOn: readFormText(formData, "startOn") };
   const parsed = getSchemas(locale).promoBookingSchema.safeParse({ ...values, idempotencyKey: readFormText(formData, "idempotencyKey") });
   if (!parsed.success) return validationErrorState(parsed.error, messages.errors.validation, values);
   let reference: string;

@@ -2,6 +2,9 @@ export const MAX_PROMO_DETAILS_LENGTH = 2_000;
 export const MIN_STANDARD_POOL_BALANCE_CENTS = 100_000;
 export const PROMO_TRANSFER_PROCESSING_DAYS = 7;
 export const PROMO_CONFIRMATION_DEADLINE_DAYS = 10;
+/** A booking is processed 7 days after the request at the earliest; the investor may pick a later start within this many days. */
+export const PROMO_PROCESSING_DAYS = 7;
+export const PROMO_START_MAX_DAYS = 92;
 
 type StandardPoolFunds = {
   balanceCents: number;

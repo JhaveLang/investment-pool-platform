@@ -386,6 +386,20 @@
       "when": 1797868367788,
       "tag": "0054_payout_plan_split",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797869549141,
+      "tag": "0055_promo_booking_start_on",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797870097935,
+      "tag": "0056_two_factor",
+      "breakpoints": true
     }
   ]
 }

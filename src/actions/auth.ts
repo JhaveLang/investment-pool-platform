@@ -16,6 +16,7 @@ import { getClientIp } from "@/server/request";
 import { sendRegistrationMail } from "@/server/request-mail";
 import { recordAudit } from "@/server/services/audit";
 import { authenticate, createInvestor, loginAccountKey } from "@/server/services/auth";
+import { completeTwoFactorChallenge, startTwoFactorChallenge } from "@/server/services/two-factor";
 
 export async function loginAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   const { locale, messages } = await getI18n();
@@ -48,6 +49,11 @@ export async function loginAction(_previousState: ActionState, formData: FormDat
       after(() => sendRegistrationMail(eventId));
     }
     user = result;
+    if (result?.twoFactorRequired) {
+      // The counter is only cleared once the code is right too, so codes can't be tried without limit.
+      await startTwoFactorChallenge(result.id);
+      return { status: "success", message: messages.auth.twoFactorPrompt, data: { twoFactor: "1" } };
+    }
     if (user) {
       await createSession(user.id);
       await resetRateLimit(accountLimitKey);
@@ -65,6 +71,21 @@ export async function loginAction(_previousState: ActionState, formData: FormDat
     redirect(WELCOME_PATH);
   }
   redirect(homePathForRole(user.role));
+}
+
+/** The second sign-in step: the code from the authenticator app for the pending sign-in in this browser. */
+export async function twoFactorLoginAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
+  const { messages } = await getI18n();
+  const ipAddress = await getClientIp();
+  const rateLimit = await consumeRateLimits([{ key: `login:ip:${ipAddress ?? "unknown"}`, rule: rateLimitRules.loginPerIp }]);
+  if (!rateLimit.allowed) return rateLimitedState(rateLimit, messages);
+  const result = await completeTwoFactorChallenge({ code: readFormText(formData, "code"), ipAddress });
+  if (result.status === "expired") return errorState(messages.auth.twoFactorExpired, { values: { expired: "1" } });
+  if (result.status === "invalid") return errorState(messages.auth.twoFactorInvalid, { fieldErrors: { code: messages.auth.twoFactorInvalid } });
+  await createSession(result.user.id);
+  await resetRateLimit(`login:account:user:${result.user.id}`);
+  if (result.user.role === "investor" && !(await hasDeposit(result.user.id))) redirect(WELCOME_PATH);
+  redirect(homePathForRole(result.user.role));
 }
 
 export async function registerAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {

@@ -53,7 +53,7 @@ export async function listPromoBookings(status?: "pending" | "booked") {
   return db.select({
     id: promoBookings.id, accountId: promoBookings.accountId, promoName: promoBookings.promoName,
     amountCents: promoBookings.amountCents, termMonths: promoBookings.termMonths, totalReturnBps: promoBookings.totalReturnBps,
-    reference: promoBookings.reference, status: promoBookings.status, requestedAt: promoBookings.requestedAt,
+    reference: promoBookings.reference, status: promoBookings.status, requestedAt: promoBookings.requestedAt, startOn: promoBookings.startOn,
     processedAt: promoBookings.processedAt, maturityOn: promoBookings.maturityOn, confirmationSentAt: promoBookings.confirmationSentAt,
     investorName: users.fullName, investorEmail: users.email,
   }).from(promoBookings).innerJoin(accounts, eq(promoBookings.accountId, accounts.id)).innerJoin(users, eq(accounts.userId, users.id))
@@ -61,7 +61,7 @@ export async function listPromoBookings(status?: "pending" | "booked") {
 }
 
 export async function listInvestorPromoBookings(userId: string) {
-  return getDb().select({ id: promoBookings.id, promoName: promoBookings.promoName, amountCents: promoBookings.amountCents, termMonths: promoBookings.termMonths, totalReturnBps: promoBookings.totalReturnBps, reference: promoBookings.reference, status: promoBookings.status, requestedAt: promoBookings.requestedAt, maturityOn: promoBookings.maturityOn, confirmationSentAt: promoBookings.confirmationSentAt })
+  return getDb().select({ id: promoBookings.id, promoName: promoBookings.promoName, amountCents: promoBookings.amountCents, termMonths: promoBookings.termMonths, totalReturnBps: promoBookings.totalReturnBps, reference: promoBookings.reference, status: promoBookings.status, requestedAt: promoBookings.requestedAt, startOn: promoBookings.startOn, maturityOn: promoBookings.maturityOn, confirmationSentAt: promoBookings.confirmationSentAt })
     .from(promoBookings).innerJoin(accounts, eq(promoBookings.accountId, accounts.id)).where(eq(accounts.userId, userId)).orderBy(asc(promoBookings.requestedAt));
 }
 
