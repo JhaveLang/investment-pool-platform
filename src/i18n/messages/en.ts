@@ -1663,6 +1663,17 @@ export const en: Messages = {
   },
 
   invitations: {
+    hiddenPasswords: {
+      title: "Passwords not visible",
+      description: "Investors whose own password from before 22 December 2026 isn't stored. They get a new password in our pattern (investor ID + running number), shown in the investor list afterwards. No email is sent.",
+      count: (count: number) => count === 1 ? "1 investor without a visible password" : `${count} investors without a visible password`,
+      button: "Create new passwords",
+      warning: (count: number) => `${count} investors get a new password. Their current password stops working and they are signed out on all devices. They can only sign in again once you give them the new password. No email is sent.`,
+      confirm: "Yes, create new passwords",
+      cancel: "Cancel",
+      running: (done: number, total: number) => `Creating … ${done} / ${total}`,
+      done: (count: number) => count === 1 ? "1 new password created. It is now in the investor list." : `${count} new passwords created. They are now in the investor list.`,
+    },
     open: "Online access",
     title: "Online access for investors",
     subtitle: "Create sign-in details, download them as a list and send them by email, at most 90 emails a day so they don't land in spam.",

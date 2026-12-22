@@ -1678,6 +1678,17 @@ export const de = {
   },
 
   invitations: {
+    hiddenPasswords: {
+      title: "Nicht sichtbare Passwörter",
+      description: "Anleger, deren selbst gewähltes Passwort von vor dem 22.12.2026 nicht gespeichert ist. Sie bekommen ein neues Passwort nach unserem Muster (Anleger-ID + laufende Nummer), das danach in der Anlegerliste steht. Es wird keine E-Mail gesendet.",
+      count: (count: number) => count === 1 ? "1 Anleger ohne sichtbares Passwort" : `${count} Anleger ohne sichtbares Passwort`,
+      button: "Neue Passwörter erstellen",
+      warning: (count: number) => `${count} Anleger bekommen ein neues Passwort. Ihr bisheriges Passwort funktioniert danach nicht mehr, und sie werden auf allen Geräten abgemeldet. Sie können sich erst wieder anmelden, wenn Sie ihnen das neue Passwort geben. Es wird keine E-Mail gesendet.`,
+      confirm: "Ja, neue Passwörter erstellen",
+      cancel: "Abbrechen",
+      running: (done: number, total: number) => `Wird erstellt … ${done} / ${total}`,
+      done: (count: number) => count === 1 ? "1 neues Passwort erstellt. Es steht jetzt in der Anlegerliste." : `${count} neue Passwörter erstellt. Sie stehen jetzt in der Anlegerliste.`,
+    },
     open: "Online-Zugang",
     title: "Online-Zugang für Anleger",
     subtitle: "Zugangsdaten erzeugen, als Liste herunterladen und per E-Mail senden, höchstens 90 E-Mails pro Tag, damit sie nicht im Spam landen.",

@@ -128,6 +128,54 @@ function assertKey() {
   if (!keys.current && !keys.original) throw new InvitationError("NO_KEY");
 }
 
+/**
+ * Investors whose current password isn't stored readably: chosen before the owner's rule of 22 December 2026 that the
+ * admin sees every investor's password.
+ */
+const hiddenPassword = and(activeInvestor, isNotNull(users.passwordHash), isNull(investorStarters.userId));
+
+export async function countHiddenPasswords(): Promise<number> {
+  const [row] = await getDb().select({ count: sql<number>`count(*)::int` }).from(users)
+    .leftJoin(investorStarters, eq(investorStarters.userId, users.id)).where(hiddenPassword);
+  return row?.count ?? 0;
+}
+
+/**
+ * The owner's rule (22 December 2026): every investor's password is visible to the admin. Gives the next group of
+ * investors whose password isn't stored a new one in the team's pattern (investor ID + running number), stored for the
+ * admin; signs them out everywhere. Sends nothing and leaves the go-live emails alone. A group is saved only if every
+ * password in it was stored, so nobody is left with a password no one can see.
+ */
+export async function replaceHiddenPasswords({ adminId, ipAddress }: Actor): Promise<{ created: number; remaining: number }> {
+  assertKey();
+  const candidates = await getDb()
+    .select({ id: users.id, investorCode: users.investorCode, fullName: users.fullName })
+    .from(users)
+    .leftJoin(investorStarters, eq(investorStarters.userId, users.id))
+    .where(hiddenPassword)
+    .orderBy(asc(users.investorCode))
+    .limit(CREATE_CHUNK);
+  const created = await getDb().transaction(async (tx) => {
+    let count = 0;
+    for (const investor of candidates) {
+      // Still hidden? (The investor may have signed in meanwhile, which stores their own password.)
+      const [still] = await tx.select({ id: users.id }).from(users)
+        .leftJoin(investorStarters, eq(investorStarters.userId, users.id))
+        .where(and(eq(users.id, investor.id), hiddenPassword)).for("update", { of: users });
+      if (!still) continue;
+      const password = accessPassword(investor.investorCode ?? "", await nextRunningNumber(tx));
+      await storePassword(tx, investor.id, password, await hashPassword(password));
+      await recordAudit(tx, {
+        actorUserId: adminId, action: "user.password_reset", entityType: "user", entityId: investor.id,
+        metadata: { investorName: investor.fullName, investorCode: investor.investorCode, reason: "password_not_visible" }, ipAddress,
+      });
+      count += 1;
+    }
+    return count;
+  });
+  return { created, remaining: await countHiddenPasswords() };
+}
+
 /** Sets a new first password and keeps it encrypted for the email and the list. Signs the investor out everywhere. */
 async function storePassword(tx: DbTransaction, userId: string, password: string, passwordHash: string) {
   await tx.update(users).set({ passwordHash }).where(eq(users.id, userId));

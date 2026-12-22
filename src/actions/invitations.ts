@@ -6,7 +6,7 @@ import { getI18n } from "@/i18n/server";
 import { requireAdmin } from "@/server/auth/guards";
 import { consumeRateLimit } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
-import { InvitationError, createMissingCredentials, sendInvitationTo, sendNextInvitations, type SendResult } from "@/server/services/invitations";
+import { InvitationError, createMissingCredentials, replaceHiddenPasswords, sendInvitationTo, sendNextInvitations, type SendResult } from "@/server/services/invitations";
 
 export type CreateCredentialsResult = { status: "success"; created: number; remaining: number } | { status: "error"; message: string };
 export type SendInvitationsResult = ({ status: "success" } & SendResult) | { status: "error"; message: string; limitReached?: boolean };
@@ -36,6 +36,18 @@ export async function createCredentialsAction(): Promise<CreateCredentialsResult
   try {
     const result = await createMissingCredentials(await actor());
     revalidatePath(ACCESS_PATH);
+    return { status: "success", ...result };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** New passwords in the team's pattern for the next group whose password isn't visible; the page repeats it until 0. */
+export async function replaceHiddenPasswordsAction(): Promise<CreateCredentialsResult> {
+  try {
+    const result = await replaceHiddenPasswords(await actor());
+    revalidatePath(ACCESS_PATH);
+    revalidatePath("/admin/investors", "layout");
     return { status: "success", ...result };
   } catch (error) {
     return failure(error);

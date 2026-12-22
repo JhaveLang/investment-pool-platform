@@ -1,4 +1,5 @@
 import Link from "@/components/ui/navigation-link";
+import { HiddenPasswordsCard } from "@/components/admin/hidden-passwords-card";
 import { InvitationPanel } from "@/components/admin/invitation-panel";
 import { Alert } from "@/components/ui/alert";
 import { buttonStyles } from "@/components/ui/button";
@@ -6,7 +7,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getI18n, pageMetadata } from "@/i18n/server";
 import { requireAdmin } from "@/server/auth/guards";
 import { getActiveEmailTemplate } from "@/server/services/email-templates";
-import { getInvitationOverview } from "@/server/services/invitations";
+import { countHiddenPasswords, getInvitationOverview } from "@/server/services/invitations";
 
 export const generateMetadata = pageMetadata((messages) => messages.invitations.title);
 
@@ -14,7 +15,7 @@ export default async function InvestorAccessPage() {
   await requireAdmin();
   const { messages, format } = await getI18n();
   const text = messages.invitations;
-  const [overview, template] = await Promise.all([getInvitationOverview(), getActiveEmailTemplate()]);
+  const [overview, template, hiddenPasswords] = await Promise.all([getInvitationOverview(), getActiveEmailTemplate(), countHiddenPasswords()]);
   const testModeMissing = process.env.NODE_ENV !== "production" && !overview.redirectTo;
 
   return (
@@ -34,6 +35,7 @@ export default async function InvestorAccessPage() {
         {!overview.keyConfigured ? <Alert tone="error">{text.errors.NO_KEY}</Alert> : null}
         {!overview.mailConfigured ? <Alert tone="error">{text.errors.NO_MAIL}</Alert> : null}
       </div>
+      <HiddenPasswordsCard count={hiddenPasswords} canCreate={overview.keyConfigured} />
       <InvitationPanel
         rows={overview.rows.map((row) => ({
           userId: row.userId, investorCode: row.investorCode, fullName: row.fullName, email: row.email, shared: row.shared, status: row.status,
