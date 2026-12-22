@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
 import { getI18n } from "@/i18n/server";
+import { CryptoValueHint } from "@/components/transactions/crypto-value-hint";
 import { reviewSummary } from "@/lib/approval-queue";
 import { todayIsoDate } from "@/lib/calendar";
 import { formatIsoDate } from "@/lib/format";
@@ -54,11 +55,13 @@ async function ReviewInfo({ reviewedAt, note, receivedOn }: ReviewInfoProps) {
 }
 
 /** Gross amount with the fee-adjusted figure underneath: credited for deposits, debited for withdrawals. */
-async function AmountCell({ amountCents, detail }: { amountCents: number; detail?: string }) {
+async function AmountCell({ amountCents, detail, payout }: { amountCents: number; detail?: string; payout?: { method: string; asset: string | null } }) {
   const { format } = await getI18n();
   return (
     <TableCell className="text-right whitespace-nowrap">
-      <p className="amount font-medium text-fg">{format.currency(amountCents)}</p>
+      <p className="amount font-medium text-fg">
+        {payout ? <CryptoValueHint amountCents={amountCents} method={payout.method} asset={payout.asset}>{format.currency(amountCents)}</CryptoValueHint> : format.currency(amountCents)}
+      </p>
       {detail ? <p className="amount text-xs text-subtle">{detail}</p> : null}
     </TableCell>
   );
@@ -186,6 +189,7 @@ export async function WithdrawalReviewTable({ withdrawals }: { withdrawals: With
               </TableCell>
               <AmountCell
                 amountCents={withdrawal.amountCents}
+                payout={withdrawal}
                 detail={
                   withdrawal.feeCents > 0
                     ? messages.withdrawals.debited(format.currency(withdrawal.amountCents + withdrawal.feeCents))

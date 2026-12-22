@@ -11,6 +11,7 @@ import { HolderName } from "./holder-name";
 import { Icon } from "@/components/ui/icon";
 import { Popup } from "@/components/ui/popup";
 import { getI18n } from "@/i18n/server";
+import { CryptoValueHint } from "@/components/transactions/crypto-value-hint";
 import { groupByAccount, reviewSummary, type QueueGroup } from "@/lib/approval-queue";
 import { todayIsoDate } from "@/lib/calendar";
 import { cn } from "@/lib/cn";
@@ -213,7 +214,9 @@ async function WithdrawalCard({ withdrawal, popIndex }: { withdrawal: Withdrawal
         <div className="flex items-center justify-between gap-3">
           <span className="text-[13px] text-muted">{text.payoutRequest}</span>
           <span className="amount font-display text-xl font-bold text-loss">
-            {format.signedCurrency(-withdrawal.amountCents)}
+            <CryptoValueHint amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset}>
+              {format.signedCurrency(-withdrawal.amountCents)}
+            </CryptoValueHint>
           </span>
         </div>
         <HolderName label={messages.admin.review.recipient} name={withdrawal.accountHolder} missing={messages.admin.review.recipientMissing}

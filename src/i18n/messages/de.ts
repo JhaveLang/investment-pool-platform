@@ -1677,6 +1677,9 @@ export const de = {
     activeHint: "Die aktive Vorlage kann nicht gelöscht werden. Setzen Sie zuerst eine andere aktiv.",
   },
 
+  cryptoValue: {
+    hint: (coins: string, coin: string, price: string, time: string) => `≈ ${coins} ${coin} zum aktuellen Kurs (1 ${coin} = ${price}, Stand ${time} Uhr, CoinGecko)`,
+  },
   invitations: {
     hiddenPasswords: {
       title: "Nicht sichtbare Passwörter",

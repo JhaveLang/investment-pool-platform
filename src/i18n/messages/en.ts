@@ -1662,6 +1662,9 @@ export const en: Messages = {
     activeHint: "The active template can't be deleted. Set another one active first.",
   },
 
+  cryptoValue: {
+    hint: (coins: string, coin: string, price: string, time: string) => `≈ ${coins} ${coin} at the current price (1 ${coin} = ${price}, as of ${time}, CoinGecko)`,
+  },
   invitations: {
     hiddenPasswords: {
       title: "Passwords not visible",
