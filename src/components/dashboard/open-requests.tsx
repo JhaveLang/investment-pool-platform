@@ -112,9 +112,12 @@ async function PendingDeposit({ deposit }: { deposit: RecentDeposit }) {
             </p>
           </div>
         </div>
-        <span className="amount shrink-0 text-sm font-bold text-gain">
-          {format.signedCurrency(deposit.amountCents - deposit.feeCents)}
-        </span>
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          <span className="amount text-sm font-bold text-gain">
+            {format.signedCurrency(deposit.amountCents - deposit.feeCents)}
+          </span>
+          <CryptoValueLine amountCents={deposit.amountCents} method={deposit.method} asset={deposit.asset} requestedAt={deposit.createdAt} />
+        </div>
       </div>
       {/* Below the amount's row, indented past the icon: next to the amount, the badge overflowed narrow phones. */}
       <div className="mt-1.5 pl-11.5">

@@ -6,9 +6,11 @@ import { ActionStateAlert, withSuccessToast } from "@/components/ui/action-state
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormatter, useMessages } from "@/i18n/client";
 import { idleActionState } from "@/lib/action-state";
+import { coinSymbol } from "@/lib/crypto-value";
 import { formatPayoutDestination } from "@/lib/iban";
 import { paymentLabel } from "@/lib/payment-rails";
 import type { PayoutPlan } from "@/server/queries/investor-options";
+import { CryptoValueCard } from "./crypto-value-card";
 
 /** The investor's monthly payout instructions; a split payout lists one row per account, each removable on its own. */
 export function PayoutPlanList({ plans }: { plans: PayoutPlan[] }) {
@@ -33,6 +35,7 @@ function PlanRow({ plan }: { plan: PayoutPlan }) {
   const format = useFormatter();
   const removeAction = useMemo(() => withSuccessToast(removePayoutPlanAction.bind(null, plan.id)), [plan.id]);
   const [state, formAction] = useActionState(removeAction, idleActionState);
+  const coin = plan.method === "bank_transfer" ? null : coinSymbol(plan.asset);
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 p-3">
       <span className="min-w-0 text-sm">
@@ -42,6 +45,9 @@ function PlanRow({ plan }: { plan: PayoutPlan }) {
         <span className="block break-all text-muted">
           {paymentLabel(messages.paymentMethods, plan.method, plan.asset)} · {formatPayoutDestination(plan)} · {options.start} {format.calendarDate(plan.startsOn)}
         </span>
+        {coin && plan.asset && plan.amountCents ? (
+          <CryptoValueCard coin={coin} asset={plan.asset} amountCents={plan.amountCents} className="mt-1.5 items-start" />
+        ) : null}
       </span>
       <form action={formAction}>
         <SubmitButton variant="secondary" size="sm" pendingLabel={options.planRemoving}>{options.planRemove}</SubmitButton>

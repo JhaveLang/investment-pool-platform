@@ -16,6 +16,16 @@ const latest = new Map<PricedCoin, LivePrice>();
 const listeners = new Map<PricedCoin, Set<() => void>>();
 let timer: number | null = null;
 let polling = false;
+let soon: number | null = null;
+
+/** A card without a first price (e.g. in a list rendered in the browser) asks at once; cards appearing together share it. */
+function pollSoon() {
+  if (soon !== null) return;
+  soon = window.setTimeout(() => {
+    soon = null;
+    void poll();
+  }, 50);
+}
 
 async function poll() {
   if (polling || document.visibilityState !== "visible" || listeners.size === 0) return;
@@ -51,6 +61,7 @@ function subscriberFor(coin: PricedCoin) {
       const set = listeners.get(coin) ?? new Set();
       set.add(listener);
       listeners.set(coin, set);
+      if (!latest.has(coin)) pollSoon();
       if (timer === null) {
         timer = window.setInterval(() => void poll(), LIVE_PRICE_INTERVAL_MS);
         document.addEventListener("visibilitychange", onVisible);
@@ -70,8 +81,8 @@ function subscriberFor(coin: PricedCoin) {
   return subscribe;
 }
 
-/** The coin's live price, or `initial` (from the page) until a newer one arrives. */
-export function useLivePrice(coin: PricedCoin, initial: LivePrice): LivePrice {
+/** The coin's live price, or `initial` (from the page) until a newer one arrives; null while none is known yet. */
+export function useLivePrice(coin: PricedCoin, initial: LivePrice | null): LivePrice | null {
   const live = useSyncExternalStore(subscriberFor(coin), () => latest.get(coin) ?? null, () => null);
-  return live && live.at > initial.at ? live : initial;
+  return live && (!initial || live.at > initial.at) ? live : initial;
 }

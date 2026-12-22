@@ -70,6 +70,7 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1">
               <span className="amount text-sm font-bold text-gain">{format.signedCurrency(deposit.amountCents)}</span>
+              <CryptoValueLine amountCents={deposit.amountCents} method={deposit.method} asset={deposit.asset} requestedAt={deposit.createdAt} />
               {deposit.feeCents > 0 ? (
                 <span className="amount text-xs text-subtle">
                   {text.credited(format.currency(deposit.amountCents - deposit.feeCents))}
@@ -100,6 +101,7 @@ export async function DepositHistory({ deposits, emptyText, depositAccounts }: D
                 <TableCell className="whitespace-nowrap">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</TableCell>
                 <TableCell className="text-right whitespace-nowrap">
                   <p className="amount font-semibold text-fg">{format.currency(deposit.amountCents)}</p>
+                  <CryptoValueLine amountCents={deposit.amountCents} method={deposit.method} asset={deposit.asset} requestedAt={deposit.createdAt} />
                   {deposit.feeCents > 0 ? (
                     <p className="amount text-xs text-subtle">
                       {text.credited(format.currency(deposit.amountCents - deposit.feeCents))}

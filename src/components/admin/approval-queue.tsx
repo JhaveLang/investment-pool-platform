@@ -259,7 +259,8 @@ async function DepositCard({ deposit, popIndex }: { deposit: DepositReviewRow; p
           </div>
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 rounded-lg bg-well p-3">
+      <div className="flex flex-col gap-2 rounded-lg bg-well p-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] text-muted">{text.incomingPayment}</p>
           <p className="truncate text-xs text-subtle">{paymentLabel(messages.paymentMethods, deposit.method, deposit.asset)}</p>
@@ -269,6 +270,8 @@ async function DepositCard({ deposit, popIndex }: { deposit: DepositReviewRow; p
         <span className="amount font-display text-xl font-bold text-gain">
           {format.signedCurrency(deposit.amountCents)}
         </span>
+      </div>
+      <CryptoValueLine amountCents={deposit.amountCents} method={deposit.method} asset={deposit.asset} requestedAt={deposit.createdAt} wide />
       </div>
       <ReviewActions
         approveAction={reconcileDepositAction.bind(null, deposit.id)}

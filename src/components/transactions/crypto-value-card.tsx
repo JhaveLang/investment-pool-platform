@@ -48,23 +48,27 @@ export type CryptoValueCardProps = {
   coin: PricedCoin;
   asset: string;
   amountCents: number;
-  requestedAt: number;
-  initial: LivePrice;
+  /** When the deposit or payout was requested; without it (e.g. a monthly plan) only the coin amount is shown. */
+  requestedAt?: number;
+  /** The page's price; without it the card appears once the browser has fetched one. */
+  initial?: LivePrice | null;
   /** Prices since the request, oldest first, ending with the page's price; null when the history doesn't reach back. */
-  sincePrices: number[] | null;
+  sincePrices?: number[] | null;
   wide?: boolean;
   className?: string;
 };
 
 /**
- * The coin card under a crypto payout's amount: the coin amount at the live price, the price line and change since the
- * request. The price follows the server every 15 seconds while the page is open.
+ * The coin card under a crypto deposit's, payout's or payout plan's amount: the coin amount at the live price and, with
+ * a request date, the price line and change since the request. The price follows the server every 15 seconds while
+ * the page is open.
  */
-export function CryptoValueCard({ coin, asset, amountCents, requestedAt, initial, sincePrices, wide = false, className }: CryptoValueCardProps) {
+export function CryptoValueCard({ coin, asset, amountCents, requestedAt, initial = null, sincePrices = null, wide = false, className }: CryptoValueCardProps) {
   const live = useLivePrice(coin, initial);
   const text = useMessages().cryptoValue;
   const format = useFormatter();
   const intlLocale = INTL_LOCALES[useLocale()];
+  if (!live) return null;
 
   const digits = coinDigits(live.price);
   const coins = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: digits, minimumFractionDigits: Math.min(digits, 2) })
@@ -78,7 +82,7 @@ export function CryptoValueCard({ coin, asset, amountCents, requestedAt, initial
   const signedChange = percent({ signDisplay: "exceptZero" });
   const title = [
     text.hint(coins, coin, format.currency(Math.round(live.price * 100)), format.time(new Date(live.at)), live.source),
-    signedChange ? text.range(signedChange, format.dateTime(new Date(requestedAt))) : null,
+    signedChange && requestedAt ? text.range(signedChange, format.dateTime(new Date(requestedAt))) : null,
   ].filter(Boolean).join("\n");
 
   return (

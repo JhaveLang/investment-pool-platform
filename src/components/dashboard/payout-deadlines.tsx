@@ -1,4 +1,5 @@
 import { InvestorCode } from "@/components/admin/investor-code";
+import { CryptoValueLine } from "@/components/transactions/crypto-value-line";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardLink } from "@/components/ui/card";
 import { getI18n } from "@/i18n/server";
@@ -38,6 +39,7 @@ export async function PayoutDeadlines({ withdrawals }: { withdrawals: Withdrawal
                       {withdrawal.investorName} <InvestorCode code={withdrawal.investorCode} />
                     </p>
                     <p className="amount text-xs text-subtle">{format.currency(withdrawal.amountCents)}</p>
+                    <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} requestedAt={withdrawal.createdAt} className="mt-1 items-start" />
                   </div>
                   {isOverdue ? (
                     <Badge tone="danger">{text.overdue}</Badge>

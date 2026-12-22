@@ -55,7 +55,7 @@ async function ReviewInfo({ reviewedAt, note, receivedOn }: ReviewInfoProps) {
 }
 
 /** Gross amount with the fee-adjusted figure underneath: credited for deposits, debited for withdrawals. */
-async function AmountCell({ amountCents, detail, payout }: { amountCents: number; detail?: string; payout?: { method: string; asset: string | null; createdAt: Date } }) {
+async function AmountCell({ amountCents, detail, payout }: { amountCents: number; detail?: string; payout?: { method: string | null; asset: string | null; createdAt: Date } }) {
   const { format } = await getI18n();
   return (
     <TableCell className="text-right whitespace-nowrap">
@@ -102,6 +102,7 @@ export async function DepositReviewTable({ deposits }: { deposits: DepositReview
               </TableCell>
               <AmountCell
                 amountCents={deposit.amountCents}
+                payout={deposit}
                 detail={
                   deposit.feeCents > 0
                     ? messages.deposits.credited(format.currency(deposit.amountCents - deposit.feeCents))
