@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coinAmount, coinDigits, coinSymbol, parseMarkets, priceChange, sparklinePoints, thin } from "./crypto-value";
+import { coinAmount, coinDigits, coinSymbol, parseKrakenOhlc, parseMarkets, priceChange, sparklinePoints, thin } from "./crypto-value";
 
 describe("crypto value", () => {
   it("takes the coin from the asset", () => {
@@ -35,8 +35,21 @@ describe("crypto value", () => {
     expect(markets.BTC?.change7d).toBeCloseTo(-0.015);
     expect(markets.BTC?.trend).toHaveLength(42);
     expect(markets.BTC?.trend.at(-1)).toBe(267);
-    expect(markets.USDC).toEqual({ price: 0.93, change7d: null, trend: [] });
+    expect(markets.USDC).toEqual({ source: "CoinGecko", price: 0.93, change7d: null, trend: [] });
     expect(parseMarkets(null)).toEqual({});
+  });
+
+  it("reads Kraken's euro candles", () => {
+    const candle = (time: number, open: string, close: string) => [time, open, "0", "0", close, "0", "1.5", 10];
+    const market = parseKrakenOhlc({
+      error: [],
+      result: { XXBTZEUR: [candle(1, "40000.0", "40500.0"), candle(2, "40500.0", "41000.0"), candle(3, "41000.0", "42000.0")], last: 3 },
+    });
+    expect(market).toMatchObject({ source: "Kraken", price: 42_000, trend: [40_500, 41_000, 42_000] });
+    expect(market?.change7d).toBeCloseTo(0.05, 10);
+    expect(parseKrakenOhlc({ error: ["EQuery:Unknown asset pair"], result: {} })).toBeNull();
+    expect(parseKrakenOhlc({ error: [], result: { last: 3 } })).toBeNull();
+    expect(parseKrakenOhlc(null)).toBeNull();
   });
 });
 

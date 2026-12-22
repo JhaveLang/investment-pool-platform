@@ -32,7 +32,7 @@ export async function CryptoValueLine({ amountCents, method, asset, className }:
   const changeLabel = change === null ? null
     : new Intl.NumberFormat(intlLocale, { style: "percent", maximumFractionDigits: 1, minimumFractionDigits: 1, signDisplay: "exceptZero" }).format(change);
   const trend = change === null || Math.abs(change) < FLAT ? "flat" : change > 0 ? "up" : "down";
-  const title = [text.hint(coins, coin, format.currency(Math.round(price * 100)), format.time(markets.at)), changeLabel ? text.range(changeLabel) : null]
+  const title = [text.hint(coins, coin, format.currency(Math.round(price * 100)), format.time(markets.at), market.source), changeLabel ? text.range(changeLabel) : null]
     .filter(Boolean).join("\n");
 
   return (

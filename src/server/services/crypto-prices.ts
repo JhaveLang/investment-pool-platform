@@ -1,41 +1,73 @@
 import "server-only";
-import { COINGECKO_IDS, parseMarkets, type CoinMarket, type PricedCoin } from "@/lib/crypto-value";
+import { COINGECKO_IDS, KRAKEN_PAIRS, parseKrakenOhlc, parseMarkets, type CoinMarket, type PricedCoin } from "@/lib/crypto-value";
 
 /**
- * Euro prices, 7-day change and 7-day line of the coins investors use, from CoinGecko's free API in one call (no key;
- * only the coin ids are sent).
+ * Euro prices, 7-day change and 7-day line of the coins investors use. First choice is Kraken (real trades on a
+ * regulated euro market, history in euros, free, no key); any coin Kraken can't give comes from CoinGecko (free, no
+ * key). Only the coin names are sent.
  */
-const URL = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&sparkline=true&price_change_percentage=7d&ids=${Object.values(COINGECKO_IDS).join(",")}`;
+const COINGECKO_URL = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&sparkline=true&price_change_percentage=7d&ids=${Object.values(COINGECKO_IDS).join(",")}`;
+const krakenUrl = (pair: string) => `https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=240&since=${Math.floor(Date.now() / 1000) - 7 * 24 * 3600}`;
 const FRESH_MS = 2 * 60_000;
-/** An older answer is still used while the API is down, but not one older than this. */
+/** An older answer is still used while both sources are down, but not one older than this. */
 const STALE_MS = 60 * 60_000;
-/** After a failed call (e.g. the free tier's rate limit), wait before trying again, so pages never wait on it. */
+/** After a failed call (e.g. a rate limit), wait before trying that source again, so pages never wait on it. */
 const RETRY_MS = 3 * 60_000;
 const TIMEOUT_MS = 2500;
 
 export type CryptoMarkets = { coins: Partial<Record<PricedCoin, CoinMarket>>; at: Date };
 
 let last: { coins: Partial<Record<PricedCoin, CoinMarket>>; at: number } | null = null;
-let failedAt = 0;
+const failedAt = { kraken: 0, coingecko: 0 };
 let inflight: Promise<void> | null = null;
 
-async function refresh() {
+async function getJson(url: string): Promise<unknown> {
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: "application/json" } });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+async function fromKraken(): Promise<Partial<Record<PricedCoin, CoinMarket>>> {
+  const coins: Partial<Record<PricedCoin, CoinMarket>> = {};
+  if (Date.now() - failedAt.kraken <= RETRY_MS) return coins;
+  const results = await Promise.allSettled(
+    (Object.entries(KRAKEN_PAIRS) as [PricedCoin, string][]).map(async ([coin, pair]) => {
+      const market = parseKrakenOhlc(await getJson(krakenUrl(pair)));
+      if (!market) throw new Error(`no ${pair} candles`);
+      coins[coin] = market;
+    }),
+  );
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed) {
+    failedAt.kraken = Date.now();
+    console.error("[crypto-prices] Kraken", failed.reason instanceof Error ? failed.reason.message : failed.reason);
+  }
+  return coins;
+}
+
+async function fromCoinGecko(): Promise<Partial<Record<PricedCoin, CoinMarket>>> {
+  if (Date.now() - failedAt.coingecko <= RETRY_MS) return {};
   try {
-    const response = await fetch(URL, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: "application/json" } });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const coins = parseMarkets(await response.json());
-    if (Object.keys(coins).length === 0) throw new Error("no prices");
-    last = { coins, at: Date.now() };
+    return parseMarkets(await getJson(COINGECKO_URL));
   } catch (error) {
-    failedAt = Date.now();
-    console.error("[crypto-prices]", error instanceof Error ? error.message : error);
+    failedAt.coingecko = Date.now();
+    console.error("[crypto-prices] CoinGecko", error instanceof Error ? error.message : error);
+    return {};
   }
 }
 
-/** The coins' market data, at most two minutes old when the API answers; null when none is known. Never throws. */
+async function refresh() {
+  const coins = await fromKraken();
+  const missing = (Object.keys(KRAKEN_PAIRS) as PricedCoin[]).some((coin) => !coins[coin]);
+  // CoinGecko only fills what Kraken couldn't give (and Monero, which Kraken doesn't trade in the EU).
+  const backup = missing ? await fromCoinGecko() : {};
+  const merged = { ...backup, ...coins };
+  if (Object.keys(merged).length > 0) last = { coins: { ...last?.coins, ...merged }, at: Date.now() };
+}
+
+/** The coins' market data, at most two minutes old when a source answers; null when none is known. Never throws. */
 export async function getCryptoMarkets(): Promise<CryptoMarkets | null> {
-  const now = Date.now();
-  if ((!last || now - last.at > FRESH_MS) && now - failedAt > RETRY_MS) {
+  if (!last || Date.now() - last.at > FRESH_MS) {
     inflight ??= refresh().finally(() => { inflight = null; });
     await inflight;
   }

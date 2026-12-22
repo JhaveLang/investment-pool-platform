@@ -17,7 +17,31 @@ export function coinDigits(priceEur: number): number {
   return priceEur >= 1000 ? 8 : priceEur >= 10 ? 6 : 2;
 }
 
-export type CoinMarket = { price: number; change7d: number | null; trend: number[] };
+export type PriceSource = "Kraken" | "CoinGecko";
+export type CoinMarket = { price: number; change7d: number | null; trend: number[]; source: PriceSource };
+
+/** Kraken's euro pairs for the coins it trades (no Monero): the price of real trades on a regulated euro market. */
+export const KRAKEN_PAIRS: Partial<Record<PricedCoin, string>> = { BTC: "XBTEUR", LTC: "LTCEUR", ETH: "ETHEUR", USDT: "USDTEUR", USDC: "USDCEUR" };
+
+/**
+ * Reads Kraken's `OHLC` answer for one pair ({ error: [], result: { XXBTZEUR: [[time, open, high, low, close, …], …],
+ * last } }), 4-hour candles over 7 days, all in euros: the price is the newest close (the last trade), the change runs
+ * from the first candle's open, the line through the closes. Null when Kraken reports an error or sends no candles.
+ */
+export function parseKrakenOhlc(body: unknown): CoinMarket | null {
+  const answer = body as { error?: unknown; result?: Record<string, unknown> } | null;
+  if (!answer || (Array.isArray(answer.error) && answer.error.length > 0) || !answer.result) return null;
+  const key = Object.keys(answer.result).find((name) => name !== "last");
+  const candles = key ? answer.result[key] : null;
+  if (!Array.isArray(candles)) return null;
+  const rows = candles
+    .filter((candle): candle is unknown[] => Array.isArray(candle))
+    .map((candle) => ({ open: Number(candle[1]), close: Number(candle[4]) }))
+    .filter((row) => Number.isFinite(row.open) && Number.isFinite(row.close) && row.open > 0 && row.close > 0);
+  if (rows.length === 0) return null;
+  const price = rows[rows.length - 1].close;
+  return { price, change7d: price / rows[0].open - 1, trend: thin(rows.map((row) => row.close)), source: "Kraken" };
+}
 
 /** Evenly spaced picks from a series, always keeping the first and the newest value. */
 export function thin(values: readonly number[], points = 42): number[] {
@@ -26,7 +50,7 @@ export function thin(values: readonly number[], points = 42): number[] {
 }
 
 /**
- * Reads CoinGecko's `coins/markets` answer: the euro price, the 7-day change in euros (as a fraction) and the 7-day
+ * Backup source. Reads CoinGecko's `coins/markets` answer: the euro price, the 7-day change in euros (as a fraction) and the 7-day
  * line (CoinGecko gives it in US dollars; it is only used for its shape). Keeps only coins with a positive price.
  */
 export function parseMarkets(body: unknown): Partial<Record<PricedCoin, CoinMarket>> {
@@ -40,6 +64,7 @@ export function parseMarkets(body: unknown): Partial<Record<PricedCoin, CoinMark
     const change = entry.price_change_percentage_7d_in_currency;
     const line = (entry.sparkline_in_7d as { price?: unknown } | undefined)?.price;
     markets[coin] = {
+      source: "CoinGecko",
       price,
       change7d: typeof change === "number" && Number.isFinite(change) ? change / 100 : null,
       trend: thin(Array.isArray(line) ? line.filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0) : []),

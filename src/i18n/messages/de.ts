@@ -1678,7 +1678,7 @@ export const de = {
   },
 
   cryptoValue: {
-    hint: (coins: string, coin: string, price: string, time: string) => `≈ ${coins} ${coin} zum aktuellen Kurs (1 ${coin} = ${price}, Stand ${time} Uhr, CoinGecko)`,
+    hint: (coins: string, coin: string, price: string, time: string, source: string) => `≈ ${coins} ${coin} zum aktuellen Kurs (1 ${coin} = ${price}, Stand ${time} Uhr, ${source})`,
     range: (change: string) => `Veränderung in den letzten 7 Tagen: ${change}`,
     week: "7 Tage",
   },

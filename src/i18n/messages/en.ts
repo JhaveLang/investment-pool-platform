@@ -1663,7 +1663,7 @@ export const en: Messages = {
   },
 
   cryptoValue: {
-    hint: (coins: string, coin: string, price: string, time: string) => `≈ ${coins} ${coin} at the current price (1 ${coin} = ${price}, as of ${time}, CoinGecko)`,
+    hint: (coins: string, coin: string, price: string, time: string, source: string) => `≈ ${coins} ${coin} at the current price (1 ${coin} = ${price}, as of ${time}, ${source})`,
     range: (change: string) => `Change over the last 7 days: ${change}`,
     week: "7 days",
   },
