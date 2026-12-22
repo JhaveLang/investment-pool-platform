@@ -163,6 +163,11 @@ function LoginCredentials({ userId, investorCode, hasPassword }: { userId: strin
             <Icon name={copied === "both" ? "check" : "copy"} className="size-4" />
             {copied === "both" ? text.copied : text.copySignIn}
           </Button>
+          {!confirming && (
+            <Button className="mt-2 w-full" variant="secondary" disabled={pending || saving || reading} onClick={() => setConfirming(true)}>
+              {pending ? text.creatingPassword : text.createNewPassword}
+            </Button>
+          )}
         </>
       ) : (
         <>
@@ -178,7 +183,7 @@ function LoginCredentials({ userId, investorCode, hasPassword }: { userId: strin
         </>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-loss">{error}</p>}
-      {!loading && !available && (confirming ? (
+      {!loading && (confirming ? (
         <div className="mt-3 rounded-lg border border-warn/30 bg-warn/5 p-3">
           <p className="text-sm text-muted">{text.replacePasswordWarning}</p>
           <div className="mt-3 flex flex-wrap justify-end gap-2">
@@ -193,7 +198,7 @@ function LoginCredentials({ userId, investorCode, hasPassword }: { userId: strin
       ) : !pending && (
         <details className="mt-4 border-t border-line pt-4">
           <summary className="cursor-pointer text-sm font-semibold text-accent-400">{text.setOwnPassword}</summary>
-          <p className="my-3 text-sm text-muted">{hasPassword ? text.signOutWarning : messages.auth.passwordHint}</p>
+          <p className="my-3 text-sm text-muted">{hasPassword || available ? text.signOutWarning : messages.auth.passwordHint}</p>
           <InvestorPasswordForm action={async (previous, data) => {
             setSaving(true);
             setError(null);

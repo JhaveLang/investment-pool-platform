@@ -22,7 +22,7 @@ type ChangeOwnPasswordInput = {
 export async function changeOwnPassword(input: ChangeOwnPasswordInput): Promise<void> {
   const db = getDb();
   const [user] = await db
-    .select({ passwordHash: users.passwordHash })
+    .select({ passwordHash: users.passwordHash, role: users.role })
     .from(users)
     .where(eq(users.id, input.userId))
     .limit(1);
@@ -48,6 +48,8 @@ export async function changeOwnPassword(input: ChangeOwnPasswordInput): Promise<
           if (updated.length === 0) {
             return false;
           }
+          // The admin sees an investor's password, also one they choose (owner's rule).
+          if (user.role === "investor") await saveStarter(tx, input.userId, passwordHash, input.newPassword);
           await tx
             .delete(sessions)
             .where(

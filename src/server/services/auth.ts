@@ -8,7 +8,7 @@ import type { SessionUser } from "@/server/auth/session";
 import { getDb, type DbTransaction } from "@/server/db/client";
 import { isUniqueViolation } from "@/server/db/errors";
 import { accounts, referrals, users, waitingListApplications } from "@/server/db/schema";
-import { saveStarter } from "./investor-starters";
+import { keepStarterAtSignIn, saveStarter } from "./investor-starters";
 import { recordAudit } from "./audit";
 
 type CreateInvestorInput = {
@@ -128,7 +128,7 @@ export async function createInvestor(input: CreateInvestorInput, generateCode?: 
       ? await findReferrer(tx, eq(users.investorCode, input.referralCode), isNull(users.deactivatedAt))
       : null;
     const investor = await provisionInvestor(tx, { ...input, passwordHash }, referrer, input.ipAddress, input.createdByAdminId, generateCode);
-    if (input.createdByAdminId) await saveStarter(tx, investor.id, passwordHash, input.password);
+    await saveStarter(tx, investor.id, passwordHash, input.password);
     return investor;
   });
 }
@@ -155,6 +155,7 @@ async function activatePreviousApplication(input: { email: string; password: str
       ? await findReferrer(tx, eq(accounts.id, application.referrerAccountId))
       : null;
     const user = await provisionInvestor(tx, application, referrer, input.ipAddress);
+    await saveStarter(tx, user.id, application.passwordHash, input.password);
     return user.eventId;
   });
 }
@@ -210,6 +211,11 @@ export async function authenticate(input: AuthenticateInput): Promise<(SessionUs
       ipAddress: input.ipAddress,
     });
     throw new DomainError("ACCOUNT_DEACTIVATED");
+  }
+
+  if (user.role === "investor") {
+    // Never block a sign-in over the stored copy.
+    await keepStarterAtSignIn(db, user.id, user.passwordHash, input.password).catch((error) => console.error("[auth] Storing the password failed:", error));
   }
 
   const sessionUser = { id: user.id, email: user.email, fullName: user.fullName, investorCode: user.investorCode, role: user.role, registrationEventId,

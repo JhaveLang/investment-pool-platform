@@ -329,7 +329,7 @@ export async function sendInvitationTo(actor: Actor & { userId: string }): Promi
 
 /**
  * The password list the owner asked for (download on the Anleger page, list under Online-Zugang): every active investor's
- * name, ID and admin-issued password while it is stored, i.e. until they change it themselves. Each view or download
+ * name, ID and current password (also one they chose, owner's rule) when it is stored. Each view or download
  * is recorded.
  */
 export async function listAccessPasswords(actor: Actor, download?: "csv" | "txt"): Promise<{ rows: AccessListRow[]; keyConfigured: boolean }> {
@@ -352,7 +352,7 @@ export async function listAccessPasswords(actor: Actor, download?: "csv" | "txt"
   return { rows, keyConfigured: Boolean(keys.current || keys.original) };
 }
 
-/** The list for the team: every active investor with ID, name, email, stored password (until they change it) and status. */
+/** The list for the team: every active investor with ID, name, email, current stored password and status. */
 export async function exportInvitationCsv(actor: Actor, labels: Record<InvitationStatus, string> & { headers: string[]; formatDate: (date: Date) => string }) {
   const rows = await loadRows();
   const csv = buildCsv(
