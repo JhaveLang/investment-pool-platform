@@ -5,6 +5,16 @@ export const PROMO_CONFIRMATION_DEADLINE_DAYS = 10;
 /** A booking is processed 7 days after the request at the earliest; the investor may pick a later start within this many days. */
 export const PROMO_PROCESSING_DAYS = 7;
 export const PROMO_START_MAX_DAYS = 92;
+/**
+ * From this day an investor holds one Fix-Pool at a time (the owner's rule, 22 December 2026): no new booking while
+ * one is requested or running. Until 25 December both open pools could be booked, and those bookings stay as they are.
+ */
+export const ONE_FIX_POOL_FROM = "2026-12-26";
+
+/** Whether the one-Fix-Pool rule stops a new booking: it applies from ONE_FIX_POOL_FROM to requested or running bookings. */
+export function blockedByOpenFixPool(today: string, bookings: readonly { status: string }[]): boolean {
+  return today >= ONE_FIX_POOL_FROM && bookings.some((booking) => booking.status === "pending" || booking.status === "booked");
+}
 
 type StandardPoolFunds = {
   balanceCents: number;

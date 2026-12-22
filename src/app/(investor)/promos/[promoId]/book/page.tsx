@@ -6,10 +6,10 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { getI18n } from "@/i18n/server";
 import { addDays, todayIsoDate } from "@/lib/calendar";
-import { estimatedPromoMaturityOn, isPromoBookable, maxPromoBookingCents, MIN_STANDARD_POOL_BALANCE_CENTS, PROMO_PROCESSING_DAYS, PROMO_START_MAX_DAYS } from "@/lib/promo";
+import { blockedByOpenFixPool, estimatedPromoMaturityOn, isPromoBookable, maxPromoBookingCents, MIN_STANDARD_POOL_BALANCE_CENTS, PROMO_PROCESSING_DAYS, PROMO_START_MAX_DAYS } from "@/lib/promo";
 import { requireInvestor } from "@/server/auth/guards";
 import { getAccountOverview } from "@/server/queries/investor";
-import { getFixPoolWait, getPromoOffer } from "@/server/queries/promos";
+import { getFixPoolWait, getPromoOffer, listInvestorPromoBookings } from "@/server/queries/promos";
 
 export default async function BookPromoPage({ params }: PageProps<"/promos/[promoId]/book">) {
   const user = await requireInvestor();
@@ -17,6 +17,7 @@ export default async function BookPromoPage({ params }: PageProps<"/promos/[prom
   const [offer, overview, { messages, format }, wait] = await Promise.all([getPromoOffer(promoId), getAccountOverview(user.id), getI18n(), getFixPoolWait(user.id)]);
   if (!offer) notFound();
   if (!isPromoBookable(offer, todayIsoDate())) redirect("/promos");
+  if (blockedByOpenFixPool(todayIsoDate(), await listInvestorPromoBookings(user.id))) redirect("/promos");
   const reservedCents = overview.reservedCents + overview.pendingPromoCents;
   const bookableCents = maxPromoBookingCents(offer, overview);
   const text = messages.admin.promos;

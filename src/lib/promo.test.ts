@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableForFixedIncomesCents, getPromoBookingStatus, isPromoBookable, maxPromoBookingCents } from "./promo";
+import { availableForFixedIncomesCents, blockedByOpenFixPool, getPromoBookingStatus, isPromoBookable, maxPromoBookingCents } from "./promo";
 
 const pool = { balanceCents: 562_756, lockedCents: 0, reservedCents: 0, pendingPromoCents: 0 };
 
@@ -59,5 +59,20 @@ describe("funds available for Fixed Incomes", () => {
     expect(availableForFixedIncomesCents(belowMinimum)).toBe(99_900);
     expect(maxPromoBookingCents(offer, belowMinimum)).toBe(0);
     expect(maxPromoBookingCents(offer, { ...pool, balanceCents: 200_000 })).toBe(100_000);
+  });
+});
+
+describe("blockedByOpenFixPool", () => {
+  const both = [{ status: "pending" }, { status: "booked" }];
+  it("lets investors book both pools until 25 December", () => {
+    expect(blockedByOpenFixPool("2026-12-25", both)).toBe(false);
+  });
+  it("allows one Fix-Pool at a time from 26 December", () => {
+    expect(blockedByOpenFixPool("2026-12-26", [{ status: "pending" }])).toBe(true);
+    expect(blockedByOpenFixPool("2026-12-26", [{ status: "booked" }])).toBe(true);
+    expect(blockedByOpenFixPool("2026-12-26", [])).toBe(false);
+  });
+  it("lets finished or rejected bookings not count", () => {
+    expect(blockedByOpenFixPool("2027-06-01", [{ status: "matured" }, { status: "rejected" }])).toBe(false);
   });
 });

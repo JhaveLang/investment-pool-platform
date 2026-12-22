@@ -1925,6 +1925,7 @@ export const en: Messages = {
     DEPOSITS_CLOSED: "The pool is not taking new deposits at the moment.",
     PROMO_NOT_BOOKABLE: "This fixed income offer can no longer be booked. Please reload the page.",
     PROMO_WAIT_AFTER_DEPOSIT: "A Fix-Pool booking is only possible a few days after your latest deposit.",
+    PROMO_ONE_AT_A_TIME: "Each investor can hold one Fix-Pool at a time. You can book a new one once your current Fix-Pool has been paid out.",
     PROMO_START_DATE: "The start date must be at least 7 days and at most 3 months ahead.",
     TWO_FACTOR_ALREADY_ON: "2FA is already on.",
     TWO_FACTOR_SETUP_MISSING: "Please start the 2FA set-up again.",

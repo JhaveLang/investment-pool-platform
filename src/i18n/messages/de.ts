@@ -1941,6 +1941,7 @@ export const de = {
     DEPOSITS_CLOSED: "Der Pool nimmt derzeit keine neuen Einzahlungen an.",
     PROMO_NOT_BOOKABLE: "Diese Festzinsanlage ist nicht mehr buchbar. Bitte laden Sie die Seite neu.",
     PROMO_WAIT_AFTER_DEPOSIT: "Eine Buchung in den Fix-Pool ist erst einige Tage nach Ihrer letzten Einzahlung möglich.",
+    PROMO_ONE_AT_A_TIME: "Pro Anleger ist nur eine Fix-Pool-Anlage gleichzeitig möglich. Eine neue Buchung ist möglich, sobald Ihre laufende Fix-Pool-Anlage ausgezahlt ist.",
     PROMO_START_DATE: "Das Startdatum muss mindestens 7 Tage und höchstens 3 Monate in der Zukunft liegen.",
     TWO_FACTOR_ALREADY_ON: "2FA ist bereits aktiviert.",
     TWO_FACTOR_SETUP_MISSING: "Bitte starten Sie die Einrichtung von 2FA erneut.",

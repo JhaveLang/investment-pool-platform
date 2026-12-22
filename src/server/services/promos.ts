@@ -9,7 +9,7 @@ import { recordAudit } from "./audit";
 import { generateReference, lockAccountForUser, postLedgerEntries } from "./ledger";
 import { loadLockedCapital, loadReservedPayoutCents, loadReservedPromoBookingCents } from "@/server/queries/accrual";
 import { DomainError } from "@/lib/errors";
-import { isPromoBookable, PROMO_PROCESSING_DAYS, PROMO_START_MAX_DAYS } from "@/lib/promo";
+import { blockedByOpenFixPool, isPromoBookable, PROMO_PROCESSING_DAYS, PROMO_START_MAX_DAYS } from "@/lib/promo";
 
 type PromoFields = {
   name: string;
@@ -66,6 +66,8 @@ export async function requestPromoBooking(input: { userId: string; promoId: stri
     if (!offer || !isPromoBookable(offer, todayIsoDate())) throw new DomainError("PROMO_NOT_BOOKABLE");
     if (input.amountCents < offer.minDepositCents || input.amountCents > offer.maxDepositCents || input.amountCents % 100 !== 0) throw new DomainError("PROMO_AMOUNT_INVALID");
     const today = todayIsoDate();
+    const held = await tx.select({ status: promoBookings.status }).from(promoBookings).where(eq(promoBookings.accountId, account.id));
+    if (blockedByOpenFixPool(today, held)) throw new DomainError("PROMO_ONE_AT_A_TIME");
     if (input.startOn && (input.startOn < addDays(today, PROMO_PROCESSING_DAYS) || input.startOn > addDays(today, PROMO_START_MAX_DAYS))) throw new DomainError("PROMO_START_DATE");
     const settings = await getPoolSettings(tx);
     if (await fixPoolBookableFrom(tx, account.id, settings.fixPoolWaitDays, todayIsoDate())) throw new DomainError("PROMO_WAIT_AFTER_DEPOSIT");
