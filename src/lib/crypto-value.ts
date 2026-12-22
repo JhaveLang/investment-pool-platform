@@ -83,17 +83,20 @@ export function priceChange(prices: readonly number[]): number | null {
  * so a stablecoin's tiny moves draw a nearly flat line instead of filling the box; a flat series runs through the middle.
  */
 export function sparklinePoints(prices: readonly number[], width: number, height: number, inset = 1.5, minSpan = 0.02): string {
-  if (prices.length < 2) return "";
+  return sparklineCoords(prices, width, height, inset, minSpan).map(([left, top]) => `${left.toFixed(1)},${top.toFixed(1)}`).join(" ");
+}
+
+/** The chart's points as [x, y] pairs (see `sparklinePoints`); empty for fewer than two prices. */
+export function sparklineCoords(prices: readonly number[], width: number, height: number, inset = 1.5, minSpan = 0.02): Array<[number, number]> {
+  if (prices.length < 2) return [];
   const low = Math.min(...prices);
   const high = Math.max(...prices);
   const average = prices.reduce((sum, price) => sum + price, 0) / prices.length;
   const span = Math.max(high - low, average * minSpan);
   const min = (low + high) / 2 - span / 2;
   const step = (width - 2 * inset) / (prices.length - 1);
-  return prices
-    .map((price, index) => {
-      const yPos = span === 0 ? height / 2 : inset + (1 - (price - min) / span) * (height - 2 * inset);
-      return `${(inset + index * step).toFixed(1)},${yPos.toFixed(1)}`;
-    })
-    .join(" ");
+  return prices.map((price, index): [number, number] => [
+    inset + index * step,
+    span === 0 ? height / 2 : inset + (1 - (price - min) / span) * (height - 2 * inset),
+  ]);
 }

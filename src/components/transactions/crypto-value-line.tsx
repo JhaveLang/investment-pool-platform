@@ -1,17 +1,49 @@
+import { CoinLogo, hasCoinLogo } from "@/components/ui/coin-logo";
 import { INTL_LOCALES } from "@/i18n/config";
 import { getI18n } from "@/i18n/server";
-import { coinAmount, coinDigits, coinSymbol, sparklinePoints } from "@/lib/crypto-value";
+import { coinAmount, coinDigits, coinSymbol, sparklineCoords } from "@/lib/crypto-value";
 import { cn } from "@/lib/cn";
 import { getCryptoMarkets } from "@/server/services/crypto-prices";
 
-const CHART_WIDTH = 56;
-const CHART_HEIGHT = 16;
-/** Below this 7-day move the line counts as flat (stablecoins) and stays grey. */
+const CHART_WIDTH = 76;
+const CHART_HEIGHT = 22;
+/** Below this 7-day move the coin counts as flat (stablecoins) and stays grey. */
 const FLAT = 0.002;
 
+const TREND = {
+  up: { line: "text-gain", pill: "bg-gain/10 text-gain", mark: "▲" },
+  down: { line: "text-loss", pill: "bg-loss/10 text-loss", mark: "▼" },
+  flat: { line: "text-subtle", pill: "bg-highest text-muted", mark: "●" },
+} as const;
+
+/** The 7-day line with a soft fill under it and a dot on today's price, in the trend's colour. */
+function TrendChart({ prices, trend }: { prices: readonly number[]; trend: keyof typeof TREND }) {
+  const coords = sparklineCoords(prices, CHART_WIDTH, CHART_HEIGHT, 3);
+  if (coords.length < 2) return null;
+  const line = coords.map(([left, top]) => `${left.toFixed(1)},${top.toFixed(1)}`).join(" ");
+  const [endLeft, endTop] = coords[coords.length - 1];
+  const area = `M${coords[0][0].toFixed(1)},${CHART_HEIGHT} L${line.replaceAll(" ", " L")} L${endLeft.toFixed(1)},${CHART_HEIGHT} Z`;
+  const fillId = `crypto-trend-fill-${trend}`;
+  return (
+    <svg width={CHART_WIDTH} height={CHART_HEIGHT} viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} aria-hidden="true"
+      className={cn("shrink-0 overflow-visible", TREND[trend].line)}>
+      <defs>
+        <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="currentColor" stopOpacity={0.18} />
+          <stop offset="100%" stopColor="currentColor" stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      {trend === "flat" ? null : <path d={area} fill={`url(#${fillId})`} />}
+      <polyline points={line} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={endLeft} cy={endTop} r={2.5} fill="currentColor" stroke="var(--color-surface)" strokeWidth={1.5} />
+    </svg>
+  );
+}
+
 /**
- * Shown under a crypto payout's euro amount: roughly how many coins it is at the current price, with the coin's 7-day
- * price line and change; the full detail on hover. Renders nothing for bank payouts, unknown coins or without a price.
+ * Shown under a crypto payout's euro amount: roughly how many coins it is at the current price, with the coin's logo,
+ * its 7-day price line and change; the full detail on hover. Renders nothing for bank payouts, unknown coins or
+ * without a price.
  */
 export async function CryptoValueLine({ amountCents, method, asset, className }: {
   amountCents: number; method: string; asset: string | null; className?: string;
@@ -29,25 +61,32 @@ export async function CryptoValueLine({ amountCents, method, asset, className }:
   const digits = coinDigits(price);
   const coins = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: digits, minimumFractionDigits: Math.min(digits, 2) })
     .format(coinAmount(amountCents, price));
-  const changeLabel = change === null ? null
-    : new Intl.NumberFormat(intlLocale, { style: "percent", maximumFractionDigits: 1, minimumFractionDigits: 1, signDisplay: "exceptZero" }).format(change);
   const trend = change === null || Math.abs(change) < FLAT ? "flat" : change > 0 ? "up" : "down";
-  const title = [text.hint(coins, coin, format.currency(Math.round(price * 100)), format.time(markets.at), market.source), changeLabel ? text.range(changeLabel) : null]
+  const changeLabel = change === null ? null
+    : new Intl.NumberFormat(intlLocale, { style: "percent", maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(Math.abs(change));
+  const signedChange = change === null ? null
+    : new Intl.NumberFormat(intlLocale, { style: "percent", maximumFractionDigits: 1, minimumFractionDigits: 1, signDisplay: "exceptZero" }).format(change);
+  const title = [text.hint(coins, coin, format.currency(Math.round(price * 100)), format.time(markets.at), market.source), signedChange ? text.range(signedChange) : null]
     .filter(Boolean).join("\n");
 
   return (
-    <span title={title} className={cn("inline-flex cursor-help flex-col items-end gap-0.5 whitespace-nowrap text-xs text-subtle", className)}>
-      <span className="amount">≈ {coins} {coin}</span>
+    <span title={title}
+      className={cn("inline-flex cursor-help flex-col items-end gap-1 rounded-lg bg-surface px-2 py-1.5 whitespace-nowrap ring-1 ring-line", className)}>
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-fg">
+        {asset && hasCoinLogo(asset) ? <CoinLogo asset={asset} className="size-4" /> : null}
+        <span className="amount">≈ {coins} {coin}</span>
+      </span>
       {history.length >= 2 || changeLabel ? (
         <span className="inline-flex items-center gap-1.5">
-          {history.length >= 2 ? (
-        <svg width={CHART_WIDTH} height={CHART_HEIGHT} viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} aria-hidden="true"
-          className={cn("shrink-0 overflow-visible", trend === "up" ? "text-gain" : trend === "down" ? "text-loss" : "text-subtle")}>
-          <polyline points={sparklinePoints(history, CHART_WIDTH, CHART_HEIGHT)} fill="none" stroke="currentColor" strokeWidth={1.5}
-            strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </svg>
+          <TrendChart prices={history} trend={trend} />
+          {changeLabel ? (
+            <span className="inline-flex flex-col items-end leading-none">
+              <span aria-label={signedChange ?? undefined} className={cn("amount rounded-full px-1.5 py-0.5 text-[11px] font-semibold", TREND[trend].pill)}>
+                <span aria-hidden="true" className="mr-0.5 text-[8px] align-[1px]">{TREND[trend].mark}</span>{changeLabel}
+              </span>
+              <span className="mt-0.5 text-[10px] text-subtle">{text.week}</span>
+            </span>
           ) : null}
-          {changeLabel ? <span className="amount">{trend === "up" ? "▲" : trend === "down" ? "▼" : "●"} {changeLabel} {text.week}</span> : null}
         </span>
       ) : null}
     </span>
