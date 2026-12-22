@@ -40,7 +40,7 @@ async function fromKraken(): Promise<Partial<Record<PricedCoin, CoinMarket>>> {
   const failed = results.find((result) => result.status === "rejected");
   if (failed) {
     failedAt.kraken = Date.now();
-    console.error("[crypto-prices] Kraken", failed.reason instanceof Error ? failed.reason.message : failed.reason);
+    console.warn("[crypto-prices] Kraken unavailable, using the backup:", failed.reason instanceof Error ? failed.reason.message : failed.reason);
   }
   return coins;
 }
@@ -51,7 +51,7 @@ async function fromCoinGecko(): Promise<Partial<Record<PricedCoin, CoinMarket>>>
     return parseMarkets(await getJson(COINGECKO_URL));
   } catch (error) {
     failedAt.coingecko = Date.now();
-    console.error("[crypto-prices] CoinGecko", error instanceof Error ? error.message : error);
+    console.warn("[crypto-prices] CoinGecko unavailable:", error instanceof Error ? error.message : error);
     return {};
   }
 }
@@ -63,6 +63,8 @@ async function refresh() {
   const backup = missing ? await fromCoinGecko() : {};
   const merged = { ...backup, ...coins };
   if (Object.keys(merged).length > 0) last = { coins: { ...last?.coins, ...merged }, at: Date.now() };
+  // Not an error for the page (it shows the amount without the coin line), but worth seeing in the server log.
+  else if (!last || Date.now() - last.at > STALE_MS) console.error("[crypto-prices] no source answered; coin values are hidden");
 }
 
 /** The coins' market data, at most two minutes old when a source answers; null when none is known. Never throws. */
