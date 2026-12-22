@@ -45,8 +45,10 @@ function TrendChart({ prices, trend }: { prices: readonly number[]; trend: keyof
  * its 7-day price line and change; the full detail on hover. Renders nothing for bank payouts, unknown coins or
  * without a price.
  */
-export async function CryptoValueLine({ amountCents, method, asset, className }: {
+export async function CryptoValueLine({ amountCents, method, asset, className, wide = false }: {
   amountCents: number; method: string; asset: string | null; className?: string;
+  /** One full-width row (coin on the left, chart and change on the right) instead of a small stacked card. */
+  wide?: boolean;
 }) {
   const coin = method === "bank_transfer" ? null : coinSymbol(asset);
   if (!coin) return null;
@@ -71,20 +73,24 @@ export async function CryptoValueLine({ amountCents, method, asset, className }:
 
   return (
     <span title={title}
-      className={cn("inline-flex cursor-help flex-col items-end gap-1 rounded-lg bg-surface px-2 py-1.5 whitespace-nowrap ring-1 ring-line", className)}>
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-fg">
-        {asset && hasCoinLogo(asset) ? <CoinLogo asset={asset} className="size-4" /> : null}
+      className={cn(
+        "cursor-help rounded-lg bg-surface whitespace-nowrap ring-1 ring-line",
+        wide ? "flex w-full items-center justify-between gap-3 px-3 py-2" : "inline-flex flex-col items-end gap-1 px-2 py-1.5",
+        className,
+      )}>
+      <span className={cn("inline-flex items-center gap-1.5 font-medium text-fg", wide ? "text-sm" : "text-xs")}>
+        {asset && hasCoinLogo(asset) ? <CoinLogo asset={asset} className={wide ? "size-5" : "size-4"} /> : null}
         <span className="amount">≈ {coins} {coin}</span>
       </span>
       {history.length >= 2 || changeLabel ? (
         <span className="inline-flex items-center gap-1.5">
           <TrendChart prices={history} trend={trend} />
           {changeLabel ? (
-            <span className="inline-flex flex-col items-end leading-none">
+            <span className={cn("inline-flex items-end leading-none", wide ? "items-center gap-1.5" : "flex-col")}>
               <span aria-label={signedChange ?? undefined} className={cn("amount rounded-full px-1.5 py-0.5 text-[11px] font-semibold", TREND[trend].pill)}>
                 <span aria-hidden="true" className="mr-0.5 text-[8px] align-[1px]">{TREND[trend].mark}</span>{changeLabel}
               </span>
-              <span className="mt-0.5 text-[10px] text-subtle">{text.week}</span>
+              <span className={cn("text-[10px] text-subtle", !wide && "mt-0.5")}>{text.week}</span>
             </span>
           ) : null}
         </span>

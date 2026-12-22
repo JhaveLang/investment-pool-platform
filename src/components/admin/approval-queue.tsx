@@ -217,7 +217,7 @@ async function WithdrawalCard({ withdrawal, popIndex }: { withdrawal: Withdrawal
             {format.signedCurrency(-withdrawal.amountCents)}
           </span>
         </div>
-        <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} className="self-end" />
+        <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} wide />
         <HolderName label={messages.admin.review.recipient} name={withdrawal.accountHolder} missing={messages.admin.review.recipientMissing}
           hasDestination={Boolean(withdrawal.iban || withdrawal.accountNumber || withdrawal.walletAddress)} />
         <p className="reference break-all text-xs text-subtle">{formatPayoutDestination(withdrawal)}</p>
