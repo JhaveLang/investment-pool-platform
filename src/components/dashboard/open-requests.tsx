@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { getI18n } from "@/i18n/server";
-import { CryptoValueHint } from "@/components/transactions/crypto-value-hint";
+import { CryptoValueLine } from "@/components/transactions/crypto-value-line";
 import { daysBetween, todayIsoDate } from "@/lib/calendar";
 import { formatIsoDate } from "@/lib/format";
 import { PAYOUT_DEADLINE_DAYS, payoutDeadline } from "@/lib/returns";
@@ -76,11 +76,12 @@ async function PendingWithdrawal({ withdrawal }: { withdrawal: RecentWithdrawal 
             </div>
           </div>
         </div>
-        <span className="amount shrink-0 text-sm font-bold text-loss">
-          <CryptoValueHint amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset}>
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          <span className="amount text-sm font-bold text-loss">
             {format.signedCurrency(-withdrawal.amountCents)}
-          </CryptoValueHint>
-        </span>
+          </span>
+          <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} />
+        </div>
       </div>
       <div className="mt-3">
         <Meter value={elapsedDays / PAYOUT_DEADLINE_DAYS} className="bg-warn" label={progressLabel} />

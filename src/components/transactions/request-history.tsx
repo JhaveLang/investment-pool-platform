@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { Table, TableBody, TableCell, TableHeaderCell } from "@/components/ui/table";
 import { getI18n } from "@/i18n/server";
-import { CryptoValueHint } from "@/components/transactions/crypto-value-hint";
+import { CryptoValueLine } from "@/components/transactions/crypto-value-line";
 import { cn } from "@/lib/cn";
 import { addCalendarMonths } from "@/lib/calendar";
 import { formatPayoutDestination } from "@/lib/iban";
@@ -162,10 +162,9 @@ export async function WithdrawalHistory({
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1">
               <span className="amount text-sm font-bold text-loss">
-                <CryptoValueHint amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset}>
-                  {format.signedCurrency(-withdrawal.amountCents)}
-                </CryptoValueHint>
+                {format.signedCurrency(-withdrawal.amountCents)}
               </span>
+              <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} />
               {withdrawal.feeCents > 0 ? (
                 <span className="amount text-xs text-subtle">
                   {text.debited(format.currency(withdrawal.amountCents + withdrawal.feeCents))}
@@ -197,11 +196,8 @@ export async function WithdrawalHistory({
                   </p>
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap">
-                  <p className="amount font-semibold text-fg">
-                    <CryptoValueHint amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset}>
-                      {format.currency(withdrawal.amountCents)}
-                    </CryptoValueHint>
-                  </p>
+                  <p className="amount font-semibold text-fg">{format.currency(withdrawal.amountCents)}</p>
+                  <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} />
                   {withdrawal.feeCents > 0 ? (
                     <p className="amount text-xs text-subtle">
                       {text.debited(format.currency(withdrawal.amountCents + withdrawal.feeCents))}
