@@ -164,7 +164,7 @@ export async function WithdrawalHistory({
               <span className="amount text-sm font-bold text-loss">
                 {format.signedCurrency(-withdrawal.amountCents)}
               </span>
-              <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} />
+              <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} requestedAt={withdrawal.createdAt} />
               {withdrawal.feeCents > 0 ? (
                 <span className="amount text-xs text-subtle">
                   {text.debited(format.currency(withdrawal.amountCents + withdrawal.feeCents))}
@@ -197,7 +197,7 @@ export async function WithdrawalHistory({
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap">
                   <p className="amount font-semibold text-fg">{format.currency(withdrawal.amountCents)}</p>
-                  <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} />
+                  <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} requestedAt={withdrawal.createdAt} />
                   {withdrawal.feeCents > 0 ? (
                     <p className="amount text-xs text-subtle">
                       {text.debited(format.currency(withdrawal.amountCents + withdrawal.feeCents))}

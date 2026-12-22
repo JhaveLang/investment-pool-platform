@@ -55,12 +55,12 @@ async function ReviewInfo({ reviewedAt, note, receivedOn }: ReviewInfoProps) {
 }
 
 /** Gross amount with the fee-adjusted figure underneath: credited for deposits, debited for withdrawals. */
-async function AmountCell({ amountCents, detail, payout }: { amountCents: number; detail?: string; payout?: { method: string; asset: string | null } }) {
+async function AmountCell({ amountCents, detail, payout }: { amountCents: number; detail?: string; payout?: { method: string; asset: string | null; createdAt: Date } }) {
   const { format } = await getI18n();
   return (
     <TableCell className="text-right whitespace-nowrap">
       <p className="amount font-medium text-fg">{format.currency(amountCents)}</p>
-      {payout ? <CryptoValueLine amountCents={amountCents} method={payout.method} asset={payout.asset} /> : null}
+      {payout ? <CryptoValueLine amountCents={amountCents} method={payout.method} asset={payout.asset} requestedAt={payout.createdAt} /> : null}
       {detail ? <p className="amount text-xs text-subtle">{detail}</p> : null}
     </TableCell>
   );

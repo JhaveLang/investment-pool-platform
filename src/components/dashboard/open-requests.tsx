@@ -80,7 +80,7 @@ async function PendingWithdrawal({ withdrawal }: { withdrawal: RecentWithdrawal 
           <span className="amount text-sm font-bold text-loss">
             {format.signedCurrency(-withdrawal.amountCents)}
           </span>
-          <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} />
+          <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} requestedAt={withdrawal.createdAt} />
         </div>
       </div>
       <div className="mt-3">

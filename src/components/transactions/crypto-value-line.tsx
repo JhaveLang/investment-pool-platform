@@ -1,13 +1,13 @@
 import { CoinLogo, hasCoinLogo } from "@/components/ui/coin-logo";
 import { INTL_LOCALES } from "@/i18n/config";
 import { getI18n } from "@/i18n/server";
-import { coinAmount, coinDigits, coinSymbol, sparklineCoords } from "@/lib/crypto-value";
+import { coinAmount, coinDigits, coinSymbol, sinceRequest, sparklineCoords } from "@/lib/crypto-value";
 import { cn } from "@/lib/cn";
 import { getCryptoMarkets } from "@/server/services/crypto-prices";
 
 const CHART_WIDTH = 76;
 const CHART_HEIGHT = 22;
-/** Below this 7-day move the coin counts as flat (stablecoins) and stays grey. */
+/** Below this move since the request the coin counts as flat (stablecoins) and stays grey. */
 const FLAT = 0.002;
 
 const TREND = {
@@ -16,7 +16,7 @@ const TREND = {
   flat: { line: "text-subtle", pill: "bg-highest text-muted", mark: "●" },
 } as const;
 
-/** The 7-day line with a soft fill under it and a dot on today's price, in the trend's colour. */
+/** The price line since the request with a soft fill under it and a dot on today's price, in the trend's colour. */
 function TrendChart({ prices, trend }: { prices: readonly number[]; trend: keyof typeof TREND }) {
   const coords = sparklineCoords(prices, CHART_WIDTH, CHART_HEIGHT, 3);
   if (coords.length < 2) return null;
@@ -42,11 +42,11 @@ function TrendChart({ prices, trend }: { prices: readonly number[]; trend: keyof
 
 /**
  * Shown under a crypto payout's euro amount: roughly how many coins it is at the current price, with the coin's logo,
- * its 7-day price line and change; the full detail on hover. Renders nothing for bank payouts, unknown coins or
+ * its price line and change since the payout was requested; the full detail on hover. Renders nothing for bank payouts, unknown coins or
  * without a price.
  */
-export async function CryptoValueLine({ amountCents, method, asset, className, wide = false }: {
-  amountCents: number; method: string; asset: string | null; className?: string;
+export async function CryptoValueLine({ amountCents, method, asset, requestedAt, className, wide = false }: {
+  amountCents: number; method: string; asset: string | null; requestedAt: Date; className?: string;
   /** One full-width row (coin on the left, chart and change on the right) instead of a small stacked card. */
   wide?: boolean;
 }) {
@@ -55,7 +55,10 @@ export async function CryptoValueLine({ amountCents, method, asset, className, w
   const markets = await getCryptoMarkets();
   const market = markets?.coins[coin];
   if (!markets || !market) return null;
-  const { price, change7d: change, trend: history } = market;
+  const { price } = market;
+  const since = sinceRequest(market, requestedAt.getTime());
+  const change = since?.change ?? null;
+  const history = since?.prices ?? [];
 
   const { locale, messages, format } = await getI18n();
   const text = messages.cryptoValue;
@@ -68,7 +71,7 @@ export async function CryptoValueLine({ amountCents, method, asset, className, w
     : new Intl.NumberFormat(intlLocale, { style: "percent", maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(Math.abs(change));
   const signedChange = change === null ? null
     : new Intl.NumberFormat(intlLocale, { style: "percent", maximumFractionDigits: 1, minimumFractionDigits: 1, signDisplay: "exceptZero" }).format(change);
-  const title = [text.hint(coins, coin, format.currency(Math.round(price * 100)), format.time(markets.at), market.source), signedChange ? text.range(signedChange) : null]
+  const title = [text.hint(coins, coin, format.currency(Math.round(price * 100)), format.time(markets.at), market.source), signedChange ? text.range(signedChange, format.dateTime(requestedAt)) : null]
     .filter(Boolean).join("\n");
 
   return (
@@ -90,7 +93,7 @@ export async function CryptoValueLine({ amountCents, method, asset, className, w
               <span aria-label={signedChange ?? undefined} className={cn("amount rounded-full px-1.5 py-0.5 text-[11px] font-semibold", TREND[trend].pill)}>
                 <span aria-hidden="true" className="mr-0.5 text-[8px] align-[1px]">{TREND[trend].mark}</span>{changeLabel}
               </span>
-              <span className={cn("text-[10px] text-subtle", !wide && "mt-0.5")}>{text.week}</span>
+              <span className={cn("text-[10px] text-subtle", !wide && "mt-0.5")}>{text.sinceRequest}</span>
             </span>
           ) : null}
         </span>

@@ -1,13 +1,14 @@
 import "server-only";
-import { COINGECKO_IDS, KRAKEN_PAIRS, parseKrakenOhlc, parseMarkets, type CoinMarket, type PricedCoin } from "@/lib/crypto-value";
+import { COINGECKO_IDS, KRAKEN_INTERVAL_MINUTES, KRAKEN_PAIRS, parseKrakenOhlc, parseMarkets, type CoinMarket, type PricedCoin } from "@/lib/crypto-value";
 
 /**
- * Euro prices, 7-day change and 7-day line of the coins investors use. First choice is Kraken (real trades on a
+ * Euro prices and price history of the coins investors use (Kraken: 120 days; CoinGecko backup: 7 days). First choice is Kraken (real trades on a
  * regulated euro market, history in euros, free, no key); any coin Kraken can't give comes from CoinGecko (free, no
  * key). Only the coin names are sent.
  */
 const COINGECKO_URL = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&sparkline=true&price_change_percentage=7d&ids=${Object.values(COINGECKO_IDS).join(",")}`;
-const krakenUrl = (pair: string) => `https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=240&since=${Math.floor(Date.now() / 1000) - 7 * 24 * 3600}`;
+/** Kraken's newest 720 four-hour candles: the last 120 days, enough to price a payout at the moment it was requested. */
+const krakenUrl = (pair: string) => `https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=${KRAKEN_INTERVAL_MINUTES}`;
 const FRESH_MS = 2 * 60_000;
 /** An older answer is still used while both sources are down, but not one older than this. */
 const STALE_MS = 60 * 60_000;

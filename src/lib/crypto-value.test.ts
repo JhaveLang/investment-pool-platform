@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coinAmount, coinDigits, coinSymbol, parseKrakenOhlc, parseMarkets, priceChange, sparklinePoints, thin } from "./crypto-value";
+import { coinAmount, coinDigits, coinSymbol, parseKrakenOhlc, parseMarkets, priceChange, sinceRequest, sparklinePoints, thin, type CoinMarket } from "./crypto-value";
 
 describe("crypto value", () => {
   it("takes the coin from the asset", () => {
@@ -22,34 +22,47 @@ describe("crypto value", () => {
     expect(coinDigits(0.95)).toBe(2);
   });
 
-  it("reads the markets answer", () => {
-    const line = Array.from({ length: 168 }, (_unused, index) => 100 + index);
+  it("reads the markets answer, scaling the dollar line to the euro price", () => {
+    const now = 1_000_000_000_000;
     const markets = parseMarkets([
-      { id: "bitcoin", current_price: 42_000, price_change_percentage_7d_in_currency: -1.5, sparkline_in_7d: { price: line } },
-      { id: "usd-coin", current_price: 0.93, price_change_percentage_7d_in_currency: null, sparkline_in_7d: { price: [] } },
+      { id: "bitcoin", current_price: 42_000, sparkline_in_7d: { price: [50_000, 49_000, 50_000] } },
+      { id: "usd-coin", current_price: 0.93, sparkline_in_7d: { price: [] } },
       { id: "litecoin", current_price: 0 },
       { id: "dogecoin", current_price: 0.1 },
-    ]);
+    ], now);
     expect(Object.keys(markets)).toEqual(["BTC", "USDC"]);
     expect(markets.BTC?.price).toBe(42_000);
-    expect(markets.BTC?.change7d).toBeCloseTo(-0.015);
-    expect(markets.BTC?.trend).toHaveLength(42);
-    expect(markets.BTC?.trend.at(-1)).toBe(267);
-    expect(markets.USDC).toEqual({ source: "CoinGecko", price: 0.93, change7d: null, trend: [] });
+    expect(markets.BTC?.history.map((point) => point.time)).toEqual([now - 7_200_000, now - 3_600_000, now]);
+    expect(markets.BTC?.history.map((point) => Math.round(point.price))).toEqual([42_000, 41_160, 42_000]);
+    expect(markets.USDC).toEqual({ source: "CoinGecko", price: 0.93, history: [] });
     expect(parseMarkets(null)).toEqual({});
   });
 
-  it("reads Kraken's euro candles", () => {
-    const candle = (time: number, open: string, close: string) => [time, open, "0", "0", close, "0", "1.5", 10];
-    const market = parseKrakenOhlc({
-      error: [],
-      result: { XXBTZEUR: [candle(1, "40000.0", "40500.0"), candle(2, "40500.0", "41000.0"), candle(3, "41000.0", "42000.0")], last: 3 },
+  it("reads Kraken's euro candles, each close at the candle's end", () => {
+    const candle = (time: number, close: string) => [time, "0", "0", "0", close, "0", "1.5", 10];
+    const market = parseKrakenOhlc({ error: [], result: { XXBTZEUR: [candle(0, "40000.0"), candle(14_400, "41000.0"), candle(28_800, "42000.0")], last: 28_800 } });
+    expect(market).toEqual({
+      source: "Kraken",
+      price: 42_000,
+      history: [{ time: 14_400_000, price: 40_000 }, { time: 28_800_000, price: 41_000 }, { time: 43_200_000, price: 42_000 }],
     });
-    expect(market).toMatchObject({ source: "Kraken", price: 42_000, trend: [40_500, 41_000, 42_000] });
-    expect(market?.change7d).toBeCloseTo(0.05, 10);
     expect(parseKrakenOhlc({ error: ["EQuery:Unknown asset pair"], result: {} })).toBeNull();
     expect(parseKrakenOhlc({ error: [], result: { last: 3 } })).toBeNull();
     expect(parseKrakenOhlc(null)).toBeNull();
+  });
+
+  it("measures the change since the request", () => {
+    const market: CoinMarket = {
+      source: "Kraken",
+      price: 44_000,
+      history: [{ time: 100, price: 40_000 }, { time: 200, price: 41_000 }, { time: 300, price: 43_000 }, { time: 400, price: 43_500 }],
+    };
+    // Requested at 250: the price then was the close at 200; later closes follow, the open last candle becomes today's price.
+    expect(sinceRequest(market, 250)).toEqual({ prices: [41_000, 43_000, 44_000], change: 44_000 / 41_000 - 1 });
+    // Requested inside the newest candle: from the last close to today's price.
+    expect(sinceRequest(market, 350)).toEqual({ prices: [43_000, 44_000], change: 44_000 / 43_000 - 1 });
+    // Older than the history: unknown.
+    expect(sinceRequest(market, 50)).toBeNull();
   });
 });
 
