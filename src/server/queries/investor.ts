@@ -125,15 +125,14 @@ const RECENT_REQUESTS_LIMIT = 10;
  * started deposit. Only an account with neither gets the welcome popup.
  */
 export async function hasAccountActivity(userId: string): Promise<boolean> {
-  const [row] = await getDb()
-    .select({
-      active: sql<boolean>`exists (select 1 from ${deposits} where ${deposits.accountId} = ${accounts.id})
-        or exists (select 1 from ${ledgerEntries} where ${ledgerEntries.accountId} = ${accounts.id})`,
-    })
-    .from(accounts)
-    .where(eq(accounts.userId, userId))
-    .limit(1);
-  return row?.active ?? false;
+  // Two plain lookups through the account. (A correlated `exists` here was rendered with a bare "id", which inside the
+  // subquery meant the subquery's own table: it failed on ledger_entries and broke the first sign-in.)
+  const db = getDb();
+  const [[deposit], [booking]] = await Promise.all([
+    db.select({ id: deposits.id }).from(deposits).innerJoin(accounts, eq(accounts.id, deposits.accountId)).where(eq(accounts.userId, userId)).limit(1),
+    db.select({ id: ledgerEntries.id }).from(ledgerEntries).innerJoin(accounts, eq(accounts.id, ledgerEntries.accountId)).where(eq(accounts.userId, userId)).limit(1),
+  ]);
+  return Boolean(deposit || booking);
 }
 
 export async function listRecentDeposits(userId: string, limit = RECENT_REQUESTS_LIMIT) {
