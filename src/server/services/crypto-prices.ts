@@ -20,6 +20,15 @@ export type CryptoMarkets = { coins: Partial<Record<PricedCoin, CoinMarket>>; at
 
 let last: { coins: Partial<Record<PricedCoin, CoinMarket>>; at: number } | null = null;
 const failedAt = { kraken: 0, coingecko: 0 };
+/** A source that stays down (e.g. Kraken on a network that blocks exchanges) is reported once, not on every retry. */
+const reported = { kraken: false, coingecko: false };
+
+function sourceDown(source: keyof typeof reported, message: string, reason: unknown) {
+  failedAt[source] = Date.now();
+  if (reported[source]) return;
+  reported[source] = true;
+  console.warn(message, reason instanceof Error ? reason.message : reason);
+}
 let inflight: Promise<void> | null = null;
 
 async function getJson(url: string): Promise<unknown> {
@@ -39,20 +48,19 @@ async function fromKraken(): Promise<Partial<Record<PricedCoin, CoinMarket>>> {
     }),
   );
   const failed = results.find((result) => result.status === "rejected");
-  if (failed) {
-    failedAt.kraken = Date.now();
-    console.warn("[crypto-prices] Kraken unavailable, using the backup:", failed.reason instanceof Error ? failed.reason.message : failed.reason);
-  }
+  if (failed) sourceDown("kraken", "[crypto-prices] Kraken unavailable, using the backup:", failed.reason);
+  else reported.kraken = false;
   return coins;
 }
 
 async function fromCoinGecko(): Promise<Partial<Record<PricedCoin, CoinMarket>>> {
   if (Date.now() - failedAt.coingecko <= RETRY_MS) return {};
   try {
-    return parseMarkets(await getJson(COINGECKO_URL));
+    const coins = parseMarkets(await getJson(COINGECKO_URL));
+    reported.coingecko = false;
+    return coins;
   } catch (error) {
-    failedAt.coingecko = Date.now();
-    console.warn("[crypto-prices] CoinGecko unavailable:", error instanceof Error ? error.message : error);
+    sourceDown("coingecko", "[crypto-prices] CoinGecko unavailable:", error);
     return {};
   }
 }
