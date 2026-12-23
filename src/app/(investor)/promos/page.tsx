@@ -7,7 +7,7 @@ import { paymentLabel } from "@/lib/payment-rails";
 import { getI18n, pageMetadata } from "@/i18n/server";
 import { todayIsoDate } from "@/lib/calendar";
 import { PromoBookingLink } from "@/components/promos/promo-booking-link";
-import { blockedByOpenFixPool, estimatedPromoMaturityOn, getPromoBookingStatus } from "@/lib/promo";
+import { estimatedPromoMaturityOn, fixPoolBookingBlock, getPromoBookingStatus } from "@/lib/promo";
 import { requireInvestor } from "@/server/auth/guards";
 import { getFixPoolWait, listInvestorPromoBookings, listPromoOffers } from "@/server/queries/promos";
 
@@ -23,7 +23,6 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
   const internalWallet = paymentLabel(messages.paymentMethods, "internal");
   const today = todayIsoDate();
   const visibleOffers = offers.filter((offer) => offer.visible);
-  const oneAtATime = blockedByOpenFixPool(today, bookings);
   return <>
     <PageHeader title={text.investorTitle} description={text.investorSubtitle} />
     {wait.waitDays > 0 ? (
@@ -37,6 +36,7 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
       <div className="grid gap-4 lg:grid-cols-2">
         {visibleOffers.map((offer) => {
           const status = getPromoBookingStatus(offer, today);
+          const block = fixPoolBookingBlock(today, offer.id, bookings);
           return <Card key={offer.id} className="overflow-hidden">
             <CardHeader title={offer.name} description={text.displayOnlyNote} icon="percent" action={
               <PromoBookingStatusBadge status={status} />
@@ -51,8 +51,8 @@ export default async function InvestorPromosPage({ searchParams }: PageProps<"/p
                 <div><dt className="label-caps text-subtle">{text.maximum}</dt><dd className="mt-1 font-medium text-fg">{format.currency(offer.maxDepositCents)}</dd></div>
                 <div className="col-span-2 border-t border-line pt-4"><dt className="label-caps text-subtle">{text.totalReturnLabel}</dt><dd className="mt-1 font-display text-2xl font-semibold text-fg">{format.rate(offer.totalReturnBps * 100)}</dd></div>
               </dl>
-              {status === "bookable" && (oneAtATime
-                ? <p role="note" className="mt-5 rounded-lg bg-well px-3.5 py-2.5 text-sm text-muted">{messages.domainErrors.PROMO_ONE_AT_A_TIME}</p>
+              {status === "bookable" && (block
+                ? <p role="note" className="mt-5 rounded-lg bg-well px-3.5 py-2.5 text-sm text-muted">{messages.domainErrors[block]}</p>
                 : <PromoBookingLink promoId={offer.id} />)}
             </CardContent>
           </Card>;

@@ -6,14 +6,21 @@ export const PROMO_CONFIRMATION_DEADLINE_DAYS = 10;
 export const PROMO_PROCESSING_DAYS = 7;
 export const PROMO_START_MAX_DAYS = 92;
 /**
- * From this day an investor holds one Fix-Pool at a time (the owner's rule, 22 December 2026): no new booking while
- * one is requested or running. Until 25 December both open pools could be booked, and those bookings stay as they are.
+ * The owner's rule from 26 December 2026 (23.12.): each Fix-Pool can be booked once per investor, and an investor holds
+ * at most MAX_OPEN_FIX_POOLS requested or running Fix-Pools (Pool 11 booked by 25.12. plus Pool 7). Rejected bookings
+ * don't count. Until 25 December any number could be booked, and those bookings stay as they are.
  */
-export const ONE_FIX_POOL_FROM = "2026-12-26";
+export const FIX_POOL_LIMITS_FROM = "2026-12-26";
+export const MAX_OPEN_FIX_POOLS = 2;
 
-/** Whether the one-Fix-Pool rule stops a new booking: it applies from ONE_FIX_POOL_FROM to requested or running bookings. */
-export function blockedByOpenFixPool(today: string, bookings: readonly { status: string }[]): boolean {
-  return today >= ONE_FIX_POOL_FROM && bookings.some((booking) => booking.status === "pending" || booking.status === "booked");
+export type FixPoolBookingBlock = "PROMO_ALREADY_BOOKED" | "PROMO_MAX_OPEN";
+
+/** Why the Fix-Pool limits stop a new booking of this offer, or null when it may be booked. */
+export function fixPoolBookingBlock(today: string, offerId: string, bookings: readonly { promoOfferId: string; status: string }[]): FixPoolBookingBlock | null {
+  if (today < FIX_POOL_LIMITS_FROM) return null;
+  if (bookings.some((booking) => booking.promoOfferId === offerId && booking.status !== "rejected")) return "PROMO_ALREADY_BOOKED";
+  const open = bookings.filter((booking) => booking.status === "pending" || booking.status === "booked").length;
+  return open >= MAX_OPEN_FIX_POOLS ? "PROMO_MAX_OPEN" : null;
 }
 
 type StandardPoolFunds = {

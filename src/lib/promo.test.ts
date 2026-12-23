@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableForFixedIncomesCents, blockedByOpenFixPool, getPromoBookingStatus, isPromoBookable, maxPromoBookingCents } from "./promo";
+import { availableForFixedIncomesCents, fixPoolBookingBlock, getPromoBookingStatus, isPromoBookable, maxPromoBookingCents } from "./promo";
 
 const pool = { balanceCents: 562_756, lockedCents: 0, reservedCents: 0, pendingPromoCents: 0 };
 
@@ -62,17 +62,24 @@ describe("funds available for Fixed Incomes", () => {
   });
 });
 
-describe("blockedByOpenFixPool", () => {
-  const both = [{ status: "pending" }, { status: "booked" }];
-  it("lets investors book both pools until 25 December", () => {
-    expect(blockedByOpenFixPool("2026-12-25", both)).toBe(false);
+describe("fixPoolBookingBlock", () => {
+  const pool7 = "pool-7";
+  const pool11 = "pool-11";
+  it("lets investors book any pool until 25 December", () => {
+    expect(fixPoolBookingBlock("2026-12-25", pool7, [{ promoOfferId: pool7, status: "booked" }, { promoOfferId: pool11, status: "pending" }])).toBeNull();
   });
-  it("allows one Fix-Pool at a time from 26 December", () => {
-    expect(blockedByOpenFixPool("2026-12-26", [{ status: "pending" }])).toBe(true);
-    expect(blockedByOpenFixPool("2026-12-26", [{ status: "booked" }])).toBe(true);
-    expect(blockedByOpenFixPool("2026-12-26", [])).toBe(false);
+  it("lets a Pool 11 holder add Pool 7 from 26 December", () => {
+    expect(fixPoolBookingBlock("2026-12-26", pool7, [{ promoOfferId: pool11, status: "booked" }])).toBeNull();
+    expect(fixPoolBookingBlock("2026-12-26", pool7, [])).toBeNull();
   });
-  it("lets finished or rejected bookings not count", () => {
-    expect(blockedByOpenFixPool("2027-06-01", [{ status: "matured" }, { status: "rejected" }])).toBe(false);
+  it("allows each pool once per investor", () => {
+    expect(fixPoolBookingBlock("2026-12-26", pool7, [{ promoOfferId: pool7, status: "pending" }])).toBe("PROMO_ALREADY_BOOKED");
+    expect(fixPoolBookingBlock("2027-08-01", pool7, [{ promoOfferId: pool7, status: "matured" }])).toBe("PROMO_ALREADY_BOOKED");
+    expect(fixPoolBookingBlock("2026-12-26", pool7, [{ promoOfferId: pool7, status: "rejected" }])).toBeNull();
+  });
+  it("allows at most 2 open Fix-Pools", () => {
+    const two = [{ promoOfferId: pool11, status: "booked" }, { promoOfferId: pool11, status: "pending" }];
+    expect(fixPoolBookingBlock("2026-12-26", pool7, two)).toBe("PROMO_MAX_OPEN");
+    expect(fixPoolBookingBlock("2026-12-26", pool7, [two[0], { promoOfferId: pool11, status: "matured" }])).toBeNull();
   });
 });
