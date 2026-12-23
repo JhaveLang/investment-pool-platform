@@ -314,6 +314,29 @@ export async function sendPaymentMethodMail(change: {
   await deliver(transport, [address], title, body.join("\n"), `payment-method:${change.kind}`);
 }
 
+/**
+ * The "Passwort vergessen" link, in German like every automated email. Goes only to the address on file for the
+ * account; the link works once, for `minutes` minutes.
+ */
+export async function sendPasswordResetMail(reset: { address: string; fullName: string; investorCode: string | null; link: string; minutes: number }): Promise<void> {
+  const transport = getMailTransport();
+  if (!transport) return;
+  const body = [
+    `Guten Tag ${reset.fullName},`,
+    "",
+    `für Ihr Anlegerkonto${reset.investorCode ? ` (${de.profile.investorCode}: ${reset.investorCode})` : ""} wurde ein neues Passwort angefordert. Über diesen Link legen Sie ein neues Passwort fest:`,
+    "",
+    reset.link,
+    "",
+    `Der Link ist ${reset.minutes} Minuten gültig und kann einmal verwendet werden. Danach melden Sie sich mit Ihrem neuen Passwort an.`,
+    "",
+    "Falls Sie kein neues Passwort angefordert haben, können Sie diese E-Mail ignorieren: Ihr Passwort bleibt unverändert.",
+    "",
+    investorSignoff,
+  ];
+  await deliver(transport, [reset.address], `Neues Passwort für ${de.app.name}`, body.join("\n"), "password-reset");
+}
+
 const DEPOSIT_ACCOUNT_ACTIONS = {
   added: "hinzugefügt", updated: "geändert", activated: "aktiviert", deactivated: "deaktiviert", deleted: "gelöscht",
 } as const;

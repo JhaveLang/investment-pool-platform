@@ -12,6 +12,10 @@ export const rateLimitRules = {
   /** Failed sign-ins per account (email and investor ID count together); a successful sign-in resets it. */
   loginPerAccount: { limit: 5, windowSeconds: 15 * 60 },
   passwordChangePerUser: { limit: 5, windowSeconds: 15 * 60 },
+  /** "Passwort vergessen": links asked for from one address, and for one account (each new link replaces the last). */
+  passwordResetRequestPerIp: { limit: 10, windowSeconds: 60 * 60 },
+  passwordResetRequestPerAccount: { limit: 3, windowSeconds: 60 * 60 },
+  passwordResetPerIp: { limit: 10, windowSeconds: 15 * 60 },
   /** Each payout-method change re-checks the password; room for setting up all 8 methods plus a few mistakes. */
   paymentMethodChangesPerUser: { limit: 10, windowSeconds: 15 * 60 },
   moneyMovementPerUser: { limit: 10, windowSeconds: 60 },

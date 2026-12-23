@@ -104,6 +104,8 @@ export type AuditAction =
   | "payout.plan_skipped"
   | "report.exported"
   | "auth.password_changed"
+  | "auth.password_reset_requested"
+  | "auth.password_reset"
   | "auth.two_factor_enabled"
   | "auth.two_factor_disabled"
   | "auth.two_factor_failed"
@@ -232,6 +234,17 @@ export type EmailTemplate = typeof emailTemplates.$inferSelect;
 
 /** The running number in first passwords (investor ID + 000, 001, 002 …); never reused, even after a rollback. */
 export const accessPasswordNumbers = pgSequence("access_password_numbers", { startWith: 0, minValue: 0, increment: 1 });
+
+/**
+ * A "Passwort vergessen" link (owner's request, 23 December 2026): only the hash of the emailed token is stored. It
+ * works once and for an hour; a new request replaces it, and setting the password deletes all of the user's links.
+ */
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, (table) => [index("password_reset_tokens_user_idx").on(table.userId)]);
 
 /**
  * The second sign-in step for a user with two-factor on: the password was right, the code is still due. Only the hash

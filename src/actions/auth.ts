@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { getI18n } from "@/i18n/server";
-import { errorState, readFormText, validationErrorState, type ActionState } from "@/lib/action-state";
+import { errorState, readFormText, successState, validationErrorState, type ActionState } from "@/lib/action-state";
 import { WELCOME_PATH } from "@/lib/onboarding";
 import { getSchemas } from "@/lib/validation";
 import { rateLimitedState, toErrorState } from "@/server/action-errors";
@@ -15,7 +15,9 @@ import { users } from "@/server/db/schema";
 import { hasAccountActivity } from "@/server/queries/investor";
 import { consumeRateLimits, rateLimitRules, resetRateLimit } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
-import { sendRegistrationMail } from "@/server/request-mail";
+import { sendPasswordResetMail, sendRegistrationMail } from "@/server/request-mail";
+import { PASSWORD_RESET_TTL_MINUTES, requestPasswordReset, resetPasswordWithToken } from "@/server/services/password-reset";
+import { SITE_ORIGIN } from "@/lib/site";
 import { recordAudit } from "@/server/services/audit";
 import { authenticate, createInvestor, loginAccountKey } from "@/server/services/auth";
 import { completeTwoFactorChallenge, startTwoFactorChallenge } from "@/server/services/two-factor";
@@ -144,4 +146,60 @@ export async function logoutAction(): Promise<void> {
   }
   await deleteCurrentSession();
   redirect("/login");
+}
+
+/**
+ * "Passwort vergessen": emails a link to set a new password to the address on file. Answers the same whether or not
+ * the account exists, so the form can't be used to find out who is registered.
+ */
+export async function requestPasswordResetAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
+  const { locale, messages } = await getI18n();
+  const values = { login: readFormText(formData, "login") };
+  const parsed = getSchemas(locale).forgotPasswordSchema.safeParse(values);
+  if (!parsed.success) return validationErrorState(parsed.error, messages.errors.validation, values);
+
+  const ipAddress = await getClientIp();
+  const rateLimit = await consumeRateLimits([
+    { key: `password-reset:ip:${ipAddress ?? "unknown"}`, rule: rateLimitRules.passwordResetRequestPerIp },
+    { key: `password-reset:account:${await loginAccountKey(parsed.data.login)}`, rule: rateLimitRules.passwordResetRequestPerAccount },
+  ]);
+  if (!rateLimit.allowed) return rateLimitedState(rateLimit, messages);
+
+  try {
+    const reset = await requestPasswordReset({ login: parsed.data.login, ipAddress });
+    if (reset) {
+      // The link always points at the live site: never at an address taken from the request, which a sender controls.
+      const link = `${SITE_ORIGIN}/reset-password/${reset.token}`;
+      after(() => sendPasswordResetMail({ ...reset, link, minutes: PASSWORD_RESET_TTL_MINUTES }));
+    }
+  } catch (error) {
+    const failure = toErrorState(error, messages);
+    return failure.status === "error" ? { ...failure, values } : failure;
+  }
+  return successState(messages.auth.resetRequested);
+}
+
+/** Sets the new password through the emailed link, then sends the investor to the sign-in. */
+export async function resetPasswordAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
+  const { locale, messages } = await getI18n();
+  const parsed = getSchemas(locale).resetPasswordSchema.safeParse({
+    newPassword: readFormText(formData, "newPassword"),
+    newPasswordConfirmation: readFormText(formData, "newPasswordConfirmation"),
+  });
+  if (!parsed.success) return validationErrorState(parsed.error, messages.errors.validation, {});
+
+  const ipAddress = await getClientIp();
+  const rateLimit = await consumeRateLimits([{ key: `password-reset:set:ip:${ipAddress ?? "unknown"}`, rule: rateLimitRules.passwordResetPerIp }]);
+  if (!rateLimit.allowed) return rateLimitedState(rateLimit, messages);
+
+  let userId: string | null;
+  try {
+    userId = await resetPasswordWithToken({ token: readFormText(formData, "token"), newPassword: parsed.data.newPassword, ipAddress });
+  } catch (error) {
+    return toErrorState(error, messages);
+  }
+  if (!userId) return errorState(messages.auth.resetLinkInvalid);
+  // Failed sign-ins before the reset no longer hold the investor back.
+  await resetRateLimit(`login:account:user:${userId}`);
+  redirect("/login?reset=1");
 }

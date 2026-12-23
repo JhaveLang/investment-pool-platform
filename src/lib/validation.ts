@@ -267,6 +267,14 @@ function createSchemas(locale: Locale) {
   const confirmationError = { error: text.passwordMismatch, path: ["passwordConfirmation"] };
 
   return {
+    forgotPasswordSchema: z.object({ login: loginIdentifierSchema }),
+    resetPasswordSchema: z
+      .object({ newPassword: newPasswordSchema, newPasswordConfirmation: z.string() })
+      .refine((values) => values.newPassword === values.newPasswordConfirmation, {
+        error: text.passwordMismatch,
+        path: ["newPasswordConfirmation"],
+      }),
+
     loginSchema: z.object({
       login: loginIdentifierSchema,
       password: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
