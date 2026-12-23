@@ -36,6 +36,18 @@ export function RegisterForm({ referralCode }: { referralCode: string }) {
         error={fieldErrors.email}
       />
       <FormField
+        name="phone"
+        type="tel"
+        label={text.phone}
+        autoComplete="tel"
+        inputMode="tel"
+        placeholder="+49 177 1234567"
+        required
+        hint={text.phoneHint}
+        defaultValue={values.phone}
+        error={fieldErrors.phone}
+      />
+      <FormField
         name="referralCode"
         label={text.referralCode}
         autoCapitalize="characters"

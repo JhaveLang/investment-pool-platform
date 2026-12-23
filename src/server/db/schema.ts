@@ -158,6 +158,8 @@ export const users = pgTable(
     investorCode: varchar("investor_code", { length: 20 }).unique("users_investor_code_unique"),
     passwordHash: text("password_hash"),
     fullName: varchar("full_name", { length: 120 }).notNull(),
+    /** With the country code ("+49 177 1234567"), asked at registration since 23.12.2026; older accounts may have none. */
+    phone: varchar("phone", { length: 32 }),
     role: userRoleEnum("role").notNull().default("investor"),
     createdAt: createdAt(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),

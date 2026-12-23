@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizePhone } from "./phone";
 import { BIC_PATTERN } from "./deposit-accounts";
 import type { Locale } from "@/i18n/config";
 import { dictionaries } from "@/i18n/dictionaries";
@@ -63,6 +64,19 @@ function createSchemas(locale: Locale) {
     .min(10, { error: text.passwordTooShort })
     .max(128, { error: text.passwordTooLong });
 
+  const phoneSchema = z.string().trim().min(1, { error: text.required }).max(32, { error: text.invalidPhone })
+    .transform((value, context) => {
+      const phone = normalizePhone(value);
+      if (!phone) context.addIssue({ code: "custom", message: text.invalidPhone });
+      return phone ?? "";
+    });
+  const optionalPhoneSchema = z.string().trim().max(32, { error: text.invalidPhone }).optional()
+    .transform((value, context) => {
+      if (!value) return null;
+      const phone = normalizePhone(value);
+      if (!phone) context.addIssue({ code: "custom", message: text.invalidPhone });
+      return phone;
+    });
   const fullNameSchema = z.string().trim().min(2, { error: text.nameTooShort }).max(120, { error: text.nameTooLong });
 
   /** Investor ID like 01GR01 or INV-0042; lower-case input is accepted and stored upper-case. */
@@ -284,7 +298,7 @@ function createSchemas(locale: Locale) {
       investorCode: optionalInvestorCodeSchema,
       referralCode: optionalInvestorCodeSchema.optional(),
     }).refine(passwordsMatch, confirmationError),
-    registerSchema: investorCredentials.extend({ referralCode: optionalInvestorCodeSchema.optional() }).refine(passwordsMatch, confirmationError),
+    registerSchema: investorCredentials.extend({ phone: phoneSchema, referralCode: optionalInvestorCodeSchema.optional() }).refine(passwordsMatch, confirmationError),
 
     changePasswordSchema: z
       .object({
@@ -311,6 +325,7 @@ function createSchemas(locale: Locale) {
         fullName: fullNameSchema,
         email: optionalEmailSchema,
         sharedEmail: optionalEmailSchema,
+        phone: optionalPhoneSchema,
         investorCode: investorCodeSchema,
       })
       .superRefine((values, context) => {

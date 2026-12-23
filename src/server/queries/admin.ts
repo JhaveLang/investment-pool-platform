@@ -240,6 +240,7 @@ export type InvestorRow = {
   email: string | null;
   /** An address shared with another account: emails go there, sign-in is with the investor ID. */
   sharedEmail: string | null;
+  phone: string | null;
   balanceCents: number;
   createdAt: Date;
   lastLoginAt: Date | null;
@@ -257,6 +258,7 @@ const investorRowColumns = {
   fullName: users.fullName,
   email: users.email,
   sharedEmail: users.sharedEmail,
+  phone: users.phone,
   balanceCents: accounts.balanceCents,
   createdAt: users.createdAt,
   lastLoginAt: users.lastLoginAt,

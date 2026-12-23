@@ -20,17 +20,17 @@ const IDEMPOTENCY_KEY = "3f1b6f0e-8f4f-4a39-9d1c-3c1f6c0b2a11";
 
 describe("public investor registration", () => {
   const { registerSchema } = getSchemas("en");
-  const signup = { fullName: "New Investor", email: "Investor@example.com", password: "StrongPass123", passwordConfirmation: "StrongPass123", referralCode: " 66gl02 " };
+  const signup = { fullName: "New Investor", email: "Investor@example.com", password: "StrongPass123", passwordConfirmation: "StrongPass123", phone: "0049 177 1234567", referralCode: " 66gl02 " };
   it("normalizes the sponsor code and keeps the new investor ID and role server-assigned", () => {
     const result = registerSchema.parse({ ...signup, role: "admin", investorCode: "66GL02", createdByAdminId: "fake" });
-    expect(result).toEqual({ ...signup, email: "investor@example.com", referralCode: "66GL02" });
+    expect(result).toEqual({ ...signup, email: "investor@example.com", phone: "+49 177 1234567", referralCode: "66GL02" });
   });
   it.each([undefined, "", "   "])("accepts registration without a sponsor (%j)", referralCode => {
     const result = registerSchema.parse({ ...signup, referralCode });
     expect(result.referralCode).toBeUndefined();
   });
-  it("rejects a malformed sponsor code or mismatched passwords", () => {
-    for (const entry of [{ referralCode: "12!" }, { passwordConfirmation: "OtherPass123" }]) {
+  it("rejects a malformed sponsor code, mismatched passwords or a missing or national phone number", () => {
+    for (const entry of [{ referralCode: "12!" }, { passwordConfirmation: "OtherPass123" }, { phone: "" }, { phone: undefined }, { phone: "0177 1234567" }]) {
       expect(registerSchema.safeParse({ ...signup, ...entry }).success).toBe(false);
     }
   });

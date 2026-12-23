@@ -15,6 +15,8 @@ type CreateInvestorInput = {
   fullName: string;
   email: string;
   password: string;
+  /** Required at self-registration; the admin may add it later. */
+  phone?: string | null;
   ipAddress: string | null;
   referralCode?: string;
 } & (
@@ -43,7 +45,7 @@ export async function findPendingApplication(tx: DbTransaction, email: string) {
   return application;
 }
 
-type InvestorIdentity = Pick<CreateInvestorInput, "fullName" | "email" | "investorCode">
+type InvestorIdentity = Pick<CreateInvestorInput, "fullName" | "email" | "investorCode" | "phone">
   & { passwordHash: string; referrerAccountId: string | null };
 
 /**
@@ -74,7 +76,7 @@ async function insertInvestor(tx: DbTransaction, input: InvestorIdentity, genera
     let user;
     try {
       [user] = await tx.insert(users)
-        .values({ fullName: input.fullName, email: input.email, passwordHash: input.passwordHash, role: "investor", investorCode })
+        .values({ fullName: input.fullName, email: input.email, phone: input.phone ?? null, passwordHash: input.passwordHash, role: "investor", investorCode })
         .onConflictDoNothing({ target: users.investorCode })
         .returning({ id: users.id, role: users.role });
     } catch (error) {

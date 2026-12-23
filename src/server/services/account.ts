@@ -87,6 +87,7 @@ type UpdateInvestorProfileInput = {
   email: string | null;
   /** An address shared with another account, used for emails only; null when the investor has an own email. */
   sharedEmail: string | null;
+  phone: string | null;
   investorCode: string;
   ipAddress: string | null;
 };
@@ -103,7 +104,7 @@ export async function updateInvestorProfile(input: UpdateInvestorProfileInput): 
     return await getDb().transaction(async (tx) => {
       if (input.email) await lockRegistrationEmail(tx, input.email);
       const [investor] = await tx
-        .select({ fullName: users.fullName, email: users.email, sharedEmail: users.sharedEmail, investorCode: users.investorCode })
+        .select({ fullName: users.fullName, email: users.email, sharedEmail: users.sharedEmail, phone: users.phone, investorCode: users.investorCode })
         .from(users)
         .where(and(eq(users.id, input.userId), eq(users.role, "investor")))
         .for("update")
@@ -112,7 +113,7 @@ export async function updateInvestorProfile(input: UpdateInvestorProfileInput): 
         throw new DomainError("NOT_FOUND");
       }
 
-      const changes: { fullName?: FieldChange; email?: FieldChange; sharedEmail?: FieldChange; investorCode?: FieldChange } = {};
+      const changes: { fullName?: FieldChange; email?: FieldChange; sharedEmail?: FieldChange; phone?: FieldChange; investorCode?: FieldChange } = {};
       if (investor.fullName !== input.fullName) {
         changes.fullName = { from: investor.fullName, to: input.fullName };
       }
@@ -123,16 +124,19 @@ export async function updateInvestorProfile(input: UpdateInvestorProfileInput): 
       if (investor.sharedEmail !== input.sharedEmail) {
         changes.sharedEmail = { from: investor.sharedEmail, to: input.sharedEmail };
       }
+      if (investor.phone !== input.phone) {
+        changes.phone = { from: investor.phone, to: input.phone };
+      }
       if (investor.investorCode !== input.investorCode) {
         changes.investorCode = { from: investor.investorCode, to: input.investorCode };
       }
-      if (!changes.fullName && !changes.email && !changes.sharedEmail && !changes.investorCode) {
+      if (!changes.fullName && !changes.email && !changes.sharedEmail && !changes.phone && !changes.investorCode) {
         return "unchanged";
       }
 
       await tx
         .update(users)
-        .set({ fullName: input.fullName, email: input.email, sharedEmail: input.sharedEmail, investorCode: input.investorCode })
+        .set({ fullName: input.fullName, email: input.email, sharedEmail: input.sharedEmail, phone: input.phone, investorCode: input.investorCode })
         .where(eq(users.id, input.userId));
       await recordAudit(tx, {
         actorUserId: input.adminId,

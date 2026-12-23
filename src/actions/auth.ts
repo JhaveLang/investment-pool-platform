@@ -100,6 +100,7 @@ export async function registerAction(_previousState: ActionState, formData: Form
   const values = {
     fullName: readFormText(formData, "fullName"),
     email: readFormText(formData, "email"),
+    phone: readFormText(formData, "phone"),
     referralCode: readFormText(formData, "referralCode"),
   };
   const parsed = getSchemas(locale).registerSchema.safeParse({

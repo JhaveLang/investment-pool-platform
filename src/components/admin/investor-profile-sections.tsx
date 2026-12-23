@@ -55,6 +55,7 @@ export async function InvestorProfileSections({ investor, showReferral = true }:
               fullName={investor.fullName}
               email={investor.email}
               sharedEmail={investor.sharedEmail}
+              phone={investor.phone}
               investorCode={investor.investorCode}
             />
           </CardContent>

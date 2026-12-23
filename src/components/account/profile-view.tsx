@@ -33,6 +33,7 @@ export async function ProfileView({ profile }: { profile: Profile }) {
             <DetailRow label={text.email}>
               {profile.email ?? (profile.sharedEmail ? text.sharedEmail(profile.sharedEmail) : "—")}
             </DetailRow>
+            {isInvestor && <DetailRow label={text.phone}>{profile.phone ?? messages.common.emptyValue}</DetailRow>}
             <DetailRow label={text.memberSince}>{format.date(profile.createdAt)}</DetailRow>
             {isInvestor && profile.investorCode && (
               <DetailRow label={messages.auth.shareReferral}><ReferralLink code={profile.investorCode} /></DetailRow>
