@@ -177,6 +177,9 @@ export type WithdrawalReviewRow = {
   accountHolder: string | null;
   walletAddress: string | null;
   accountNumber: string | null;
+  /** The bank holder's address (bank payouts requested since 23.12.2026). */
+  holderStreet: string | null;
+  holderCity: string | null;
   status: WithdrawalStatus;
   investorName: string;
   investorCode: string | null;
@@ -210,6 +213,8 @@ export async function listWithdrawalsForReview(
         accountNumber: withdrawals.accountNumber,
         bic: withdrawals.bic,
         bankName: withdrawals.bankName,
+        holderStreet: withdrawals.holderStreet,
+        holderCity: withdrawals.holderCity,
         memo: withdrawals.memo,
         status: withdrawals.status,
         investorName: users.fullName,

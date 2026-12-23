@@ -7,7 +7,7 @@ import { getDb, type DbExecutor, type DbTransaction } from "@/server/db/client";
 import { accounts, paymentMethods, payoutPlans, users } from "@/server/db/schema";
 import { recordAudit } from "./audit";
 import { lockAccountForUser } from "./ledger";
-import { destinationColumns, destinationFromColumns, type PayoutDestination } from "@/lib/payout-destination";
+import { bankAddressMissing, destinationColumns, destinationFromColumns, type PayoutDestination } from "@/lib/payout-destination";
 
 export type SavedPaymentMethod = typeof paymentMethods.$inferSelect;
 
@@ -82,22 +82,43 @@ export async function removePaymentMethod(input: { userId: string; currentPasswo
   });
 }
 
+/** What a saved method still lacks before it can be paid out to: the holder's name, and for a bank account the address. */
+export function missingPayoutDetails(method: Pick<SavedPaymentMethod, "method" | "accountHolder" | "holderStreet" | "holderCity">) {
+  return { holder: !method.accountHolder, address: bankAddressMissing(method) };
+}
+
 /**
- * The investor adds the holder's name to a saved method that has none (saved before names were required, 18.12.2026).
- * A monthly instruction to the same account or address gets the name too. A name already there is not changed here.
+ * The investor completes a saved method: the holder's name (saved before names were required, 18.12.2026) and/or, for
+ * a bank account, the holder's address (asked since 23.12.2026). Only what is missing is set, and it must all be given;
+ * nothing already there changes. A monthly instruction to the same account or address gets it too.
  */
-export async function addPaymentMethodHolder(input: { userId: string; id: string; accountHolder: string; ipAddress: string | null }): Promise<void> {
+export async function completePaymentMethod(input: {
+  userId: string; id: string; accountHolder: string | null; address: { holderStreet: string; holderCity: string } | null; ipAddress: string | null;
+}): Promise<void> {
   await getDb().transaction(async (tx) => {
     const account = await lockAccountForUser(tx, input.userId);
     const method = await findPaymentMethodForUser(input.userId, input.id, tx);
-    if (!method || method.accountId !== account.id || method.accountHolder) throw new DomainError("NOT_FOUND");
-    await tx.update(paymentMethods).set({ accountHolder: input.accountHolder }).where(eq(paymentMethods.id, method.id));
-    const plans = await tx.select().from(payoutPlans).where(eq(payoutPlans.accountId, account.id));
-    for (const plan of plans.filter(row => !row.accountHolder && usesMethod(row, method))) {
-      await tx.update(payoutPlans).set({ accountHolder: input.accountHolder }).where(eq(payoutPlans.id, plan.id));
+    if (!method || method.accountId !== account.id) throw new DomainError("NOT_FOUND");
+    const missing = missingPayoutDetails(method);
+    if ((!missing.holder && !missing.address) || (missing.holder && !input.accountHolder) || (missing.address && !input.address)) {
+      throw new DomainError("NOT_FOUND");
     }
-    await recordAudit(tx, { actorUserId: input.userId, action: "payment_method.holder_added", entityType: "account", entityId: account.id,
-      metadata: { ...auditMetadata(method), accountHolder: input.accountHolder }, ipAddress: input.ipAddress });
+    const holder = missing.holder ? { accountHolder: input.accountHolder } : {};
+    const address = missing.address && input.address ? { holderStreet: input.address.holderStreet, holderCity: input.address.holderCity } : {};
+    await tx.update(paymentMethods).set({ ...holder, ...address }).where(eq(paymentMethods.id, method.id));
+    const plans = await tx.select().from(payoutPlans).where(eq(payoutPlans.accountId, account.id));
+    for (const plan of plans.filter(row => usesMethod(row, method))) {
+      const planChanges = { ...(plan.accountHolder ? {} : holder), ...(bankAddressMissing(plan) ? address : {}) };
+      if (Object.keys(planChanges).length) await tx.update(payoutPlans).set(planChanges).where(eq(payoutPlans.id, plan.id));
+    }
+    if (missing.holder) {
+      await recordAudit(tx, { actorUserId: input.userId, action: "payment_method.holder_added", entityType: "account", entityId: account.id,
+        metadata: { ...auditMetadata(method), accountHolder: input.accountHolder }, ipAddress: input.ipAddress });
+    }
+    if (missing.address && input.address) {
+      await recordAudit(tx, { actorUserId: input.userId, action: "payment_method.address_added", entityType: "account", entityId: account.id,
+        metadata: { ...auditMetadata(method), ...input.address }, ipAddress: input.ipAddress });
+    }
   });
 }
 

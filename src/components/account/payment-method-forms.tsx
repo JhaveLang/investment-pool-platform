@@ -4,7 +4,7 @@ import { useActionState, useEffect, useMemo, useState } from "react";
 import { withSuccessToast } from "@/components/ui/action-state-alert";
 import { Popup } from "@/components/ui/popup";
 import { Icon } from "@/components/ui/icon";
-import { addPaymentMethodAction, addPaymentMethodHolderAction, removePaymentMethodAction } from "@/actions/payment-methods";
+import { addPaymentMethodAction, completePaymentMethodAction, removePaymentMethodAction } from "@/actions/payment-methods";
 import { CoinField } from "@/components/transactions/coin-field";
 import { ActionStateAlert } from "@/components/ui/alert";
 import { buttonStyles } from "@/components/ui/button";
@@ -79,6 +79,10 @@ export function AddPaymentMethodForm({ sepaFull, walletFull, onSaved }: { sepaFu
                 defaultValue={values.bankName} error={fieldErrors.bankName} />
             </>
           )}
+          <FormField key="holder-street" name="holderStreet" label={text.holderStreet} autoComplete="address-line1" required maxLength={120}
+            hint={text.addressHint} defaultValue={values.holderStreet} error={fieldErrors.holderStreet} />
+          <FormField key="holder-city" name="holderCity" label={text.holderCity} autoComplete="off" required maxLength={120}
+            placeholder="10115 Berlin" defaultValue={values.holderCity} error={fieldErrors.holderCity} />
         </>
       ) : (
         <>
@@ -131,20 +135,39 @@ export function RemovePaymentMethodForm({ id, label }: { id: string; label: stri
   );
 }
 
-/** For a saved method without the holder's name: a note and the name field, saved in place (no remove and re-add). */
-export function AddHolderForm({ id }: { id: string }) {
+/** What a saved method still lacks: the holder's name, and for a bank account the holder's address. */
+export type MissingDetails = { holder: boolean; address: boolean };
+
+/** The fields for whatever is missing; shared by the profile form and the window on the payout page. */
+export function MissingDetailsFields({ id, missing, values, errors, autoFocus = false }: {
+  id: string; missing: MissingDetails; values: Partial<Record<string, string>>; errors: Partial<Record<string, string>>; autoFocus?: boolean;
+}) {
   const text = useMessages().savedMethods;
-  const holderAction = useMemo(() => withSuccessToast(addPaymentMethodHolderAction.bind(null, id)), [id]);
-  const [state, formAction] = useActionState(holderAction, idleActionState);
-  const fieldErrors = fieldErrorsOf(state);
-  const submitted = submittedValuesOf(state);
+  return <>
+    {missing.holder ? (
+      <FormField name="accountHolder" id={`field-accountHolder-${id}`} label={text.holderLabel} hint={text.fullNameHint}
+        maxLength={120} autoComplete="name" required autoFocus={autoFocus} defaultValue={values.accountHolder} error={errors.accountHolder} />
+    ) : null}
+    {missing.address ? <>
+      <FormField name="holderStreet" id={`field-holderStreet-${id}`} label={text.holderStreet} hint={text.addressHint} maxLength={120}
+        autoComplete="address-line1" required autoFocus={autoFocus && !missing.holder} defaultValue={values.holderStreet} error={errors.holderStreet} />
+      <FormField name="holderCity" id={`field-holderCity-${id}`} label={text.holderCity} placeholder="10115 Berlin" maxLength={120}
+        autoComplete="off" required defaultValue={values.holderCity} error={errors.holderCity} />
+    </> : null}
+  </>;
+}
+
+/** For a saved method without the holder's name or (bank) address: a note and the fields, saved in place (no remove and re-add). */
+export function CompleteMethodForm({ id, missing }: { id: string; missing: MissingDetails }) {
+  const text = useMessages().savedMethods;
+  const action = useMemo(() => withSuccessToast(completePaymentMethodAction.bind(null, id)), [id]);
+  const [state, formAction] = useActionState(action, idleActionState);
   return (
     <form action={formAction} noValidate className="w-full space-y-3 rounded-lg bg-well p-3">
-      <p className="text-sm font-semibold text-fg">{text.holderMissing}</p>
+      <p className="text-sm font-semibold text-fg">{missing.holder ? text.holderMissing : text.addressMissing}</p>
       <ActionStateAlert state={state} />
-      <FormField name="accountHolder" id={`field-accountHolder-${id}`} label={text.holderLabel} hint={text.fullNameHint}
-        maxLength={120} autoComplete="name" required defaultValue={submitted.accountHolder} error={fieldErrors.accountHolder} />
-      <SubmitButton size="sm" pendingLabel={text.holderSaving}>{text.holderSave}</SubmitButton>
+      <MissingDetailsFields id={id} missing={missing} values={submittedValuesOf(state)} errors={fieldErrorsOf(state)} />
+      <SubmitButton size="sm" pendingLabel={text.holderSaving}>{missing.address ? text.detailsSave : text.holderSave}</SubmitButton>
     </form>
   );
 }

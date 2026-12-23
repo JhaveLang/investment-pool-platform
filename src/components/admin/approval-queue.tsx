@@ -220,6 +220,10 @@ async function WithdrawalCard({ withdrawal, popIndex }: { withdrawal: Withdrawal
         <CryptoValueLine amountCents={withdrawal.amountCents} method={withdrawal.method} asset={withdrawal.asset} requestedAt={withdrawal.createdAt} wide />
         <HolderName label={messages.admin.review.recipient} name={withdrawal.accountHolder} missing={messages.admin.review.recipientMissing}
           hasDestination={Boolean(withdrawal.iban || withdrawal.accountNumber || withdrawal.walletAddress)} />
+        {withdrawal.method === "bank_transfer" && (withdrawal.iban || withdrawal.accountNumber) ? (
+          <HolderName label={messages.admin.review.recipientAddress} missing={messages.admin.review.recipientAddressMissing}
+            name={withdrawal.holderStreet && withdrawal.holderCity ? `${withdrawal.holderStreet}, ${withdrawal.holderCity}` : null} />
+        ) : null}
         <p className="reference break-all text-xs text-subtle">{formatPayoutDestination(withdrawal)}</p>
       </div>
       <ReviewActions

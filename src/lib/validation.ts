@@ -178,6 +178,23 @@ function createSchemas(locale: Locale) {
     return { ...rest, accountHolder, ...destination };
   }
 
+  /** The holder's address for bank payouts: street with house number, and postal code with city (owner, 23.12.2026). */
+  const holderStreetSchema = z.string().trim().max(120, { error: text.addressTooLong })
+    .refine((value) => value.length >= 3 && /\p{L}/u.test(value) && /\d/.test(value), { error: text.streetInvalid });
+  const holderCitySchema = z.string().trim().max(120, { error: text.addressTooLong })
+    .refine((value) => value.length >= 3 && /\p{L}/u.test(value), { error: text.cityInvalid });
+  const holderAddressFields = { holderStreet: z.string().optional(), holderCity: z.string().optional() };
+
+  /** Checks and trims the address; both lines are required. */
+  function holderAddress<T extends { holderStreet?: string | null; holderCity?: string | null }>(value: T, context: z.RefinementCtx) {
+    const street = holderStreetSchema.safeParse(value.holderStreet ?? "");
+    const city = holderCitySchema.safeParse(value.holderCity ?? "");
+    if (!street.success) context.addIssue({ code: "custom", path: ["holderStreet"], message: street.error.issues[0].message });
+    if (!city.success) context.addIssue({ code: "custom", path: ["holderCity"], message: city.error.issues[0].message });
+    if (!street.success || !city.success) return z.NEVER;
+    return { ...value, holderStreet: street.data, holderCity: city.data };
+  }
+
   function bankDestination(iban: string | undefined, accountNumber: string | undefined, bic: string | undefined, name: string, context: z.RefinementCtx) {
     if (iban?.trim()) {
       const parsedIban = ibanSchema.safeParse(iban);
@@ -439,6 +456,7 @@ function createSchemas(locale: Locale) {
       })),
 
     /** The pool page; withdrawals can't be blocked through their limits (see `src/lib/pool-settings.ts`). */
+    paymentMethodAddressSchema: z.object(holderAddressFields).transform((value, context) => holderAddress(value, context)),
     paymentMethodHolderSchema: z.object({
       accountHolder: z.string().trim().min(1, { error: text.required }).max(120, { error: text.nameTooLong })
         .refine(isFullName, { error: text.fullNameRequired }),
@@ -516,6 +534,7 @@ function createSchemas(locale: Locale) {
         z.object({
           method: z.literal("bank_transfer"),
           ...bankFields,
+          ...holderAddressFields,
           currentPassword: z.string().min(1, { error: text.required }).max(128, { error: text.passwordTooLong }),
         }),
         z.object({
@@ -529,7 +548,9 @@ function createSchemas(locale: Locale) {
       ],
       { error: text.invalidPaymentMethod },
     ).transform((value, context) => (value.method === "bank_transfer" ? bankAccount(value, context) : walletAccount(value, context)))
-      .transform((value, context) => requireFullHolder(value, context)),
+      .transform((value, context) => requireFullHolder(value, context))
+      // A new bank payout account needs the holder's address, which the bank for payouts up to 800 € asks for.
+      .transform((value, context) => (value.method === "bank_transfer" ? holderAddress(value, context) : value)),
 
     /** Bank payouts need an IBAN, crypto and exchange payouts a wallet address. */
     withdrawalSchema: z.discriminatedUnion(
@@ -539,6 +560,9 @@ function createSchemas(locale: Locale) {
           method: z.literal("bank_transfer"),
           amount: amountSchema,
           ...bankFields,
+          // Copied from the saved method (the action checks it is there before).
+          holderStreet: z.string().optional().transform((value) => value?.trim() || null),
+          holderCity: z.string().optional().transform((value) => value?.trim() || null),
           idempotencyKey: idempotencyKeySchema,
         }),
         z.object({

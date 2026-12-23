@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { destinationFromColumns } from "@/lib/payout-destination";
+import { bankAddressMissing, destinationFromColumns } from "@/lib/payout-destination";
 import { after } from "next/server";
 import { getI18n, type I18n } from "@/i18n/server";
 import { errorState, readFormText, successState, validationErrorState, type ActionState } from "@/lib/action-state";
@@ -154,6 +154,11 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
     const missing = messages.savedMethods.holderMissingPayout;
     return errorState(missing, { fieldErrors: { paymentMethodId: missing }, values: { amount: amountText, paymentMethodId: saved.id } });
   }
+  // The bank for payouts up to 800 € needs the holder's address (owner, 23.12.2026); older bank accounts get it first.
+  if (bankAddressMissing(saved)) {
+    const missing = messages.savedMethods.addressMissingPayout;
+    return errorState(missing, { fieldErrors: { paymentMethodId: missing }, values: { amount: amountText, paymentMethodId: saved.id } });
+  }
   const values = {
     amount: amountText,
     paymentMethodId: saved.id,
@@ -165,6 +170,8 @@ export async function withdrawalAction(_previousState: ActionState, formData: Fo
     accountNumber: saved.accountNumber ?? "",
     bic: saved.bic ?? "",
     bankName: saved.bankName ?? "",
+    holderStreet: saved.holderStreet ?? "",
+    holderCity: saved.holderCity ?? "",
     memo: saved.memo ?? "",
   };
   const parsed = getSchemas(locale).withdrawalSchema.safeParse({

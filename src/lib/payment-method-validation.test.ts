@@ -5,9 +5,10 @@ const { paymentMethodSchema } = getSchemas("de");
 
 describe("paymentMethodSchema", () => {
   it("accepts a SEPA account and normalises the IBAN", () => {
-    const parsed = paymentMethodSchema.parse({ method: "bank_transfer", accountHolder: " Sven K. ", iban: "de89 3704 0044 0532 0130 00", currentPassword: "secret" });
+    const parsed = paymentMethodSchema.parse({ method: "bank_transfer", accountHolder: " Sven K. ", iban: "de89 3704 0044 0532 0130 00", holderStreet: " Hauptstraße 5 ", holderCity: "10115 Berlin", currentPassword: "secret" });
     expect(parsed).toEqual({
-      method: "bank_transfer", accountHolder: "Sven K.", iban: "DE89370400440532013000", accountNumber: null, bic: null, bankName: null, currentPassword: "secret",
+      method: "bank_transfer", accountHolder: "Sven K.", iban: "DE89370400440532013000", accountNumber: null, bic: null, bankName: null,
+      holderStreet: "Hauptstraße 5", holderCity: "10115 Berlin", currentPassword: "secret",
     });
   });
 
@@ -30,10 +31,12 @@ describe("paymentMethodSchema", () => {
 
   it("accepts an international account with account number, BIC and bank name", () => {
     const parsed = paymentMethodSchema.parse({
-      method: "bank_transfer", accountHolder: "Lee Sample", accountNumber: " 1234-5678 9 ", bic: "bofaus3nxxx", bankName: " Bank of America ", currentPassword: "x",
+      method: "bank_transfer", accountHolder: "Lee Sample", accountNumber: " 1234-5678 9 ", bic: "bofaus3nxxx", bankName: " Bank of America ",
+      holderStreet: "100 Main Street", holderCity: "Boston MA 02110", currentPassword: "x",
     });
     expect(parsed).toEqual({
-      method: "bank_transfer", accountHolder: "Lee Sample", iban: null, accountNumber: "123456789", bic: "BOFAUS3NXXX", bankName: "Bank of America", currentPassword: "x",
+      method: "bank_transfer", accountHolder: "Lee Sample", iban: null, accountNumber: "123456789", bic: "BOFAUS3NXXX", bankName: "Bank of America",
+      holderStreet: "100 Main Street", holderCity: "Boston MA 02110", currentPassword: "x",
     });
   });
 
@@ -49,9 +52,20 @@ describe("paymentMethodSchema", () => {
     expect(paymentMethodSchema.safeParse(wallet).success).toBe(false);
     expect(paymentMethodSchema.safeParse({ ...wallet, accountHolder: "Max" }).success).toBe(false);
     expect(paymentMethodSchema.safeParse({ ...wallet, accountHolder: "Max Muster" }).success).toBe(true);
-    const bank = { method: "bank_transfer", iban: "DE89370400440532013000", currentPassword: "x" };
+    const bank = { method: "bank_transfer", iban: "DE89370400440532013000", holderStreet: "Hauptstraße 5", holderCity: "10115 Berlin", currentPassword: "x" };
     expect(paymentMethodSchema.safeParse({ ...bank, accountHolder: "Max" }).success).toBe(false);
     expect(paymentMethodSchema.safeParse({ ...bank, accountHolder: "Max Muster" }).success).toBe(true);
+  });
+
+  it("requires the holder's address for a new bank account: street with house number, postal code and city", () => {
+    const bank = { method: "bank_transfer", accountHolder: "Max Muster", iban: "DE89370400440532013000", currentPassword: "x" };
+    const fieldsOf = (result: ReturnType<typeof paymentMethodSchema.safeParse>) => result.success ? [] : result.error.issues.map(issue => issue.path[0]);
+    expect(fieldsOf(paymentMethodSchema.safeParse(bank))).toEqual(["holderStreet", "holderCity"]);
+    expect(fieldsOf(paymentMethodSchema.safeParse({ ...bank, holderStreet: "Hauptstraße", holderCity: "10115 Berlin" }))).toEqual(["holderStreet"]);
+    expect(fieldsOf(paymentMethodSchema.safeParse({ ...bank, holderStreet: "Hauptstraße 5", holderCity: "12" }))).toEqual(["holderCity"]);
+    expect(paymentMethodSchema.safeParse({ ...bank, holderStreet: "Hauptstraße 5", holderCity: "10115 Berlin" }).success).toBe(true);
+    const wallet = { method: "crypto", accountHolder: "Max Muster", asset: "BTC", walletAddress: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh", currentPassword: "x" };
+    expect(paymentMethodSchema.safeParse(wallet).success).toBe(true);
   });
 
   it("keeps an optional memo or tag for a wallet and limits its length", () => {

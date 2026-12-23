@@ -414,6 +414,13 @@
       "when": 1798039889291,
       "tag": "0058_investor_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798041906237,
+      "tag": "0059_bank_holder_address",
+      "breakpoints": true
     }
   ]
 }

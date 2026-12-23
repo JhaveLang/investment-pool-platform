@@ -1,20 +1,22 @@
 "use client";
 
-import { useActionState, useEffect, useId, useMemo, useRef } from "react";
+import { useActionState, useEffect, useId, useMemo, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { addPaymentMethodHolderAction } from "@/actions/payment-methods";
+import { completePaymentMethodAction } from "@/actions/payment-methods";
+import { MissingDetailsFields, type MissingDetails } from "@/components/account/payment-method-forms";
 import { withSuccessToast } from "@/components/ui/action-state-alert";
 import { ActionStateAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useMessages } from "@/i18n/client";
 import { fieldErrorsOf, idleActionState, submittedValuesOf } from "@/lib/action-state";
 
+const subscribeNever = () => () => {};
+
 type HolderNameDialogProps = {
   /** The saved method without a name; null keeps the window closed. */
-  method: { id: string; label: string; destination: string } | null;
+  method: { id: string; label: string; destination: string; missing: MissingDetails } | null;
   onClose: () => void;
 };
 
@@ -36,7 +38,10 @@ export function HolderNameDialog({ method, onClose }: HolderNameDialogProps) {
     if (!method && dialog.open) dialog.close();
   }, [method]);
 
-  if (typeof document === "undefined") return null;
+  // Only in the browser, after hydration: the server has no page body to put the window into, and a different first
+  // render on the client would make React throw the page's HTML away (hydration error #418).
+  const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
+  if (!mounted) return null;
   return createPortal(
     <dialog
       ref={ref}
@@ -50,14 +55,14 @@ export function HolderNameDialog({ method, onClose }: HolderNameDialogProps) {
           <span aria-hidden className="grid size-12 place-items-center rounded-full bg-accent-400/10 text-accent-400">
             <Icon name="pencil" className="size-6" />
           </span>
-          <h2 id={titleId} className="mt-4 font-display text-xl font-semibold tracking-tight">{text.holderDialogTitle}</h2>
-          <p id={bodyId} className="mt-1.5 text-sm leading-relaxed text-muted">{text.holderDialogText}</p>
+          <h2 id={titleId} className="mt-4 font-display text-xl font-semibold tracking-tight">{method.missing.holder ? text.holderDialogTitle : text.addressDialogTitle}</h2>
+          <p id={bodyId} className="mt-1.5 text-sm leading-relaxed text-muted">{method.missing.holder ? text.holderDialogText : text.addressDialogText}</p>
           <div className="mt-4 rounded-lg bg-well px-3.5 py-2.5 text-sm">
             <p className="font-semibold text-fg">{method.label}</p>
             <p className="break-all text-muted">{method.destination}</p>
           </div>
           {/* A fresh form per method, so a name typed for one doesn't carry over to the next. */}
-          <HolderNameForm key={method.id} id={method.id} onSaved={() => ref.current?.close()} />
+          <HolderNameForm key={method.id} id={method.id} missing={method.missing} onSaved={() => ref.current?.close()} />
         </>
       ) : null}
     </dialog>,
@@ -65,9 +70,9 @@ export function HolderNameDialog({ method, onClose }: HolderNameDialogProps) {
   );
 }
 
-function HolderNameForm({ id, onSaved }: { id: string; onSaved: () => void }) {
+function HolderNameForm({ id, missing, onSaved }: { id: string; missing: MissingDetails; onSaved: () => void }) {
   const text = useMessages().savedMethods;
-  const action = useMemo(() => withSuccessToast(addPaymentMethodHolderAction.bind(null, id)), [id]);
+  const action = useMemo(() => withSuccessToast(completePaymentMethodAction.bind(null, id)), [id]);
   const [state, formAction] = useActionState(action, idleActionState);
   const fieldErrors = fieldErrorsOf(state);
   const submitted = submittedValuesOf(state);
@@ -79,10 +84,9 @@ function HolderNameForm({ id, onSaved }: { id: string; onSaved: () => void }) {
   return (
     <form action={formAction} noValidate className="mt-4 space-y-4">
       <ActionStateAlert state={state} />
-      <FormField name="accountHolder" id={`field-holder-dialog-${id}`} label={text.holderLabel} hint={text.fullNameHint}
-        maxLength={120} autoComplete="name" required autoFocus defaultValue={submitted.accountHolder} error={fieldErrors.accountHolder} />
+      <MissingDetailsFields id={`dialog-${id}`} missing={missing} values={submitted} errors={fieldErrors} autoFocus />
       <div className="flex flex-col gap-2 sm:flex-row-reverse">
-        <SubmitButton className="sm:flex-1" pendingLabel={text.holderSaving}>{text.holderSave}</SubmitButton>
+        <SubmitButton className="sm:flex-1" pendingLabel={text.holderSaving}>{missing.address ? text.detailsSave : text.holderSave}</SubmitButton>
         <Button variant="ghost" onClick={(event) => event.currentTarget.closest("dialog")?.close()}>{text.holderLater}</Button>
       </div>
     </form>

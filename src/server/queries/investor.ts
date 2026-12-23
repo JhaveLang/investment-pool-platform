@@ -179,6 +179,8 @@ export async function listRecentWithdrawals(userId: string, limit = RECENT_REQUE
       accountNumber: withdrawals.accountNumber,
       bic: withdrawals.bic,
       bankName: withdrawals.bankName,
+      holderStreet: withdrawals.holderStreet,
+      holderCity: withdrawals.holderCity,
       memo: withdrawals.memo,
       status: withdrawals.status,
       reviewNote: withdrawals.reviewNote,

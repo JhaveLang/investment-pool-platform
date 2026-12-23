@@ -94,6 +94,7 @@ export type AuditAction =
   | "payment_method.added"
   | "payment_method.removed"
   | "payment_method.holder_added"
+  | "payment_method.address_added"
   | "opening_balance.booked"
   | "fix_pool_maturity.booked"
   | "pool.receiving_updated"
@@ -586,6 +587,10 @@ export const withdrawals = pgTable(
     accountNumber: varchar("account_number", { length: 34 }),
     bic: varchar("bic", { length: 11 }),
     bankName: varchar("bank_name", { length: 120 }),
+    /** The bank holder's address, which the bank for payouts up to 800 € needs (owner, 23.12.2026). Bank payouts only. */
+    holderStreet: varchar("holder_street", { length: 120 }),
+    /** Postal code and city of the holder, e.g. "10115 Berlin". */
+    holderCity: varchar("holder_city", { length: 120 }),
     /** Memo, tag or destination tag some networks and exchanges need besides the address. */
     memo: varchar("memo", { length: 64 }),
     status: withdrawalStatusEnum("status").notNull().default("pending"),
@@ -703,6 +708,10 @@ export const payoutPlans = pgTable("payout_plans", {
   accountNumber: varchar("account_number", { length: 34 }),
   bic: varchar("bic", { length: 11 }),
   bankName: varchar("bank_name", { length: 120 }),
+  /** The bank holder's address, which the bank for payouts up to 800 € needs (owner, 23.12.2026). Bank payouts only. */
+  holderStreet: varchar("holder_street", { length: 120 }),
+  /** Postal code and city of the holder, e.g. "10115 Berlin". */
+  holderCity: varchar("holder_city", { length: 120 }),
   /** Memo, tag or destination tag some networks and exchanges need besides the address. */
   memo: varchar("memo", { length: 64 }),
   startsOn: date("starts_on", { mode: "string" }).notNull(),
@@ -730,6 +739,10 @@ export const paymentMethods = pgTable("payment_methods", {
   accountNumber: varchar("account_number", { length: 34 }),
   bic: varchar("bic", { length: 11 }),
   bankName: varchar("bank_name", { length: 120 }),
+  /** The bank holder's address, which the bank for payouts up to 800 € needs (owner, 23.12.2026). Bank payouts only. */
+  holderStreet: varchar("holder_street", { length: 120 }),
+  /** Postal code and city of the holder, e.g. "10115 Berlin". */
+  holderCity: varchar("holder_city", { length: 120 }),
   /** Memo, tag or destination tag some networks and exchanges need besides the address. */
   memo: varchar("memo", { length: 64 }),
   createdAt: createdAt(),

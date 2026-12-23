@@ -3,7 +3,7 @@ import { destinationColumns, destinationFromColumns, sameDestination } from "./p
 import { formatPayoutDestination } from "./iban";
 import { maskedDestination } from "./saved-payment-methods";
 
-const international = { method: "bank_transfer" as const, accountHolder: "Lee Sample", iban: null, accountNumber: "123456789", bic: "BOFAUS3NXXX", bankName: "Bank of America" };
+const international = { method: "bank_transfer" as const, accountHolder: "Lee Sample", iban: null, accountNumber: "123456789", bic: "BOFAUS3NXXX", bankName: "Bank of America", holderStreet: null, holderCity: null };
 const wallet = { method: "exchange" as const, accountHolder: "Lee Sample", asset: "USDT BEP20", walletAddress: "0x52908400098527886E0F7030069857D2E4169EE7", memo: "104467" };
 
 describe("payout destinations", () => {

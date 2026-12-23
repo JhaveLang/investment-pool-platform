@@ -36,6 +36,8 @@ type DestinationText = {
   accountNumber?: string | null;
   bic?: string | null;
   bankName?: string | null;
+  holderStreet?: string | null;
+  holderCity?: string | null;
   memo?: string | null;
 };
 
@@ -44,9 +46,11 @@ type DestinationText = {
  * BIC and bank for an international account; otherwise the holder and the wallet address as entered, with its memo or tag.
  */
 export function formatPayoutDestination(destination: DestinationText): string {
-  if (destination.iban) return [destination.accountHolder, formatIban(destination.iban), destination.bic ? `BIC ${destination.bic}` : null].filter(Boolean).join(" · ");
+  // A bank payout names the holder with their address (street, then postal code and city), when it is on file.
+  const holder = [destination.accountHolder, destination.holderStreet, destination.holderCity].filter(Boolean).join(", ") || null;
+  if (destination.iban) return [holder, formatIban(destination.iban), destination.bic ? `BIC ${destination.bic}` : null].filter(Boolean).join(" · ");
   if (destination.accountNumber) {
-    return [destination.accountHolder, `Konto ${destination.accountNumber}`, destination.bic ? `BIC ${destination.bic}` : null, destination.bankName]
+    return [holder, `Konto ${destination.accountNumber}`, destination.bic ? `BIC ${destination.bic}` : null, destination.bankName]
       .filter(Boolean).join(" · ");
   }
   // A payout recorded by the admin after paying it by hand stores no destination.

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getI18n } from "@/i18n/server";
-import { errorState, readFormText, successState, validationErrorState, type ActionState } from "@/lib/action-state";
+import { errorState, fieldErrorsOf, readFormText, successState, validationErrorState, type ActionState } from "@/lib/action-state";
 import { DomainError } from "@/lib/errors";
 import { maskedDestination } from "@/lib/saved-payment-methods";
 import { getSchemas } from "@/lib/validation";
@@ -13,7 +13,7 @@ import type { SessionUser } from "@/server/auth/session";
 import { consumeRateLimits, rateLimitRules } from "@/server/rate-limit";
 import { getClientIp } from "@/server/request";
 import { sendPaymentMethodMail } from "@/server/request-mail";
-import { addPaymentMethod, addPaymentMethodHolder, removePaymentMethod, type PaymentMethodChange } from "@/server/services/payment-methods";
+import { addPaymentMethod, completePaymentMethod, findPaymentMethodForUser, missingPayoutDetails, removePaymentMethod, type PaymentMethodChange } from "@/server/services/payment-methods";
 
 /** Limits password guessing through these forms (each change re-checks the current password). */
 async function paymentMethodRateLimit(userId: string) {
@@ -47,6 +47,8 @@ export async function addPaymentMethodAction(_previousState: ActionState, formDa
     accountNumber: readFormText(formData, "accountNumber"),
     bic: readFormText(formData, "bic"),
     bankName: readFormText(formData, "bankName"),
+    holderStreet: readFormText(formData, "holderStreet"),
+    holderCity: readFormText(formData, "holderCity"),
     memo: readFormText(formData, "memo"),
   };
   const parsed = getSchemas(locale).paymentMethodSchema.safeParse({ ...values, currentPassword: readFormText(formData, "currentPassword") });
@@ -64,7 +66,7 @@ export async function addPaymentMethodAction(_previousState: ActionState, formDa
       userId: user.id,
       currentPassword: data.currentPassword,
       method: data.method === "bank_transfer"
-        ? { method: data.method, accountHolder: data.accountHolder, iban: data.iban, accountNumber: data.accountNumber, bic: data.bic, bankName: data.bankName }
+        ? { method: data.method, accountHolder: data.accountHolder, iban: data.iban, accountNumber: data.accountNumber, bic: data.bic, bankName: data.bankName, holderStreet: data.holderStreet, holderCity: data.holderCity }
         : { method: data.method, accountHolder: data.accountHolder, asset: data.asset, walletAddress: data.walletAddress, memo: data.memo },
       ipAddress: await getClientIp(),
     });
@@ -105,25 +107,46 @@ export async function removePaymentMethodAction(id: string, _previousState: Acti
   return successState(messages.savedMethods.removed);
 }
 
-/** Investor adds the holder's name to a saved method that has none; nothing else about the method changes. */
-export async function addPaymentMethodHolderAction(id: string, _previousState: ActionState, formData: FormData): Promise<ActionState> {
+/**
+ * Investor completes a saved method: the holder's name and/or (bank accounts) the holder's address, whichever is
+ * missing; nothing else about the method changes.
+ */
+export async function completePaymentMethodAction(id: string, _previousState: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireInvestor();
   const { locale, messages } = await getI18n();
-  const values = { accountHolder: readFormText(formData, "accountHolder") };
-  const parsed = getSchemas(locale).paymentMethodHolderSchema.safeParse(values);
-  if (!parsed.success) {
-    return validationErrorState(parsed.error, messages.errors.validation, values);
+  const saved = await findPaymentMethodForUser(user.id, id);
+  if (!saved) return errorState(messages.domainErrors.NOT_FOUND);
+  const missing = missingPayoutDetails(saved);
+  const values = {
+    accountHolder: readFormText(formData, "accountHolder"),
+    holderStreet: readFormText(formData, "holderStreet"),
+    holderCity: readFormText(formData, "holderCity"),
+  };
+  const schemas = getSchemas(locale);
+  const holder = missing.holder ? schemas.paymentMethodHolderSchema.safeParse({ accountHolder: values.accountHolder }) : null;
+  const address = missing.address ? schemas.paymentMethodAddressSchema.safeParse({ holderStreet: values.holderStreet, holderCity: values.holderCity }) : null;
+  if (holder?.success === false || address?.success === false) {
+    const fieldErrors = {
+      ...(holder?.success === false ? fieldErrorsOf(validationErrorState(holder.error, "", values)) : {}),
+      ...(address?.success === false ? fieldErrorsOf(validationErrorState(address.error, "", values)) : {}),
+    };
+    return errorState(messages.errors.validation, { fieldErrors, values });
   }
   const rateLimit = await paymentMethodRateLimit(user.id);
   if (!rateLimit.allowed) {
     return rateLimitedState(rateLimit, messages);
   }
   try {
-    await addPaymentMethodHolder({ userId: user.id, id, accountHolder: parsed.data.accountHolder, ipAddress: await getClientIp() });
+    await completePaymentMethod({
+      userId: user.id, id,
+      accountHolder: holder?.success ? holder.data.accountHolder : null,
+      address: address?.success ? { holderStreet: address.data.holderStreet, holderCity: address.data.holderCity } : null,
+      ipAddress: await getClientIp(),
+    });
   } catch (error) {
     const failure = toErrorState(error, messages);
     return failure.status === "error" ? { ...failure, values } : failure;
   }
   refreshPaymentPages();
-  return successState(messages.savedMethods.holderSaved);
+  return successState(missing.address ? messages.savedMethods.detailsSaved : messages.savedMethods.holderSaved);
 }

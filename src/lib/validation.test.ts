@@ -102,6 +102,8 @@ describe("withdrawalSchema", () => {
       accountNumber: null,
       bic: null,
       bankName: null,
+      holderStreet: null,
+      holderCity: null,
       idempotencyKey: IDEMPOTENCY_KEY,
     });
   });

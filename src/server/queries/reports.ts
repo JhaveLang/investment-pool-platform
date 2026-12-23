@@ -78,6 +78,8 @@ export async function loadWithdrawalExportRows(range: DateRange) {
       accountNumber: withdrawals.accountNumber,
       bic: withdrawals.bic,
       bankName: withdrawals.bankName,
+      holderStreet: withdrawals.holderStreet,
+      holderCity: withdrawals.holderCity,
       memo: withdrawals.memo,
       status: withdrawals.status,
       reviewedAt: withdrawals.reviewedAt,

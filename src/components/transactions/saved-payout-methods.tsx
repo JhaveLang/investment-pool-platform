@@ -10,6 +10,7 @@ import type { FieldErrors } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
 import type { PaymentMethod } from "@/lib/fees";
 import { formatPayoutDestination } from "@/lib/iban";
+import { bankAddressMissing } from "@/lib/payout-destination";
 import { payoutLabel } from "@/lib/payment-rails";
 import { maskAccountNumber, maskIban, maskWalletAddress } from "@/lib/saved-payment-methods";
 import type { SavedPaymentMethod } from "@/server/services/payment-methods";
@@ -28,6 +29,11 @@ type Props = {
   errors: FieldErrors;
 };
 
+/** A method saved before the holder's name, or (bank) their address, was asked lacks it; the payout needs it first. */
+function needsDetails(method: SavedPaymentMethod) {
+  return !method.accountHolder || bankAddressMissing(method);
+}
+
 /** Payouts go only to a saved method: pick one (submitted as `paymentMethodId`), then confirm the destination. */
 export function SavedPayoutMethods({ methods, value, onChange, describe, payout, errors }: Props) {
   const messages = useMessages();
@@ -37,12 +43,12 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
   const [askNameFor, setAskNameFor] = useState<string | null>(null);
   const choose = (id: string) => {
     onChange(id);
-    if (methods.some(method => method.id === id && !method.accountHolder)) setAskNameFor(id);
+    if (methods.some(method => method.id === id && needsDetails(method))) setAskNameFor(id);
   };
   // A payout refused for the missing name opens the window too, once per refusal.
   const [dismissedErrors, setDismissedErrors] = useState<FieldErrors | null>(null);
-  const refusedForName = errors.paymentMethodId && selected && !selected.accountHolder && dismissedErrors !== errors ? selected.id : null;
-  const askedMethod = methods.find(method => method.id === (askNameFor ?? refusedForName) && !method.accountHolder);
+  const refusedForName = errors.paymentMethodId && selected && needsDetails(selected) && dismissedErrors !== errors ? selected.id : null;
+  const askedMethod = methods.find(method => method.id === (askNameFor ?? refusedForName) && needsDetails(method));
   const closeNameWindow = () => { setAskNameFor(null); setDismissedErrors(errors); };
 
   if (methods.length === 0) {
@@ -83,13 +89,13 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
                   <span className={cn("block truncate text-xs", !isSelected && "text-subtle")}>{shortDestinationOf(method)}</span>
                   <span className={cn("block text-xs", !isSelected && "text-subtle")}>{describe(method.method)}</span>
                 </span>
-                {method.accountHolder ? null : (
+                {needsDetails(method) ? (
                   <button type="button" onClick={(event) => { event.preventDefault(); choose(method.id); }}
                     className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset",
                       isSelected ? "bg-white/15 text-accent-ink ring-white/30 hover:bg-white/25" : "bg-warn/10 text-warn ring-warn/30 hover:bg-warn/20")}>
-                    {text.holderAddShort}
+                    {method.accountHolder ? text.addressAddShort : text.holderAddShort}
                   </button>
-                )}
+                ) : null}
               </label>
             );
           })}
@@ -98,7 +104,10 @@ export function SavedPayoutMethods({ methods, value, onChange, describe, payout,
         <Link href="/profile#payment-methods" className="mt-2 inline-block text-sm text-accent-400 underline">{text.manage}</Link>
       </fieldset>
       <HolderNameDialog
-        method={askedMethod ? { id: askedMethod.id, label: payoutLabel(messages.paymentMethods, text.internationalBank, askedMethod), destination: destinationOf(askedMethod) } : null}
+        method={askedMethod ? {
+          id: askedMethod.id, label: payoutLabel(messages.paymentMethods, text.internationalBank, askedMethod), destination: destinationOf(askedMethod),
+          missing: { holder: !askedMethod.accountHolder, address: bankAddressMissing(askedMethod) },
+        } : null}
         onClose={closeNameWindow}
       />
       {selected && payout ? (

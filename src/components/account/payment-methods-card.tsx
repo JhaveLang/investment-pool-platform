@@ -5,8 +5,8 @@ import { formatPayoutDestination } from "@/lib/iban";
 import { payoutLabel } from "@/lib/payment-rails";
 import { PAYMENT_METHOD_LIMITS, paymentMethodKind } from "@/lib/saved-payment-methods";
 import { listPayoutPlans } from "@/server/queries/investor-options";
-import { listPaymentMethods, usesMethod, type SavedPaymentMethod } from "@/server/services/payment-methods";
-import { AddHolderForm, AddPaymentMethodButton, AddPaymentMethodForm, RemovePaymentMethodForm } from "./payment-method-forms";
+import { listPaymentMethods, missingPayoutDetails, usesMethod, type SavedPaymentMethod } from "@/server/services/payment-methods";
+import { CompleteMethodForm, AddPaymentMethodButton, AddPaymentMethodForm, RemovePaymentMethodForm } from "./payment-method-forms";
 
 /** One saved method as a line: route and coin, then holder and IBAN or the full address. */
 export function SavedMethodLine({ method, names, internationalName }: { method: SavedPaymentMethod; names: Record<"bank_transfer" | "crypto" | "exchange" | "internal", string>; internationalName: string }) {
@@ -38,16 +38,16 @@ export async function PaymentMethodsCard({ accountId }: { accountId: string }) {
         <p className="label-caps text-subtle">{text.count(sepa, wallets)}</p>
         {methods.length === 0 ? <p className="text-sm text-muted">{text.empty}</p> : (
           <ul className="divide-y divide-line rounded-lg ring-1 ring-line">
-            {methods.map(method => (
+            {methods.map(method => { const missing = missingPayoutDetails(method); return (
               <li key={method.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
                 <SavedMethodLine method={method} names={messages.paymentMethods} internationalName={text.internationalBank} />
                 <div className="flex flex-wrap items-center gap-2">
                   {plans.some(plan => usesMethod(plan, method)) ? <Badge>{text.inPlan}</Badge> : null}
                   <RemovePaymentMethodForm id={method.id} label={payoutLabel(messages.paymentMethods, text.internationalBank, method)} />
                 </div>
-                {!method.accountHolder ? <AddHolderForm id={method.id} /> : null}
+                {missing.holder || missing.address ? <CompleteMethodForm id={method.id} missing={missing} /> : null}
               </li>
-            ))}
+            ); })}
           </ul>
         )}
         {sepaFull && walletFull ? <AddPaymentMethodForm sepaFull walletFull /> : null}
