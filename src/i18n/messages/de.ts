@@ -204,7 +204,7 @@ export const de = {
     loginLink: "Zur Anmeldung",
     referralCode: "ID des werbenden Anlegers (optional)",
     phone: "Rufnummer mit Landesvorwahl",
-    phoneHint: "Unbedingt erforderlich, zum Beispiel +49 177 1234567. So erreichen wir Sie, falls eine E-Mail nicht zugestellt werden kann.",
+    phoneHint: "Rufnummer ist erforderlich.",
     shareReferral: "Ihr Empfehlungslink",
     copyReferral: "Empfehlungslink kopieren",
     copied: "Kopiert",

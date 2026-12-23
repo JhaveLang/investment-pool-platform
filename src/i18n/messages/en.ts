@@ -194,7 +194,7 @@ export const en: Messages = {
     hasAccount: "Already registered?",
     loginLink: "Go to sign in",
     phone: "Phone number with country code",
-    phoneHint: "Required, for example +49 177 1234567. So we can reach you if an email cannot be delivered.",
+    phoneHint: "Phone is required.",
     referralCode: "Referring investor’s ID (optional)",
     shareReferral: "Your referral link",
     copyReferral: "Copy referral link",
