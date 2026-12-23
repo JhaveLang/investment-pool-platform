@@ -29,7 +29,7 @@ function dailyLimit(): number {
   return Number.isInteger(configured) && configured > 0 ? configured : INVITATION_DAILY_LIMIT;
 }
 
-export type InvitationErrorCode = "NO_KEY" | "NO_MAIL" | "TEST_MODE" | "DAILY_LIMIT" | "NOT_FOUND" | "NO_EMAIL" | "NO_TEMPLATE";
+export type InvitationErrorCode = "NO_KEY" | "NO_MAIL" | "TEST_MODE" | "DAILY_LIMIT" | "NOT_FOUND" | "NO_EMAIL" | "NO_TEMPLATE" | "OWN_PASSWORD";
 
 export class InvitationError extends Error {
   constructor(readonly code: InvitationErrorCode) {
@@ -42,7 +42,8 @@ const activeInvestor = and(eq(users.role, "investor"), isNotNull(users.investorC
 /** …who haven't signed in yet: their first password can be created and sent. */
 const awaitingAccess = and(activeInvestor, isNull(users.lastLoginAt));
 
-export type InvitationStatus = "signed_in" | "no_credentials" | "no_email" | "error" | "sent" | "ready";
+/** `own_password`: the investor chose a password (at registration) that isn't stored readably yet; it is never replaced. */
+export type InvitationStatus = "signed_in" | "own_password" | "no_credentials" | "no_email" | "error" | "sent" | "ready";
 
 export type InvitationRow = {
   userId: string;
@@ -59,9 +60,13 @@ export type InvitationRow = {
   lastLoginAt: Date | null;
 };
 
-function statusOf(row: { lastLoginAt: Date | null; hasInvitation: boolean; hasStarter: boolean; email: string | null; sentAt: Date | null; lastError: string | null }): InvitationStatus {
+/**
+ * A stored (visible) password counts however it was made: here, or set by an admin on the investor's page. A password
+ * that isn't stored readably is the investor's own, so it is "own_password", not missing.
+ */
+function statusOf(row: { lastLoginAt: Date | null; hasPassword: boolean; hasStarter: boolean; email: string | null; sentAt: Date | null; lastError: string | null }): InvitationStatus {
   if (row.lastLoginAt) return "signed_in";
-  if (!row.hasInvitation || !row.hasStarter) return "no_credentials";
+  if (!row.hasStarter) return row.hasPassword ? "own_password" : "no_credentials";
   if (row.sentAt) return "sent";
   if (!row.email) return "no_email";
   return row.lastError ? "error" : "ready";
@@ -71,7 +76,7 @@ async function loadRows() {
   return getDb()
     .select({
       userId: users.id, investorCode: users.investorCode, fullName: users.fullName, email: contactEmail, lastLoginAt: users.lastLoginAt,
-      passwordHash: users.passwordHash, hasInvitation: sql<boolean>`${investorInvitations.userId} is not null`,
+      passwordHash: users.passwordHash,
       shared: sql<boolean>`${users.email} is null and ${users.sharedEmail} is not null`,
       ciphertext: investorStarters.ciphertext, sentAt: investorInvitations.sentAt, lastError: investorInvitations.lastError,
       attempts: sql<number>`coalesce(${investorInvitations.attempts}, 0)`.mapWith(Number),
@@ -104,9 +109,9 @@ export async function getInvitationOverview(): Promise<InvitationOverview> {
   const [loaded, today] = await Promise.all([loadRows(), sentToday(getDb())]);
   const rows = loaded.map((row) => ({
     userId: row.userId, investorCode: row.investorCode ?? "", fullName: row.fullName, email: row.email, shared: row.shared, sentAt: row.sentAt, lastError: row.lastError, attempts: row.attempts, lastLoginAt: row.lastLoginAt,
-    status: statusOf({ ...row, hasStarter: row.ciphertext !== null && row.passwordHash !== null }),
+    status: statusOf({ ...row, hasPassword: row.passwordHash !== null, hasStarter: row.ciphertext !== null && row.passwordHash !== null }),
   }));
-  const counts = { signed_in: 0, no_credentials: 0, no_email: 0, error: 0, sent: 0, ready: 0 };
+  const counts = { signed_in: 0, own_password: 0, no_credentials: 0, no_email: 0, error: 0, sent: 0, ready: 0 };
   for (const row of rows) counts[row.status] += 1;
   const keys = starterKeys();
   return {
@@ -188,12 +193,13 @@ type Actor = { adminId: string; ipAddress: string | null };
 
 
 /**
- * Creates random first passwords for the next group of investors who have none from this step yet and haven't signed
- * in. Replaces any older, never used password. Returns how many were created and how many are still missing.
+ * Creates random first passwords for the next group of investors who have no password at all and haven't signed in.
+ * An existing password (the investor's own, or one an admin set) is never replaced. Returns how many were created and
+ * how many are still missing.
  */
 export async function createMissingCredentials({ adminId, ipAddress }: Actor): Promise<{ created: number; remaining: number }> {
   assertKey();
-  const missing = and(awaitingAccess, isNull(investorInvitations.userId));
+  const missing = and(awaitingAccess, isNull(users.passwordHash), isNull(investorInvitations.userId));
   const candidates = await getDb()
     .select({ id: users.id, investorCode: users.investorCode })
     .from(users)
@@ -208,7 +214,7 @@ export async function createMissingCredentials({ adminId, ipAddress }: Actor): P
       const [claimed] = await tx.insert(investorInvitations).values({ userId: investor.id })
         .onConflictDoNothing().returning({ userId: investorInvitations.userId });
       if (!claimed) continue; // Another run took this investor first.
-      const [still] = await tx.select({ id: users.id }).from(users).where(and(eq(users.id, investor.id), awaitingAccess)).for("update");
+      const [still] = await tx.select({ id: users.id }).from(users).where(and(eq(users.id, investor.id), awaitingAccess, isNull(users.passwordHash))).for("update");
       if (!still) {
         await tx.delete(investorInvitations).where(eq(investorInvitations.userId, investor.id));
         continue;
@@ -344,7 +350,7 @@ export async function sendNextInvitations(actor: Actor): Promise<SendResult> {
   return { sent, failed: claimed.length - sent, sentToday: await sentToday(getDb()), dailyLimit: dailyLimit(), remaining: await remainingToSend() };
 }
 
-/** Sends (or sends again) one investor's email, creating a first password if there is none. Counts towards today's limit. */
+/** Sends (or sends again) one investor's email, creating a first password only if there is none. Counts towards today's limit. */
 export async function sendInvitationTo(actor: Actor & { userId: string }): Promise<void> {
   const setup = mailSetup();
   const template = await templateToSend();
@@ -358,6 +364,8 @@ export async function sendInvitationTo(actor: Actor & { userId: string }): Promi
   if (!row) throw new InvitationError("NOT_FOUND");
   if (!row.email) throw new InvitationError("NO_EMAIL");
   const readable = row.ciphertext && row.passwordHash && readStarter({ userId: row.userId, passwordHash: row.passwordHash }, row.ciphertext);
+  // Never replace a password the investor uses: only someone without any password gets a new one here.
+  if (!readable && row.passwordHash) throw new InvitationError("OWN_PASSWORD");
   if (!readable) {
     await renewCredentials(actor);
     [row] = await load();
@@ -409,7 +417,7 @@ export async function exportInvitationCsv(actor: Actor, labels: Record<Invitatio
       { header: labels.headers[1], value: (row) => row.fullName },
       { header: labels.headers[2], value: (row) => row.email },
       { header: labels.headers[3], value: (row) => (row.ciphertext && row.passwordHash ? readStarter({ userId: row.userId, passwordHash: row.passwordHash }, row.ciphertext) : null) },
-      { header: labels.headers[4], value: (row) => labels[statusOf({ ...row, hasStarter: row.ciphertext !== null && row.passwordHash !== null })] },
+      { header: labels.headers[4], value: (row) => labels[statusOf({ ...row, hasPassword: row.passwordHash !== null, hasStarter: row.ciphertext !== null && row.passwordHash !== null })] },
       { header: labels.headers[5], value: (row) => (row.sentAt ? labels.formatDate(row.sentAt) : null) },
     ],
     rows,

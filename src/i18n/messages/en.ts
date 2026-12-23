@@ -1806,6 +1806,7 @@ export const en: Messages = {
     columnAction: "Action",
     status: {
       signed_in: "Signed in",
+      own_password: "Own password",
       no_credentials: "No password yet",
       no_email: "No email",
       error: "Error",
@@ -1821,6 +1822,7 @@ export const en: Messages = {
     sentOne: (name: string) => `Email sent to ${name}.`,
     testMode: (address: string) => `Test mode: every email goes to ${address} instead of the investor.`,
     errors: {
+      OWN_PASSWORD: "This investor has their own password. It is not replaced and becomes visible after their next sign-in.",
       NO_KEY: "The key for storing the passwords securely is missing (INVESTOR_STARTER_KEY).",
       NO_MAIL: "Email sending isn't set up (SMTP).",
       TEST_MODE: "Test mode without a test address: set INVITATION_REDIRECT_TO, so no email reaches real investors.",

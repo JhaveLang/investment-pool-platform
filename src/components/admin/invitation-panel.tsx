@@ -49,6 +49,7 @@ type InvitationPanelProps = {
 
 const STATUS_TONES: Record<InvitationStatus, BadgeTone> = {
   signed_in: "success",
+  own_password: "neutral",
   sent: "info",
   ready: "neutral",
   no_credentials: "warning",
@@ -335,7 +336,7 @@ export function InvitationPanel({ rows, counts, canSend, canCreate, template }: 
                   {row.status === "error" && row.lastError ? <span className="mt-1 block text-xs text-loss">{row.lastError}</span> : null}
                 </TableCell>
                 <TableCell className="text-right">
-                  {row.email ? (
+                  {row.email && row.status !== "own_password" ? (
                     <Button
                       size="sm"
                       variant="secondary"
