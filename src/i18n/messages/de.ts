@@ -1837,7 +1837,6 @@ export const de = {
     columnAction: "Aktion",
     status: {
       signed_in: "Angemeldet",
-      own_password: "Eigenes Passwort",
       no_credentials: "Noch kein Passwort",
       no_email: "Keine E-Mail",
       error: "Fehler",
@@ -1853,7 +1852,7 @@ export const de = {
     sentOne: (name: string) => `E-Mail an ${name} gesendet.`,
     testMode: (address: string) => `Testbetrieb: Jede E-Mail geht an ${address} statt an den Anleger.`,
     errors: {
-      OWN_PASSWORD: "Dieser Anleger hat ein eigenes Passwort. Es wird nicht ersetzt und ist nach seiner nächsten Anmeldung sichtbar.",
+      NO_PASSWORD: "Für diesen Anleger ist noch kein Passwort gespeichert.",
       NO_KEY: "Der Schlüssel zum sicheren Speichern der Passwörter fehlt (INVESTOR_STARTER_KEY).",
       NO_MAIL: "Der E-Mail-Versand ist nicht eingerichtet (SMTP).",
       TEST_MODE: "Testbetrieb ohne Testadresse: Bitte INVITATION_REDIRECT_TO setzen. So geht keine E-Mail an echte Anleger.",

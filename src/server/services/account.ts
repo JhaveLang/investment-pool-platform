@@ -276,13 +276,7 @@ export async function setInvestorPassword(input: SetInvestorPasswordInput) {
       metadata: { investorName: investor.fullName, investorCode: investor.investorCode },
       ipAddress: input.ipAddress,
     });
-    const stored = await saveStarter(tx, input.userId, passwordHash, input.newPassword);
-    // On the Online-Zugang sending list, so the email with this password can be sent (again).
-    await tx.insert(investorInvitations).values({ userId: input.userId }).onConflictDoUpdate({
-      target: investorInvitations.userId,
-      set: { credentialsCreatedAt: sql`now()`, sentAt: null, sentTo: null, sendingAt: null, lastError: null },
-    });
-    return stored;
+    return saveStarter(tx, input.userId, passwordHash, input.newPassword);
   });
 }
 
