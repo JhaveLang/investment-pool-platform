@@ -1,12 +1,12 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, sql } from "drizzle-orm";
 import { accountsFor, preferredAccounts } from "@/lib/deposit-accounts";
-import { todayIsoDate, type IsoDate } from "@/lib/calendar";
+import { monthOf, todayIsoDate, type IsoDate } from "@/lib/calendar";
 import { DomainError } from "@/lib/errors";
 import { depositFeeCents, type PaymentMethod } from "@/lib/fees";
 import { formatIsoDate } from "@/lib/format";
 import { getDb, type DbTransaction } from "@/server/db/client";
-import { accounts, depositAccounts, deposits, type Deposit, type DepositStatus } from "@/server/db/schema";
+import { accounts, depositAccounts, deposits, returnPeriods, users, type Deposit, type DepositStatus } from "@/server/db/schema";
 import { loadActivePromoStandardReserveCents, loadReservedPayoutCents, loadReservedPromoBookingCents } from "@/server/queries/accrual";
 import { getPoolSettings } from "@/server/queries/pool-settings";
 import { assertPrincipalRoom, isExistingInvestor } from "./payment-limits";
@@ -291,4 +291,91 @@ async function finalizePendingDeposit(
     throw new DomainError("ALREADY_PROCESSED");
   }
   return deposit;
+}
+
+/**
+ * The admin records a deposit that arrived without a request from the investor, e.g. crypto sent straight to the pool
+ * (owner's request, 23.12.2026). It is booked like a confirmed deposit: received on the given day and credited, the
+ * payment method's fee as its own entry. The day may lie before today, but not before the investor's registration nor
+ * in a month whose returns are already booked (those would miss it). The pool's limits apply as for any deposit.
+ * Returns the activity-log id of the confirmation, which the investor is notified about.
+ */
+export async function recordDepositByAdmin(input: {
+  adminId: string;
+  userId: string;
+  amountCents: number;
+  method: PaymentMethod;
+  asset?: string | null;
+  depositAccountId?: string | null;
+  receivedOn: IsoDate;
+  note?: string | null;
+  idempotencyKey: string;
+  ipAddress: string | null;
+}): Promise<number> {
+  return getDb().transaction(async (tx) => {
+    const [investor] = await tx
+      .select({ createdAt: users.createdAt })
+      .from(users)
+      .where(and(eq(users.id, input.userId), eq(users.role, "investor"), isNull(users.deactivatedAt)))
+      .limit(1);
+    if (!investor) throw new DomainError("NOT_FOUND");
+    const account = await lockAccountForUser(tx, input.userId);
+    const [existing] = await tx.select({ id: deposits.id }).from(deposits)
+      .where(and(eq(deposits.accountId, account.id), eq(deposits.idempotencyKey, input.idempotencyKey)));
+    if (existing) throw new DomainError("ALREADY_PROCESSED");
+
+    if (input.receivedOn < formatIsoDate(investor.createdAt) || input.receivedOn > todayIsoDate()) throw new DomainError("RECEIPT_DATE_RANGE");
+    const [booked] = await tx.select({ id: returnPeriods.id }).from(returnPeriods)
+      .where(gte(returnPeriods.periodStart, `${monthOf(input.receivedOn)}-01`)).limit(1);
+    if (booked) throw new DomainError("RECEIPT_MONTH_BOOKED");
+
+    const settings = await getPoolSettings(tx);
+    if (input.amountCents < settings.depositMinCents || input.amountCents > settings.depositMaxCents) throw new DomainError("POOL_LIMIT");
+    const asset = input.method === "bank_transfer" ? null : (input.asset ?? null);
+    if (input.method !== "bank_transfer" && !DEPOSIT_COINS.some((coin) => coin === asset)) throw new DomainError("ASSET_REQUIRED");
+    const target = await resolveDepositAccount(tx, input.method, asset, input.depositAccountId ?? null, input.amountCents);
+    const fee = depositFeeCents(input.amountCents, input.method);
+    await assertPrincipalRoom(tx, account.id, input.amountCents - fee);
+
+    const now = new Date();
+    const [deposit] = await tx
+      .insert(deposits)
+      .values({
+        accountId: account.id,
+        amountCents: input.amountCents,
+        method: input.method,
+        feeCents: fee,
+        asset,
+        depositAccountId: target?.id ?? null,
+        idempotencyKey: input.idempotencyKey,
+        reference: generateReference("EZ"),
+        status: "reconciled",
+        receivedOn: input.receivedOn,
+        creditedAt: now,
+        reviewedAt: now,
+        reviewedByUserId: input.adminId,
+        reviewNote: input.note ?? null,
+      })
+      .returning();
+    await postLedgerEntry(tx, { accountId: account.id, entryType: "deposit", amountCents: deposit.amountCents, depositId: deposit.id, createdByUserId: input.adminId });
+    if (fee > 0) {
+      await postLedgerEntry(tx, { accountId: account.id, entryType: "deposit_fee", amountCents: -fee, depositId: deposit.id, createdByUserId: input.adminId });
+    }
+    await recordAudit(tx, {
+      actorUserId: input.adminId,
+      action: "deposit.created",
+      entityType: "deposit",
+      entityId: deposit.id,
+      metadata: { amountCents: deposit.amountCents, method: deposit.method, asset, feeCents: fee, reference: deposit.reference, depositAccountId: deposit.depositAccountId, recordedByAdmin: true },
+      ipAddress: input.ipAddress,
+    });
+    return recordAudit(tx, {
+      actorUserId: input.adminId,
+      action: "deposit.reconciled",
+      entityType: "deposit",
+      entityId: deposit.id,
+      metadata: { amountCents: deposit.amountCents, reference: deposit.reference, receivedOn: deposit.receivedOn, note: input.note ?? undefined, recordedByAdmin: true },
+      ipAddress: input.ipAddress,
+    });
+  });
 }

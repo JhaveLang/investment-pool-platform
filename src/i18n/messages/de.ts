@@ -689,6 +689,22 @@ export const de = {
   },
 
   admin: {
+    recordDeposit: {
+      open: "Einzahlung erfassen",
+      description: "Für Geld, das ohne Einzahlungsantrag angekommen ist, z. B. Krypto direkt an den Pool.",
+      amount: "Betrag (€)",
+      amountHint: "Der gesendete Betrag; die Gebühr des Zahlungswegs wird wie bei jeder Einzahlung abgezogen.",
+      receivedOn: "Eingangsdatum",
+      method: "Zahlungsweg",
+      coin: "Coin",
+      depositAccount: "Empfangskonto",
+      depositAccountAuto: "Automatisch (wie bei einem Antrag)",
+      note: "Notiz (optional)",
+      consequence: "Die Einzahlung wird sofort gutgeschrieben, und der Anleger wird wie bei jeder bestätigten Einzahlung benachrichtigt.",
+      save: "Einzahlung buchen",
+      pending: "Wird gebucht …",
+      saved: "Einzahlung erfasst und gutgeschrieben.",
+    },
     website: {
       description: "Verwalten Sie Impressum und Datenschutz unabhängig voneinander. Veröffentlichte Seiten erscheinen in der gewählten Sprache. Liegt nur eine Sprachfassung vor, sehen Besucher diese.",
       languages: { de: "Deutscher Text", en: "Englischer Text" },
@@ -1983,6 +1999,8 @@ export const de = {
     MINIMUM_TERM:
       "Dieser Betrag übersteigt das jetzt auszahlbare Guthaben. Eingezahltes Kapital ist ab Zahlungseingang 60 Tage gebunden; Renditen können jederzeit ausgezahlt werden.",
     INVALID_RECEIPT_DATE: "Der Zahlungseingang muss zwischen dem Buchungstag der Einzahlung und heute liegen.",
+    RECEIPT_DATE_RANGE: "Das Eingangsdatum muss zwischen der Registrierung des Anlegers und heute liegen.",
+    RECEIPT_MONTH_BOOKED: "Für diesen Monat sind die Renditen schon gebucht. Bitte ein späteres Eingangsdatum wählen.",
     INVALID_MATURITY_DATE: "Das Ablaufdatum muss zwischen dem Anfangssaldo (1. Dezember) und heute liegen.",
     MATURITY_ALREADY_BOOKED: "Dieses Ablauf Fix-Pool (gleicher Tag und Betrag) ist für diesen Anleger bereits gebucht.",
     PERIOD_NOT_ENDED: "Dieser Monat ist noch nicht abgeschlossen.",

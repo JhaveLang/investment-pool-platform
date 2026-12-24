@@ -585,6 +585,18 @@ function createSchemas(locale: Locale) {
       note: optionalNoteSchema,
     }),
 
+    /** The admin records a deposit that arrived without a request (owner, 23.12.2026). */
+    adminDepositSchema: z.object({
+      userId: z.uuid({ error: text.invalidRequest }),
+      amount: amountSchema,
+      method: paymentMethodSchema,
+      asset: z.string().optional().transform((value) => value || undefined),
+      depositAccountId: z.string().optional().transform((value) => value || undefined).pipe(z.uuid({ error: text.invalidRequest }).optional()),
+      receivedOn: z.iso.date({ error: text.invalidDate }),
+      note: optionalNoteSchema,
+      idempotencyKey: idempotencyKeySchema,
+    }).refine((value) => value.method === "bank_transfer" || DEPOSIT_COINS.some((coin) => coin === value.asset), { path: ["asset"], error: text.invalidPaymentMethod }),
+
     reconcileSchema: z.object({
       recordId: z.uuid({ error: text.invalidRequest }),
       note: optionalNoteSchema,

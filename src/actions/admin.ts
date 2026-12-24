@@ -11,7 +11,7 @@ import { toErrorState } from "@/server/action-errors";
 import { requireAdmin } from "@/server/auth/guards";
 import { getClientIp } from "@/server/request";
 import { sendInvestorUpdateMail } from "@/server/request-mail";
-import { reconcileDeposit, rejectDeposit } from "@/server/services/deposits";
+import { reconcileDeposit, recordDepositByAdmin, rejectDeposit } from "@/server/services/deposits";
 import { bookMonthlyReturn } from "@/server/services/returns";
 import type { ReviewInput } from "@/server/services/types";
 import { approveWithdrawal, rejectWithdrawal } from "@/server/services/withdrawals";
@@ -67,6 +67,44 @@ export async function reconcileDepositAction(depositId: string, _previousState: 
     (input, fields) => reconcileDeposit({ ...input, receivedOn: fields.receivedOn }),
     "depositReconciled",
   );
+}
+
+/** The admin records a deposit that arrived without a request; the investor id is bound on the server. */
+export async function recordDepositAction(userId: string, _previousState: ActionState, formData: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const { locale, messages } = await getI18n();
+  const parsed = getSchemas(locale).adminDepositSchema.safeParse({
+    userId,
+    amount: readFormText(formData, "amount"),
+    method: readFormText(formData, "method"),
+    asset: readFormText(formData, "asset"),
+    depositAccountId: readFormText(formData, "depositAccountId"),
+    receivedOn: readFormText(formData, "receivedOn"),
+    note: readFormText(formData, "note"),
+    idempotencyKey: readFormText(formData, "idempotencyKey"),
+  });
+  if (!parsed.success) {
+    return validationErrorState(parsed.error, messages.errors.validation);
+  }
+  try {
+    const auditLogId = await recordDepositByAdmin({
+      adminId: admin.id,
+      userId: parsed.data.userId,
+      amountCents: parsed.data.amount,
+      method: parsed.data.method,
+      asset: parsed.data.asset,
+      depositAccountId: parsed.data.depositAccountId,
+      receivedOn: parsed.data.receivedOn,
+      note: parsed.data.note,
+      idempotencyKey: parsed.data.idempotencyKey,
+      ipAddress: await getClientIp(),
+    });
+    after(() => sendInvestorUpdateMail(auditLogId));
+    revalidatePath("/", "layout");
+    return successState(messages.admin.recordDeposit.saved);
+  } catch (error) {
+    return toErrorState(error, messages);
+  }
 }
 
 export async function rejectDepositAction(depositId: string, _previousState: ActionState, formData: FormData) {

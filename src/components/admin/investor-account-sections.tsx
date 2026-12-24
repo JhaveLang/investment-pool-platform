@@ -1,6 +1,9 @@
 import { SavedMethodLine } from "@/components/account/payment-methods-card";
 import { PublishedStatements } from "@/components/account/published-statements";
+import { randomUUID } from "node:crypto";
 import { ActivityLogTable } from "@/components/admin/activity-log-table";
+import { RecordDepositForm } from "@/components/admin/record-deposit-form";
+import { recordDepositAction } from "@/actions/admin";
 import { PartnerList } from "@/components/admin/referral-directory";
 import { StatementAmount, StatementClosingAmount, StatementMovements } from "@/components/admin/statement-cells";
 import { StatementExport } from "@/components/admin/statement-export";
@@ -20,6 +23,8 @@ import { listReferredClients } from "@/server/queries/investor-options";
 import { listLedgerEntries } from "@/server/queries/ledger";
 import { loadStatementData } from "@/server/queries/statements";
 import { listPaymentMethods } from "@/server/services/payment-methods";
+import { listDepositAccounts } from "@/server/queries/deposit-accounts";
+import { formatIsoDate } from "@/lib/format";
 
 /** Deposits and withdrawals show the newest entries; the ledger and the activity log page through everything. */
 const SECTION_LIMIT = 50;
@@ -48,7 +53,7 @@ export async function InvestorAccountSections({ investor, ledgerPage, activityPa
   const { messages, format } = await getI18n();
   const text = messages.admin.investorView;
   const today = todayIsoDate();
-  const [overview, statementData, deposits, withdrawals, requestCounts, ledger, activity, partners] = await Promise.all([
+  const [overview, statementData, deposits, withdrawals, requestCounts, ledger, activity, partners, poolAccounts] = await Promise.all([
     getAccountOverview(investor.id),
     loadStatementData([investor.accountId], today),
     listRecentDeposits(investor.id, SECTION_LIMIT),
@@ -58,6 +63,7 @@ export async function InvestorAccountSections({ investor, ledgerPage, activityPa
     // Only what the investor did; the admin's decisions show in the request tables and the pool-wide log.
     listAuditLogs({ actorUserId: investor.id, page: activityPage }),
     showPartners ? listReferredClients(investor.accountId) : Promise.resolve(null),
+    listDepositAccounts({ activeOnly: true }),
   ]);
   const data = statementData.get(investor.accountId) ?? { entries: [], movements: [] };
   const firstMonth = firstStatementMonth(data.entries, data.movements);
@@ -175,6 +181,19 @@ export async function InvestorAccountSections({ investor, ledgerPage, activityPa
             description={newestOf(deposits.length, requestCounts.deposits)}
             icon="arrowDownLeft"
           />
+          {investor.deactivatedAt === null ? (
+            <details className="border-b border-line px-5 pb-5 sm:px-6">
+              <summary className="cursor-pointer text-sm font-semibold text-accent-400">{messages.admin.recordDeposit.open}</summary>
+              <p className="mt-2 mb-4 text-sm text-muted">{messages.admin.recordDeposit.description}</p>
+              <RecordDepositForm
+                action={recordDepositAction.bind(null, investor.id)}
+                accounts={poolAccounts.map(({ id, kind, label, asset }) => ({ id, kind, label, asset }))}
+                minDate={formatIsoDate(investor.createdAt)}
+                today={today}
+                idempotencyKey={randomUUID()}
+              />
+            </details>
+          ) : null}
           <DepositHistory deposits={deposits} emptyText={text.depositsEmpty} />
         </Card>
         <Card className="min-w-0">

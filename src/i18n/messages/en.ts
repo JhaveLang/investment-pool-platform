@@ -679,6 +679,22 @@ export const en: Messages = {
   },
 
   admin: {
+    recordDeposit: {
+      open: "Record a deposit",
+      description: "For money that arrived without a deposit request, e.g. crypto sent straight to the pool.",
+      amount: "Amount (€)",
+      amountHint: "The amount sent; the payment method's fee is deducted as for any deposit.",
+      receivedOn: "Date received",
+      method: "Payment method",
+      coin: "Coin",
+      depositAccount: "Receiving account",
+      depositAccountAuto: "Automatic (as for a request)",
+      note: "Note (optional)",
+      consequence: "The deposit is credited at once, and the investor is notified as for any confirmed deposit.",
+      save: "Book deposit",
+      pending: "Booking …",
+      saved: "Deposit recorded and credited.",
+    },
     website: {
       description: "Manage the legal notice and privacy policy independently. Visitors see published pages in their chosen language, or in the available language when only one is provided.",
       languages: { de: "German text", en: "English text" },
@@ -1968,6 +1984,8 @@ export const en: Messages = {
     MINIMUM_TERM:
       "This amount exceeds what you can withdraw right now. Deposited capital is locked for 60 days from receipt; returns can be withdrawn at any time.",
     INVALID_RECEIPT_DATE: "The receipt date must be between the deposit's booking date and today.",
+    RECEIPT_DATE_RANGE: "The date received must lie between the investor's registration and today.",
+    RECEIPT_MONTH_BOOKED: "Returns for this month are already booked. Please choose a later date received.",
     INVALID_MATURITY_DATE: "The maturity date must be between the opening balance (1 December) and today.",
     MATURITY_ALREADY_BOOKED: "This Fix-Pool payout (same day and amount) is already booked for this investor.",
     PERIOD_NOT_ENDED: "This month has not ended yet.",
