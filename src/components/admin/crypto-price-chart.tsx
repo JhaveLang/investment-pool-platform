@@ -134,7 +134,7 @@ export function CryptoPriceChart({ chart, requestedCents }: { chart: DepositChar
           {tone === "flat" ? null : <path d={area} fill={`url(#${fillId})`} />}
           <polyline points={line} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
           {requestShown && chart.requestPrice ? (
-            <circle cx={requestX} cy={yOf(chart.requestPrice)} r={4} fill="var(--color-accent-400)" stroke="var(--color-surface)" strokeWidth={2} />
+            <circle cx={requestX} cy={Math.min(PLOT.bottom, Math.max(PLOT.top, yOf(chart.requestPrice)))} r={4} fill="var(--color-accent-400)" stroke="var(--color-surface)" strokeWidth={2} />
           ) : null}
           <circle cx={xOf(last.time)} cy={yOf(last.price)} r={4} fill="currentColor" opacity={0.35}
             className="motion-safe:animate-ping [transform-box:fill-box] [transform-origin:center]" />
@@ -164,7 +164,9 @@ export function CryptoPriceChart({ chart, requestedCents }: { chart: DepositChar
       <dl className="mt-auto grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-line pt-3 text-xs">
         <div>
           <dt className="text-subtle">{text.priceAtRequest}</dt>
-          <dd className="amount mt-0.5 font-semibold text-fg">{chart.requestPrice ? price(chart.requestPrice) : "—"}</dd>
+          <dd className="amount mt-0.5 font-semibold text-fg" title={chart.requestPriceExact ? undefined : text.estimated}>
+            {chart.requestPrice ? `${chart.requestPriceExact ? "" : "≈ "}${price(chart.requestPrice)}` : "—"}
+          </dd>
         </div>
         <div>
           <dt className="text-subtle">{text.requestedAt}</dt>
@@ -172,12 +174,12 @@ export function CryptoPriceChart({ chart, requestedCents }: { chart: DepositChar
         </div>
         <div>
           <dt className="text-subtle">{text.requestedCoins(format.currency(requestedCents))}</dt>
-          <dd className="amount mt-0.5 font-semibold text-fg">{coins ? `${coins} ${chart.coin}` : "—"}</dd>
+          <dd className="amount mt-0.5 font-semibold text-fg">{coins ? `${chart.requestPriceExact ? "" : "≈ "}${coins} ${chart.coin}` : "—"}</dd>
         </div>
         <div>
           <dt className="text-subtle">{text.worthNow}</dt>
           <dd className={cn("amount mt-0.5 font-semibold", worthNowCents === null ? "text-fg" : TONE[tone].line === "text-muted" ? "text-fg" : TONE[tone].line)}>
-            {worthNowCents === null ? "—" : format.currency(worthNowCents)}
+            {worthNowCents === null ? "—" : `${chart.requestPriceExact ? "" : "≈ "}${format.currency(worthNowCents)}`}
           </dd>
         </div>
       </dl>

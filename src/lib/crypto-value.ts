@@ -134,8 +134,7 @@ export const CHART_LEAD_MS = 7 * 24 * 60 * 60_000;
  */
 export function priceChart(market: CoinMarket, requestedAt: number, now: number, points = 96): { points: PricePoint[]; requestPrice: number | null } | null {
   const from = requestedAt - CHART_LEAD_MS;
-  let requestPrice: number | null = null;
-  for (const point of market.history) if (point.time <= requestedAt) requestPrice = point.price;
+  const requestPrice = interpolatedPriceAt(market.history, requestedAt);
   // The newest candle may still be open (its end lies ahead); the current price stands in for it.
   const shown = market.history.filter((point) => point.time >= from && point.time < now);
   const line = thin([...shown, { time: now, price: market.price }], points);
@@ -149,5 +148,69 @@ export type DepositChart = {
   points: PricePoint[];
   requestedAt: number;
   requestPrice: number | null;
+  /** Where the price at the request comes from: a trade at that minute, or the line between two candles (an estimate). */
+  requestPriceExact: boolean;
   initial: { price: number; at: number; source: string };
 };
+
+/**
+ * The price at a moment between two known prices, on the straight line between them (candles are 4 hours apart, so
+ * the last one before the moment alone can be off by several percent); the newest one at or before it when nothing
+ * follows. Null when the history doesn't reach back that far.
+ */
+export function interpolatedPriceAt(history: readonly PricePoint[], at: number): number | null {
+  let before: PricePoint | null = null;
+  for (const point of history) {
+    if (point.time <= at) before = point;
+    else if (before) return before.price + (point.price - before.price) * ((at - before.time) / (point.time - before.time));
+    else return null;
+  }
+  return before?.price ?? null;
+}
+
+/** Kraken's euro pairs again, for its trade history (`Trades`): the exact price of the first trade at or after a moment. */
+export const krakenTradesUrl = (pair: string, at: number) => `https://api.kraken.com/0/public/Trades?pair=${pair}&since=${Math.floor(at / 1000)}&count=1`;
+
+/**
+ * Reads Kraken's `Trades` answer ({ error: [], result: { XXBTZEUR: [[price, volume, time, side, type, misc, id], …], last } })
+ * asked from a moment on: the first trade's price, if it happened within `maxGapMs` of that moment (a quiet market's next
+ * trade may come much later and would not be the price at that moment). Null otherwise.
+ */
+export function parseKrakenTradeAt(body: unknown, at: number, maxGapMs = 15 * 60_000): number | null {
+  const answer = body as { error?: unknown; result?: Record<string, unknown> } | null;
+  if (!answer || (Array.isArray(answer.error) && answer.error.length > 0) || !answer.result) return null;
+  const key = Object.keys(answer.result).find((name) => name !== "last");
+  const trades = key ? answer.result[key] : null;
+  const first = Array.isArray(trades) && Array.isArray(trades[0]) ? (trades[0] as unknown[]) : null;
+  if (!first) return null;
+  const price = Number(first[0]);
+  const time = Number(first[2]) * 1000;
+  return Number.isFinite(price) && price > 0 && Number.isFinite(time) && time >= at - 60_000 && time - at <= maxGapMs ? price : null;
+}
+
+/** Binance's pairs as backup for the price at a moment; a pair quoted the other way round (EUR in USDT) is inverted. */
+export const BINANCE_PAIRS: Partial<Record<PricedCoin, { symbol: string; inverted: boolean }>> = {
+  BTC: { symbol: "BTCEUR", inverted: false },
+  LTC: { symbol: "LTCEUR", inverted: false },
+  ETH: { symbol: "ETHEUR", inverted: false },
+  USDT: { symbol: "EURUSDT", inverted: true },
+  USDC: { symbol: "EURUSDC", inverted: true },
+};
+
+/** The one-minute candle that holds the moment. */
+export const binanceMinuteUrl = (symbol: string, at: number) =>
+  `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=1m&startTime=${Math.floor(at / 60_000) * 60_000}&limit=1`;
+
+/**
+ * Reads Binance's `klines` answer ([[openTime, open, high, low, close, …], …]) for the minute holding a moment: that
+ * minute's open, i.e. the price at its start (at most a minute before the moment), in euros. Null when the candle is
+ * missing or is not that minute.
+ */
+export function parseBinanceMinuteAt(body: unknown, at: number, inverted: boolean): number | null {
+  const candle = Array.isArray(body) && Array.isArray(body[0]) ? (body[0] as unknown[]) : null;
+  if (!candle) return null;
+  const openTime = Number(candle[0]);
+  const open = Number(candle[1]);
+  if (!Number.isFinite(open) || open <= 0 || openTime > at || at - openTime >= 60_000) return null;
+  return inverted ? 1 / open : open;
+}

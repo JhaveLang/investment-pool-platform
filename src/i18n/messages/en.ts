@@ -980,6 +980,7 @@ export const en: Messages = {
         requestedCoins: (amount: string) => `${amount} at request`,
         worthNow: "Worth now",
         source: (source: string, time: string) => `Source: ${source} · as of ${time}`,
+        estimated: "Estimated from the price history: no trade price was available for the minute of the request.",
       },
     },
     netMovement: "Movement 24 h",

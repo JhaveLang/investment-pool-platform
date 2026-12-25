@@ -1,5 +1,8 @@
 import "server-only";
-import { COINGECKO_IDS, KRAKEN_INTERVAL_MINUTES, KRAKEN_PAIRS, parseKrakenOhlc, parseMarkets, type CoinMarket, type PricedCoin } from "@/lib/crypto-value";
+import {
+  BINANCE_PAIRS, COINGECKO_IDS, KRAKEN_INTERVAL_MINUTES, KRAKEN_PAIRS, binanceMinuteUrl, krakenTradesUrl, parseBinanceMinuteAt, parseKrakenOhlc,
+  parseKrakenTradeAt, parseMarkets, type CoinMarket, type PricedCoin,
+} from "@/lib/crypto-value";
 
 /**
  * Euro prices and price history of the coins investors use. First choice is Kraken (real trades on a regulated euro
@@ -111,3 +114,43 @@ export async function getCryptoMarkets({ withHistory = true }: { withHistory?: b
   }
   return store.priceAt > 0 && Date.now() - store.priceAt <= STALE_MS ? { coins: store.coins, at: new Date(store.priceAt) } : null;
 }
+
+/** Prices at past moments never change: kept for the server's lifetime (a few hundred entries at most). */
+const momentPrices = new Map<string, { price: number; source: string }>();
+const MOMENT_CACHE_LIMIT = 500;
+
+/**
+ * The coin's euro price at a past moment, from the trades of that minute: Kraken's first trade at or after it, else
+ * Binance's price at the start of that minute. Null when neither answers (the caller then estimates from the history).
+ * Only the pair and the moment are sent. Never throws.
+ */
+export async function getPriceAt(coin: PricedCoin, at: number): Promise<{ price: number; source: string } | null> {
+  const key = `${coin}:${Math.floor(at / 60_000)}`;
+  const known = momentPrices.get(key);
+  if (known) return known;
+  let found: { price: number; source: string } | null = null;
+  const krakenPair = KRAKEN_PAIRS[coin];
+  if (krakenPair && Date.now() - failedAt.kraken > RETRY_MS) {
+    try {
+      const price = parseKrakenTradeAt(await getJson(krakenTradesUrl(krakenPair, at)), at);
+      if (price) found = { price, source: "Kraken" };
+    } catch (error) {
+      sourceDown("kraken", "[crypto-prices] Kraken unavailable, using the backup:", error);
+    }
+  }
+  const binance = BINANCE_PAIRS[coin];
+  if (!found && binance) {
+    try {
+      const price = parseBinanceMinuteAt(await getJson(binanceMinuteUrl(binance.symbol, at)), at, binance.inverted);
+      if (price) found = { price, source: "Binance" };
+    } catch (error) {
+      console.warn("[crypto-prices] Binance unavailable:", error instanceof Error ? error.message : error);
+    }
+  }
+  if (found) {
+    if (momentPrices.size >= MOMENT_CACHE_LIMIT) momentPrices.delete(momentPrices.keys().next().value!);
+    momentPrices.set(key, found);
+  }
+  return found;
+}
+

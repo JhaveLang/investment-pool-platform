@@ -991,6 +991,7 @@ export const de = {
         requestedCoins: (amount: string) => `${amount} bei Antrag`,
         worthNow: "Wert heute",
         source: (source: string, time: string) => `Quelle: ${source} · Stand ${time} Uhr`,
+        estimated: "Geschätzt aus dem Kursverlauf: für die Minute des Antrags war kein Handelskurs abrufbar.",
       },
     },
     netMovement: "Bewegung 24 h",

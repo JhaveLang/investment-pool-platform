@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coinAmount, coinDigits, coinSymbol, parseKrakenOhlc, parseMarkets, priceChange, sinceRequest, sparklinePoints, thin, type CoinMarket } from "./crypto-value";
+import { coinAmount, coinDigits, coinSymbol, interpolatedPriceAt, parseBinanceMinuteAt, parseKrakenOhlc, parseKrakenTradeAt, parseMarkets, priceChange, sinceRequest, sparklinePoints, thin, type CoinMarket } from "./crypto-value";
 
 describe("crypto value", () => {
   it("takes the coin from the asset", () => {
@@ -87,5 +87,41 @@ describe("price history", () => {
     // A stablecoin moving 0.2 % stays near the middle instead of filling the box (range at least 2 % of the price).
     expect(sparklinePoints([1, 1.002], 10, 10, 1)).toBe("1.0,5.4 9.0,4.6");
     expect(sparklinePoints([2], 10, 10)).toBe("");
+  });
+});
+
+describe("price at a moment", () => {
+  const hour = 3600_000;
+  const history = [{ time: 0, price: 100 }, { time: 4 * hour, price: 120 }, { time: 8 * hour, price: 110 }];
+
+  it("takes the line between the candles around the moment", () => {
+    expect(interpolatedPriceAt(history, hour)).toBeCloseTo(105);
+    expect(interpolatedPriceAt(history, 6 * hour)).toBeCloseTo(115);
+    expect(interpolatedPriceAt(history, 4 * hour)).toBe(120);
+  });
+
+  it("keeps the newest price after the last candle and knows nothing before the first", () => {
+    expect(interpolatedPriceAt(history, 9 * hour)).toBe(110);
+    expect(interpolatedPriceAt(history, -1)).toBeNull();
+  });
+
+  it("reads Kraken's first trade at or after the moment", () => {
+    const at = 1_798_077_260_000;
+    const body = { error: [], result: { XXBTZEUR: [["44051.20000", "0.01", 1798077262.1234, "b", "m", "", 1]], last: "1798077262123400000" } };
+    expect(parseKrakenTradeAt(body, at)).toBe(44051.2);
+    // A trade long after the moment (a quiet market) is not the price at that moment.
+    const late = { error: [], result: { XXBTZEUR: [["44051.2", "0.01", 1798077260 + 3600, "b", "m", "", 1]], last: "0" } };
+    expect(parseKrakenTradeAt(late, at)).toBeNull();
+    expect(parseKrakenTradeAt({ error: ["EGeneral:Invalid arguments"] }, at)).toBeNull();
+    expect(parseKrakenTradeAt({ error: [], result: { XXBTZEUR: [], last: "0" } }, at)).toBeNull();
+  });
+
+  it("reads Binance's minute holding the moment, inverting pairs quoted the other way round", () => {
+    const at = 1_798_077_290_000;
+    const minute = Math.floor(at / 60_000) * 60_000;
+    expect(parseBinanceMinuteAt([[minute, "44000.5", "44010", "43990", "44005", "1"]], at, false)).toBe(44000.5);
+    expect(parseBinanceMinuteAt([[minute, "1.0700", "1.07", "1.07", "1.07", "1"]], at, true)).toBeCloseTo(1 / 1.07);
+    expect(parseBinanceMinuteAt([[minute - 60_000, "44000", "0", "0", "0", "0"]], at, false)).toBeNull();
+    expect(parseBinanceMinuteAt([], at, false)).toBeNull();
   });
 });
