@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useRef, useState, type FormEvent } from "react";
+import { useActionState, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { withSuccessToast } from "@/components/ui/action-state-alert";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { inputStyles } from "@/components/ui/form-field";
@@ -9,6 +9,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormatter, useLocale, useMessages } from "@/i18n/client";
 import { idleActionState, type ActionState } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
+import { parseAmountToCents } from "@/lib/money";
 
 type ReviewAction = (previousState: ActionState, formData: FormData) => Promise<ActionState>;
 type Decision = "approve" | "reject";
@@ -145,32 +146,91 @@ export function ReviewActions({
         cancelLabel={messages.common.cancel}
         onConfirm={confirm}
       >
-        <p className="font-medium text-fg">{summary}</p>
+        <div className="flex items-center gap-3 rounded-xl bg-well px-3.5 py-3 ring-1 ring-inset ring-line">
+          <span
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-lg bg-surface ring-1 ring-inset ring-line",
+              decision === "approve" ? "text-gain" : "text-loss",
+            )}
+          >
+            <Icon name={kind === "deposit" ? (receivedAmount ? "wallet" : "inbox") : "send"} className="size-4.5" />
+          </span>
+          <p className="min-w-0 font-medium text-fg">{summary}</p>
+        </div>
         {decision === "approve" && receivedAmount ? (
           // Inside the form (the dialog is its child), so the amount is sent with the confirmation. Remounted per
-          // opening, so it starts at the requested amount again. Enter confirms instead of submitting unconfirmed.
-          <label key={asking?.openedAt ?? 0} className="mt-3 block label-caps text-muted">
-            {text.receivedAmountLabel}
-            <input
-              name="receivedAmount"
-              inputMode="decimal"
-              defaultValue={requestedAmount}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  confirm();
-                }
-              }}
-              className={cn(inputStyles, "mt-1 py-1.5 normal-case tracking-normal")}
-            />
-            <span className="mt-1 block text-xs normal-case tracking-normal text-subtle">
-              {text.receivedAmountHint(format.currency(receivedAmount.requestedCents))}
-            </span>
-          </label>
+          // opening, so it starts at the requested amount again.
+          <ReceivedAmountField
+            key={asking?.openedAt ?? 0}
+            requestedCents={receivedAmount.requestedCents}
+            defaultValue={requestedAmount}
+            onEnter={confirm}
+          />
         ) : null}
-        <p className="mt-2">{effect}</p>
-        {asking?.note ? <p className="mt-2 break-words">{text.confirmNote(asking.note)}</p> : null}
+        <p className="mt-4 text-[13px] leading-relaxed">{effect}</p>
+        {asking?.note ? (
+          <div className="mt-3 border-l-2 border-accent-400/60 pl-3">
+            <p className="label-caps text-subtle">{text.noteLabel}</p>
+            <p className="mt-0.5 break-words text-fg">{asking.note}</p>
+          </div>
+        ) : null}
       </ConfirmDialog>
     </form>
+  );
+}
+
+/**
+ * The euro amount a crypto payment actually brought, prefilled with the request. Shows the requested amount and,
+ * as you type, how far the entry is from it. Enter confirms instead of submitting the form unconfirmed.
+ */
+function ReceivedAmountField({ requestedCents, defaultValue, onEnter }: { requestedCents: number; defaultValue: string; onEnter: () => void }) {
+  const text = useMessages().admin.review;
+  const format = useFormatter();
+  const locale = useLocale();
+  const [value, setValue] = useState(defaultValue);
+  const fieldId = useId();
+  const enteredCents = parseAmountToCents(value, locale);
+  const differenceCents = enteredCents === null ? null : enteredCents - requestedCents;
+
+  return (
+    <div className="mt-4">
+      <label htmlFor={fieldId} className="label-caps text-muted">
+        {text.receivedAmountLabel}
+      </label>
+      <div className="relative mt-1.5">
+        <input
+          id={fieldId}
+          name="receivedAmount"
+          inputMode="decimal"
+          autoComplete="off"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          onFocus={(event) => event.target.select()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              onEnter();
+            }
+          }}
+          aria-invalid={enteredCents === null || undefined}
+          className={cn(inputStyles, "amount h-14 pr-10 font-display text-2xl font-bold tracking-tight")}
+        />
+        <span className="pointer-events-none absolute inset-y-0 right-3.5 grid place-items-center font-display text-xl font-bold text-subtle">€</span>
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-3 text-xs">
+        <span className="text-subtle">{text.receivedAmountHint(format.currency(requestedCents))}</span>
+        {differenceCents === null ? (
+          <span className="font-medium text-loss">{text.receivedAmountInvalid}</span>
+        ) : differenceCents === 0 ? (
+          <span className="text-subtle">{text.receivedAmountSame}</span>
+        ) : (
+          <span className={cn("amount inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold",
+            differenceCents > 0 ? "bg-gain/10 text-gain" : "bg-loss/10 text-loss")}>
+            <Icon name={differenceCents > 0 ? "arrowUpRight" : "arrowDownLeft"} className="size-3.5" />
+            {format.signedCurrency(differenceCents)}
+          </span>
+        )}
+      </div>
+    </div>
   );
 }
