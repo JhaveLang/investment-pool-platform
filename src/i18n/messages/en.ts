@@ -967,7 +967,7 @@ export const en: Messages = {
         withdrawalReject: "Nothing is paid out; the reserved amount is available to the investor again. This can't be undone.",
       },
       confirmNote: (note: string) => `Note: ${note}`,
-      confirmReceived: (received: string, requested: string) => `Amount received: ${received} (requested ${requested})`,
+      receivedAmountHint: (requested: string) => `Requested: ${requested}. For crypto, enter the amount actually received.`,
     },
     netMovement: "Movement 24 h",
     entriesInWindow: (count: number) => (count === 1 ? "1 booking" : `${count} bookings`),

@@ -978,7 +978,7 @@ export const de = {
         withdrawalReject: "Es wird nichts ausgezahlt, der reservierte Betrag steht dem Anleger wieder zur Verfügung. Das lässt sich nicht rückgängig machen.",
       },
       confirmNote: (note: string) => `Notiz: ${note}`,
-      confirmReceived: (received: string, requested: string) => `Erhaltener Betrag: ${received} (angefragt ${requested})`,
+      receivedAmountHint: (requested: string) => `Angefragt: ${requested}. Bei Krypto den tatsächlich erhaltenen Betrag eintragen.`,
     },
     netMovement: "Bewegung 24 h",
     entriesInWindow: (count: number) => (count === 1 ? "1 Buchung" : `${count} Buchungen`),
