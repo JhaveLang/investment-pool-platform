@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coinAmount, coinDigits, coinSymbol, interpolatedPriceAt, parseBinanceMinuteAt, parseKrakenOhlc, parseKrakenTradeAt, parseMarkets, priceChange, sinceRequest, sparklinePoints, thin, type CoinMarket } from "./crypto-value";
+import { coinAmount, coinDigits, coinSymbol, interpolatedPriceAt, parseBinanceMinuteAt, parseBitfinexMinuteAt, parseKrakenOhlc, parseKrakenTradeAt, parseKucoinMinuteAt, parseMarkets, priceChange, sinceRequest, sparklinePoints, thin, type CoinMarket } from "./crypto-value";
 
 describe("crypto value", () => {
   it("takes the coin from the asset", () => {
@@ -123,5 +123,25 @@ describe("price at a moment", () => {
     expect(parseBinanceMinuteAt([[minute, "1.0700", "1.07", "1.07", "1.07", "1"]], at, true)).toBeCloseTo(1 / 1.07);
     expect(parseBinanceMinuteAt([[minute - 60_000, "44000", "0", "0", "0", "0"]], at, false)).toBeNull();
     expect(parseBinanceMinuteAt([], at, false)).toBeNull();
+  });
+});
+
+describe("Monero price at a moment", () => {
+  const at = 1_797_632_910_000; // 30 s into a minute
+  const minute = Math.floor(at / 60_000) * 60_000;
+
+  it("reads Bitfinex's first minute with trades at or after the moment", () => {
+    expect(parseBitfinexMinuteAt([[minute, 351.2, 351.5, 351.6, 351.1, 3.2]], at)).toBe(351.2);
+    expect(parseBitfinexMinuteAt([[minute + 4 * 60_000, 352, 352, 352, 352, 1]], at)).toBe(352);
+    expect(parseBitfinexMinuteAt([[minute + 20 * 60_000, 352, 352, 352, 352, 1]], at)).toBeNull();
+    expect(parseBitfinexMinuteAt([], at)).toBeNull();
+    expect(parseBitfinexMinuteAt(["error", 10020, "limit: invalid"], at)).toBeNull();
+  });
+
+  it("reads KuCoin's earliest minute at or after the moment from its newest-first list", () => {
+    const body = { code: "200000", data: [[String((minute + 120_000) / 1000), "353", "353", "353", "353", "1", "1"], [String(minute / 1000), "351.9", "352", "352", "351", "1", "1"]] };
+    expect(parseKucoinMinuteAt(body, at)).toBe(351.9);
+    expect(parseKucoinMinuteAt({ code: "400100", msg: "bad" }, at)).toBeNull();
+    expect(parseKucoinMinuteAt({ code: "200000", data: [] }, at)).toBeNull();
   });
 });

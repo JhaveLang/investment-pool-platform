@@ -1,7 +1,8 @@
 import "server-only";
 import {
-  BINANCE_PAIRS, COINGECKO_IDS, KRAKEN_INTERVAL_MINUTES, KRAKEN_PAIRS, binanceMinuteUrl, krakenTradesUrl, parseBinanceMinuteAt, parseKrakenOhlc,
-  parseKrakenTradeAt, parseMarkets, type CoinMarket, type PricedCoin,
+  BINANCE_PAIRS, COINGECKO_IDS, KRAKEN_INTERVAL_MINUTES, KRAKEN_PAIRS, KRAKEN_XMR_PAIR, binanceMinuteUrl, bitfinexMinuteUrl, krakenTradesUrl,
+  kucoinMinuteUrl, parseBinanceMinuteAt, parseBitfinexMinuteAt, parseKrakenOhlc, parseKrakenTradeAt, parseKucoinMinuteAt, parseMarkets,
+  type CoinMarket, type PricedCoin,
 } from "@/lib/crypto-value";
 
 /**
@@ -119,38 +120,83 @@ export async function getCryptoMarkets({ withHistory = true }: { withHistory?: b
 const momentPrices = new Map<string, { price: number; source: string }>();
 const MOMENT_CACHE_LIMIT = 500;
 
+type MomentSource = { source: string; price: () => Promise<number | null> };
+
+/** One source's price at the moment; a source that fails or errs answers null (and is reported once). */
+async function attempt(source: MomentSource): Promise<number | null> {
+  try {
+    return await source.price();
+  } catch (error) {
+    // Kraken down also pauses its live prices for a while, as for any failed Kraken call.
+    if (source.source === "Kraken") failedAt.kraken = Date.now();
+    if (!momentSourceReported.has(source.source)) {
+      momentSourceReported.add(source.source);
+      console.warn(`[crypto-prices] ${source.source} gave no price for a past moment:`, error instanceof Error ? error.message : error);
+    }
+    return null;
+  }
+}
+const momentSourceReported = new Set<string>();
+
+/** The sources for a coin's price at a past moment, most direct first (see `KRAKEN_XMR_PAIR` for Monero). */
+function momentSources(coin: PricedCoin, at: number): MomentSource[] {
+  const sources: MomentSource[] = [];
+  const krakenPair = coin === "XMR" ? KRAKEN_XMR_PAIR : KRAKEN_PAIRS[coin];
+  if (krakenPair && Date.now() - failedAt.kraken > RETRY_MS) {
+    sources.push({ source: "Kraken", price: async () => parseKrakenTradeAt(await getJson(krakenTradesUrl(krakenPair, at)), at) });
+  }
+  const binance = BINANCE_PAIRS[coin];
+  if (binance) {
+    sources.push({ source: "Binance", price: async () => parseBinanceMinuteAt(await getJson(binanceMinuteUrl(binance.symbol, at)), at, binance.inverted) });
+  }
+  if (coin === "XMR") {
+    sources.push({
+      source: "Bitfinex",
+      price: async () => {
+        const [xmrUsd, eurUsd] = await Promise.all([
+          getJson(bitfinexMinuteUrl("tXMRUSD", at)).then((body) => parseBitfinexMinuteAt(body, at)),
+          getJson(bitfinexMinuteUrl("tEURUSD", at)).then((body) => parseBitfinexMinuteAt(body, at, 60 * 60_000)),
+        ]);
+        return xmrUsd && eurUsd ? xmrUsd / eurUsd : null;
+      },
+    });
+    sources.push({
+      source: "KuCoin",
+      price: async () => {
+        const eurUsdt = BINANCE_PAIRS.USDT!;
+        const [xmrUsdt, usdtEur] = await Promise.all([
+          getJson(kucoinMinuteUrl("XMR-USDT", at)).then((body) => parseKucoinMinuteAt(body, at)),
+          getJson(binanceMinuteUrl(eurUsdt.symbol, at)).then((body) => parseBinanceMinuteAt(body, at, eurUsdt.inverted)),
+        ]);
+        return xmrUsdt && usdtEur ? xmrUsdt * usdtEur : null;
+      },
+    });
+  }
+  return sources;
+}
+
 /**
  * The coin's euro price at a past moment, from the trades of that minute: Kraken's first trade at or after it, else
- * Binance's price at the start of that minute. Null when neither answers (the caller then estimates from the history).
- * Only the pair and the moment are sent. Never throws.
+ * Binance's price at the start of that minute; Monero from Kraken, Bitfinex or KuCoin, converted at that minute's
+ * euro rate. Null when none answers (the caller then estimates from the history). Only pairs and the moment are sent.
+ * Which source answered is logged, so the live logs show whether the exact prices work. Never throws.
  */
 export async function getPriceAt(coin: PricedCoin, at: number): Promise<{ price: number; source: string } | null> {
   const key = `${coin}:${Math.floor(at / 60_000)}`;
   const known = momentPrices.get(key);
   if (known) return known;
   let found: { price: number; source: string } | null = null;
-  const krakenPair = KRAKEN_PAIRS[coin];
-  if (krakenPair && Date.now() - failedAt.kraken > RETRY_MS) {
-    try {
-      const price = parseKrakenTradeAt(await getJson(krakenTradesUrl(krakenPair, at)), at);
-      if (price) found = { price, source: "Kraken" };
-    } catch (error) {
-      sourceDown("kraken", "[crypto-prices] Kraken unavailable, using the backup:", error);
+  for (const source of momentSources(coin, at)) {
+    const price = await attempt(source);
+    if (price) {
+      found = { price, source: source.source };
+      break;
     }
   }
-  const binance = BINANCE_PAIRS[coin];
-  if (!found && binance) {
-    try {
-      const price = parseBinanceMinuteAt(await getJson(binanceMinuteUrl(binance.symbol, at)), at, binance.inverted);
-      if (price) found = { price, source: "Binance" };
-    } catch (error) {
-      console.warn("[crypto-prices] Binance unavailable:", error instanceof Error ? error.message : error);
-    }
-  }
+  console.info(`[crypto-prices] price at a past moment for ${coin}: ${found ? `${found.source}` : "none, estimated from the history"}`);
   if (found) {
     if (momentPrices.size >= MOMENT_CACHE_LIMIT) momentPrices.delete(momentPrices.keys().next().value!);
     momentPrices.set(key, found);
   }
   return found;
 }
-

@@ -214,3 +214,51 @@ export function parseBinanceMinuteAt(body: unknown, at: number, inverted: boolea
   if (!Number.isFinite(open) || open <= 0 || openTime > at || at - openTime >= 60_000) return null;
   return inverted ? 1 / open : open;
 }
+
+/**
+ * Monero: neither Kraken (in the EU) nor Binance trades it against the euro. Its price at a moment comes from exchanges
+ * that trade it against the dollar, converted with the euro's dollar rate of the same minute: Kraken's XMR/EUR if it
+ * answers, else Bitfinex (XMR/USD and EUR/USD, one exchange), else KuCoin (XMR/USDT) with Binance's EUR/USDT.
+ */
+export const KRAKEN_XMR_PAIR = "XMREUR";
+
+/** Bitfinex's one-minute candles from the minute holding a moment on (it skips minutes without trades). */
+export const bitfinexMinuteUrl = (symbol: string, at: number) => {
+  const minute = Math.floor(at / 60_000) * 60_000;
+  return `https://api-pub.bitfinex.com/v2/candles/trade:1m:${symbol}/hist?start=${minute}&end=${minute + 15 * 60_000}&limit=1&sort=1`;
+};
+
+/**
+ * Reads Bitfinex's candles ([[time ms, open, close, high, low, volume], …], oldest first as asked): the open of the
+ * first minute with trades at or after the moment's minute, within `maxGapMs`. Null otherwise.
+ */
+export function parseBitfinexMinuteAt(body: unknown, at: number, maxGapMs = 15 * 60_000): number | null {
+  const candle = Array.isArray(body) && Array.isArray(body[0]) ? (body[0] as unknown[]) : null;
+  if (!candle) return null;
+  const time = Number(candle[0]);
+  const open = Number(candle[1]);
+  const minute = Math.floor(at / 60_000) * 60_000;
+  return Number.isFinite(open) && open > 0 && time >= minute && time - minute <= maxGapMs ? open : null;
+}
+
+/** KuCoin's one-minute candles for the quarter hour from the minute holding a moment (times in seconds). */
+export const kucoinMinuteUrl = (symbol: string, at: number) => {
+  const minute = Math.floor(at / 60_000) * 60;
+  return `https://api.kucoin.com/api/v1/market/candles?type=1min&symbol=${symbol}&startAt=${minute}&endAt=${minute + 15 * 60}`;
+};
+
+/**
+ * Reads KuCoin's candles ({ code: "200000", data: [[time s, open, close, high, low, volume, turnover], …] }, newest
+ * first): the open of the earliest minute at or after the moment's minute. Null when there is none or KuCoin errs.
+ */
+export function parseKucoinMinuteAt(body: unknown, at: number, maxGapMs = 15 * 60_000): number | null {
+  const answer = body as { code?: unknown; data?: unknown } | null;
+  if (!answer || answer.code !== "200000" || !Array.isArray(answer.data)) return null;
+  const minute = Math.floor(at / 60_000) * 60_000;
+  const candles = (answer.data as unknown[])
+    .filter((candle): candle is unknown[] => Array.isArray(candle))
+    .map((candle) => ({ time: Number(candle[0]) * 1000, open: Number(candle[1]) }))
+    .filter((candle) => Number.isFinite(candle.open) && candle.open > 0 && candle.time >= minute && candle.time - minute <= maxGapMs)
+    .sort((left, right) => left.time - right.time);
+  return candles[0]?.open ?? null;
+}
