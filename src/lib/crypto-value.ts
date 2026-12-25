@@ -123,3 +123,31 @@ export function sparklineCoords(prices: readonly number[], width: number, height
     span === 0 ? height / 2 : inset + (1 - (price - min) / span) * (height - 2 * inset),
   ]);
 }
+
+/** How far before the request the deposit dialog's price chart starts, so the request sits inside the price's recent course. */
+export const CHART_LEAD_MS = 7 * 24 * 60 * 60_000;
+
+/**
+ * The deposit dialog's price chart: the coin's prices from a week before the request until now, oldest first, ending
+ * with the current price, thinned to at most `points`; and the price at the request (the last one at or before it),
+ * null when the history doesn't reach back that far. Null without two prices to draw.
+ */
+export function priceChart(market: CoinMarket, requestedAt: number, now: number, points = 96): { points: PricePoint[]; requestPrice: number | null } | null {
+  const from = requestedAt - CHART_LEAD_MS;
+  let requestPrice: number | null = null;
+  for (const point of market.history) if (point.time <= requestedAt) requestPrice = point.price;
+  // The newest candle may still be open (its end lies ahead); the current price stands in for it.
+  const shown = market.history.filter((point) => point.time >= from && point.time < now);
+  const line = thin([...shown, { time: now, price: market.price }], points);
+  return line.length >= 2 ? { points: line, requestPrice } : null;
+}
+
+/** What the deposit dialog's price chart needs, sent to the browser once with the page (see `CryptoPriceChart`). */
+export type DepositChart = {
+  coin: PricedCoin;
+  asset: string;
+  points: PricePoint[];
+  requestedAt: number;
+  requestPrice: number | null;
+  initial: { price: number; at: number; source: string };
+};

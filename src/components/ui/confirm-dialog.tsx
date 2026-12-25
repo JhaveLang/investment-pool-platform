@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, type FormEvent, type ReactNode, type RefObject } from "react";
+import { cn } from "@/lib/cn";
 import { Button } from "./button";
 
 /**
@@ -40,6 +41,8 @@ type ConfirmDialogProps = {
   onConfirm: () => void;
   /** The confirm button's look: red ("danger") by default; "approve" / "reject" for review decisions. */
   confirmVariant?: "danger" | "primary" | "approve" | "reject";
+  /** Shown as the first column of a wider dialog (stacked above on narrow screens), e.g. a price chart. */
+  aside?: ReactNode;
 };
 
 /**
@@ -54,6 +57,7 @@ export function ConfirmDialog({
   cancelLabel,
   onConfirm,
   confirmVariant = "danger",
+  aside,
 }: ConfirmDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -63,23 +67,31 @@ export function ConfirmDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-[1.25rem] border border-line bg-surface p-6 text-left text-fg shadow-[0_32px_72px_-18px_rgba(53,12,68,0.38),0_2px_6px_rgba(53,12,68,0.06)] backdrop:bg-black/40 backdrop:backdrop-blur-[3px]"
+      className={cn(
+        "m-auto rounded-[1.25rem] border border-line bg-surface text-left text-fg shadow-[0_32px_72px_-18px_rgba(53,12,68,0.38),0_2px_6px_rgba(53,12,68,0.06)] backdrop:bg-black/40 backdrop:backdrop-blur-[3px]",
+        aside ? "w-[min(56rem,calc(100vw-2rem))] p-0" : "w-[min(28rem,calc(100vw-2rem))] p-6",
+      )}
     >
-      <h2 id={titleId} className="font-display text-xl leading-tight font-bold tracking-tight text-balance text-accent-300">
-        {title}
-      </h2>
-      <div id={descriptionId} className="mt-2 text-sm leading-relaxed whitespace-normal text-muted">
-        {children}
-      </div>
-      <div className="mt-5 flex flex-wrap justify-end gap-2">
-        {/* Beside a filled confirm button, Cancel is a plain text button so the two can't be mistaken. */}
-        <Button variant={confirmVariant === "danger" ? "secondary" : "ghost"} autoFocus onClick={() => dialogRef.current?.close()}>
-          {cancelLabel}
-        </Button>
-        {/* Keyed by its look, so switching between green and red redraws it instead of fading through brown. */}
-        <Button key={confirmVariant} variant={confirmVariant} onClick={onConfirm}>
-          {confirmLabel}
-        </Button>
+      <div className={cn(aside && "grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]")}>
+        {aside ? <div className="border-b border-line bg-well/60 p-6 md:border-r md:border-b-0">{aside}</div> : null}
+        <div className={cn(aside && "flex flex-col p-6")}>
+          <h2 id={titleId} className="font-display text-xl leading-tight font-bold tracking-tight text-balance text-accent-300">
+            {title}
+          </h2>
+          <div id={descriptionId} className="mt-2 text-sm leading-relaxed whitespace-normal text-muted">
+            {children}
+          </div>
+          <div className={cn("mt-5 flex flex-wrap justify-end gap-2", aside && "md:mt-auto md:pt-5")}>
+            {/* Beside a filled confirm button, Cancel is a plain text button so the two can't be mistaken. */}
+            <Button variant={confirmVariant === "danger" ? "secondary" : "ghost"} autoFocus onClick={() => dialogRef.current?.close()}>
+              {cancelLabel}
+            </Button>
+            {/* Keyed by its look, so switching between green and red redraws it instead of fading through brown. */}
+            <Button key={confirmVariant} variant={confirmVariant} onClick={onConfirm}>
+              {confirmLabel}
+            </Button>
+          </div>
+        </div>
       </div>
     </dialog>
   );

@@ -20,6 +20,7 @@ import { formatPayoutDestination } from "@/lib/iban";
 import { payoutDeadline } from "@/lib/returns";
 import type { DepositReviewRow, WithdrawalReviewRow } from "@/server/queries/admin";
 import { InvestorCode } from "./investor-code";
+import { loadDepositChart } from "@/server/queries/deposit-chart";
 import { ReviewActions } from "./review-actions";
 
 function InvestorCell({ name, code, email }: { name: string; code: string | null; email: string | null }) {
@@ -75,6 +76,9 @@ export async function DepositReviewTable({ deposits }: { deposits: DepositReview
   if (deposits.length === 0) {
     return <EmptyState title={messages.admin.depositsEmpty} />;
   }
+  // The coin's price chart for each crypto deposit still to confirm (prices are cached, so this is one fetch at most).
+  const charts = new Map(await Promise.all(deposits.filter((deposit) => deposit.status === "pending")
+    .map(async (deposit) => [deposit.id, await loadDepositChart(deposit)] as const)));
   return (
     <Table>
       <thead>
@@ -127,6 +131,7 @@ export async function DepositReviewTable({ deposits }: { deposits: DepositReview
                     summary={reviewSummary(deposit, format.currency(deposit.amountCents))}
                     receivedOn={{ defaultValue: bookedOn, min: bookedOn, max: today }}
                     receivedAmount={deposit.method === "crypto" ? { requestedCents: deposit.amountCents } : undefined}
+                    chart={charts.get(deposit.id)}
                   />
                 ) : (
                   messages.common.emptyValue

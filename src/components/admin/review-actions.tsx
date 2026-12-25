@@ -9,7 +9,9 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormatter, useLocale, useMessages } from "@/i18n/client";
 import { idleActionState, type ActionState } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
+import type { DepositChart } from "@/lib/crypto-value";
 import { parseAmountToCents } from "@/lib/money";
+import { CryptoPriceChart } from "./crypto-price-chart";
 
 type ReviewAction = (previousState: ActionState, formData: FormData) => Promise<ActionState>;
 type Decision = "approve" | "reject";
@@ -28,6 +30,8 @@ type ReviewActionsProps = {
   receivedOn?: { defaultValue: string; min: string; max: string };
   /** Crypto deposits: the requested amount, prefilled in the confirmation's field for the euro amount that actually arrived. */
   receivedAmount?: { requestedCents: number };
+  /** Crypto deposits: the coin's price chart, the confirmation's first column. */
+  chart?: DepositChart | null;
 };
 
 /**
@@ -43,6 +47,7 @@ export function ReviewActions({
   summary,
   receivedOn,
   receivedAmount,
+  chart,
 }: ReviewActionsProps) {
   const messages = useMessages();
   const text = messages.admin.review;
@@ -145,6 +150,7 @@ export function ReviewActions({
         confirmVariant={decision === "approve" ? "approve" : "reject"}
         cancelLabel={messages.common.cancel}
         onConfirm={confirm}
+        aside={decision === "approve" && chart && receivedAmount ? <CryptoPriceChart chart={chart} requestedCents={receivedAmount.requestedCents} /> : undefined}
       >
         <div className="flex items-center gap-3 rounded-xl bg-well px-3.5 py-3 ring-1 ring-inset ring-line">
           <span
@@ -197,7 +203,7 @@ function ReceivedAmountField({ requestedCents, defaultValue, onEnter }: { reques
       <label htmlFor={fieldId} className="label-caps text-muted">
         {text.receivedAmountLabel}
       </label>
-      <div className="relative mt-1.5">
+      <div className="relative mt-1">
         <input
           id={fieldId}
           name="receivedAmount"
@@ -213,9 +219,9 @@ function ReceivedAmountField({ requestedCents, defaultValue, onEnter }: { reques
             }
           }}
           aria-invalid={enteredCents === null || undefined}
-          className={cn(inputStyles, "amount h-14 pr-10 font-display text-2xl font-bold tracking-tight")}
+          className={cn(inputStyles, "amount py-1.5 pr-8")}
         />
-        <span className="pointer-events-none absolute inset-y-0 right-3.5 grid place-items-center font-display text-xl font-bold text-subtle">€</span>
+        <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-sm text-subtle">€</span>
       </div>
       <div className="mt-2 flex items-center justify-between gap-3 text-xs">
         <span className="text-subtle">{text.receivedAmountHint(format.currency(requestedCents))}</span>

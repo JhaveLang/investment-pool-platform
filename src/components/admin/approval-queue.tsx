@@ -20,6 +20,7 @@ import { formatPayoutDestination } from "@/lib/iban";
 import { payoutDeadline } from "@/lib/returns";
 import type { DepositReviewRow, WithdrawalReviewRow } from "@/server/queries/admin";
 import { InvestorCode } from "./investor-code";
+import { loadDepositChart } from "@/server/queries/deposit-chart";
 import { ReviewActions } from "./review-actions";
 
 type ApprovalQueueProps = {
@@ -242,6 +243,7 @@ async function DepositCard({ deposit, popIndex }: { deposit: DepositReviewRow; p
   const { messages, format } = await getI18n();
   const text = messages.admin;
   const bookedOn = formatIsoDate(deposit.createdAt);
+  const chart = await loadDepositChart(deposit);
   return (
     <li className={cn(cardStyles, popIndex !== undefined && popInStyles)} style={popInStyle(popIndex)}>
       <div className="flex items-start justify-between gap-3">
@@ -286,6 +288,7 @@ async function DepositCard({ deposit, popIndex }: { deposit: DepositReviewRow; p
         summary={reviewSummary(deposit, format.currency(deposit.amountCents))}
         receivedOn={{ defaultValue: bookedOn, min: bookedOn, max: todayIsoDate() }}
         receivedAmount={deposit.method === "crypto" ? { requestedCents: deposit.amountCents } : undefined}
+        chart={chart}
       />
     </li>
   );
