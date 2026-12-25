@@ -126,6 +126,7 @@ export async function DepositReviewTable({ deposits }: { deposits: DepositReview
                     kind="deposit"
                     summary={reviewSummary(deposit, format.currency(deposit.amountCents))}
                     receivedOn={{ defaultValue: bookedOn, min: bookedOn, max: today }}
+                    receivedAmount={deposit.method === "crypto" ? { requestedCents: deposit.amountCents } : undefined}
                   />
                 ) : (
                   messages.common.emptyValue

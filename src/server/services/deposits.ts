@@ -32,6 +32,11 @@ type CreateDepositInput = {
 type ReconcileDepositInput = ReviewInput & {
   /** Day the payment arrived; returns accrue from 7 days after it. */
   receivedOn: IsoDate;
+  /**
+   * Crypto only: the euro amount that actually arrived, when it differs from the request (the coin's price moved).
+   * The deposit is booked with it, the fee taken from it (owner's request, 25.12.2026).
+   */
+  receivedCents?: number | null;
 };
 
 /** Credited amount of a deposit: what was sent minus the payment method's fee. */
@@ -175,7 +180,8 @@ export async function reportDepositPayment(input: { userId: string; depositId: s
 export async function reconcileDeposit(input: ReconcileDepositInput): Promise<number> {
   return getDb().transaction(async (tx) => {
     const [pendingDeposit] = await tx
-      .select({ createdAt: deposits.createdAt, creditedAt: deposits.creditedAt })
+      .select({ accountId: deposits.accountId, createdAt: deposits.createdAt, creditedAt: deposits.creditedAt,
+        amountCents: deposits.amountCents, feeCents: deposits.feeCents, method: deposits.method })
       .from(deposits)
       .where(and(eq(deposits.id, input.recordId), eq(deposits.status, "pending")))
       .for("update");
@@ -184,6 +190,16 @@ export async function reconcileDeposit(input: ReconcileDepositInput): Promise<nu
     }
     if (input.receivedOn < formatIsoDate(pendingDeposit.createdAt) || input.receivedOn > todayIsoDate()) {
       throw new DomainError("INVALID_RECEIPT_DATE");
+    }
+    const requestedCents = pendingDeposit.amountCents;
+    const receivedCents = input.receivedCents ?? requestedCents;
+    if (receivedCents !== requestedCents) {
+      // Only a crypto payment's euro value can differ, and only while nothing is credited yet.
+      if (pendingDeposit.method !== "crypto" || pendingDeposit.creditedAt !== null) throw new DomainError("RECEIVED_AMOUNT_NOT_ALLOWED");
+      const feeCents = depositFeeCents(receivedCents, pendingDeposit.method);
+      // The pending request already counts toward the cap: only the difference is new.
+      await assertPrincipalRoom(tx, pendingDeposit.accountId, (receivedCents - feeCents) - (requestedCents - pendingDeposit.feeCents));
+      await tx.update(deposits).set({ amountCents: receivedCents, feeCents }).where(eq(deposits.id, input.recordId));
     }
 
     const deposit = await finalizePendingDeposit(tx, input, "reconciled", input.receivedOn);
@@ -212,6 +228,7 @@ export async function reconcileDeposit(input: ReconcileDepositInput): Promise<nu
       entityId: deposit.id,
       metadata: {
         amountCents: deposit.amountCents,
+        ...(deposit.amountCents !== requestedCents ? { requestedCents } : {}),
         reference: deposit.reference,
         receivedOn: deposit.receivedOn,
         note: input.note,

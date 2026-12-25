@@ -601,6 +601,8 @@ function createSchemas(locale: Locale) {
       recordId: z.uuid({ error: text.invalidRequest }),
       note: optionalNoteSchema,
       receivedOn: z.iso.date({ error: text.invalidDate }),
+      /** Crypto: the euro amount that arrived; empty keeps the requested amount. */
+      receivedAmount: z.union([z.literal("").transform(() => null), amountSchema]).nullable().default(null),
     }),
 
     returnPreviewSchema: z.object({

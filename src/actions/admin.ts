@@ -34,6 +34,7 @@ async function runReview<Fields extends ReviewFields>(
     recordId,
     note: readFormText(formData, "note"),
     receivedOn: readFormText(formData, "receivedOn"),
+    receivedAmount: readFormText(formData, "receivedAmount"),
   });
   if (!parsed.success) {
     return validationErrorState(parsed.error, messages.errors.validation);
@@ -64,7 +65,7 @@ export async function reconcileDepositAction(depositId: string, _previousState: 
     depositId,
     formData,
     (schemas) => schemas.reconcileSchema,
-    (input, fields) => reconcileDeposit({ ...input, receivedOn: fields.receivedOn }),
+    (input, fields) => reconcileDeposit({ ...input, receivedOn: fields.receivedOn, receivedCents: fields.receivedAmount }),
     "depositReconciled",
   );
 }

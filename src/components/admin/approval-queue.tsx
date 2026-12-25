@@ -285,6 +285,7 @@ async function DepositCard({ deposit, popIndex }: { deposit: DepositReviewRow; p
         kind="deposit"
         summary={reviewSummary(deposit, format.currency(deposit.amountCents))}
         receivedOn={{ defaultValue: bookedOn, min: bookedOn, max: todayIsoDate() }}
+        receivedAmount={deposit.method === "crypto" ? { requestedCents: deposit.amountCents } : undefined}
       />
     </li>
   );

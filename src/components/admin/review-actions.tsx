@@ -6,9 +6,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { inputStyles } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { useFormatter, useMessages } from "@/i18n/client";
+import { useFormatter, useLocale, useMessages } from "@/i18n/client";
 import { idleActionState, type ActionState } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
+import { parseAmountToCents } from "@/lib/money";
 
 type ReviewAction = (previousState: ActionState, formData: FormData) => Promise<ActionState>;
 type Decision = "approve" | "reject";
@@ -25,6 +26,8 @@ type ReviewActionsProps = {
   summary: string;
   /** Receipt date for reconciling deposits, limited to booking day … today. Only approving uses it. */
   receivedOn?: { defaultValue: string; min: string; max: string };
+  /** Crypto deposits: the requested amount, prefilled in a field for the euro amount that actually arrived. */
+  receivedAmount?: { requestedCents: number };
 };
 
 /**
@@ -39,10 +42,13 @@ export function ReviewActions({
   kind,
   summary,
   receivedOn,
+  receivedAmount,
 }: ReviewActionsProps) {
   const messages = useMessages();
   const text = messages.admin.review;
   const format = useFormatter();
+  const locale = useLocale();
+  const requestedAmount = receivedAmount ? (receivedAmount.requestedCents / 100).toFixed(2).replace(".", locale === "de" ? "," : ".") : "";
   // The confirmation toasts as soon as the server answers: these buttons are gone once the request is decided.
   const toastingApprove = useMemo(() => withSuccessToast(approveAction), [approveAction]);
   const toastingReject = useMemo(() => withSuccessToast(rejectAction), [rejectAction]);
@@ -54,7 +60,7 @@ export function ReviewActions({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const submitterRef = useRef<HTMLElement | null>(null);
   const confirmedRef = useRef(false);
-  const [asking, setAsking] = useState<{ decision: Decision; receivedOn: string; note: string } | null>(null);
+  const [asking, setAsking] = useState<{ decision: Decision; receivedOn: string; receivedCents: number | null; note: string } | null>(null);
 
   const holdForConfirmation = (event: FormEvent<HTMLFormElement>) => {
     if (confirmedRef.current) {
@@ -70,6 +76,7 @@ export function ReviewActions({
     setAsking({
       decision: submitter?.dataset.decision === "reject" ? "reject" : "approve",
       receivedOn: String(data.get("receivedOn") ?? ""),
+      receivedCents: receivedAmount ? parseAmountToCents(String(data.get("receivedAmount") ?? ""), locale) : null,
       note: String(data.get("note") ?? "").trim(),
     });
     dialogRef.current?.showModal();
@@ -98,6 +105,17 @@ export function ReviewActions({
             defaultValue={receivedOn.defaultValue}
             min={receivedOn.min}
             max={receivedOn.max}
+            className={cn(inputStyles, "mt-1 py-1.5")}
+          />
+        </label>
+      ) : null}
+      {receivedAmount ? (
+        <label className="label-caps text-muted">
+          {text.receivedAmountLabel}
+          <input
+            name="receivedAmount"
+            inputMode="decimal"
+            defaultValue={requestedAmount}
             className={cn(inputStyles, "mt-1 py-1.5")}
           />
         </label>
@@ -140,6 +158,11 @@ export function ReviewActions({
         onConfirm={confirm}
       >
         <p className="font-medium text-fg">{summary}</p>
+        {decision === "approve" && receivedAmount && asking?.receivedCents != null && asking.receivedCents !== receivedAmount.requestedCents ? (
+          <p className="mt-2 font-medium text-fg">
+            {text.confirmReceived(format.currency(asking.receivedCents), format.currency(receivedAmount.requestedCents))}
+          </p>
+        ) : null}
         <p className="mt-2">{effect}</p>
         {asking?.note ? <p className="mt-2 break-words">{text.confirmNote(asking.note)}</p> : null}
       </ConfirmDialog>
